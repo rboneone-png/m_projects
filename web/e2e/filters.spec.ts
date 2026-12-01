@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { APP, createUser, db, loginCookie } from "./helpers";
 import { addDays, parseDateOnly, todayIn } from "../src/lib/dates";
-import { filterToParams, matchTask, parseFilter } from "../src/lib/taskFilter";
+import { filterToParams, matchTask, parseFilter, type FilterableTask } from "../src/lib/taskFilter";
 
 const T0 = "2027-03-10";
 
 test.describe("篩選條件（純函式）", () => {
-  const base = { title: "設計 Login 頁", status: "todo", priority: "high", assigneeId: "me1", dueDate: null as string | null };
+  const base: FilterableTask = { title: "設計 Login 頁", status: "todo", priority: "high", assigneeId: "me1", dueDate: null };
   const f = (s: string) => parseFilter(new URLSearchParams(s));
 
   test("網址參數解析：不認得的值忽略", () => {

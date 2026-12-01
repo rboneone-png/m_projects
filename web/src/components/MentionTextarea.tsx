@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { activeMentionQuery, type MentionMember } from "@/lib/mentions";
 
 export type Draft = { text: string; picked: MentionMember[] };
@@ -26,6 +26,7 @@ export default function MentionTextarea({
   placeholder?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
+  const listId = useId();
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   // 選完成員後要放回的游標位置：在 React 更新文字後立刻同步設定（用 requestAnimationFrame 會晚一步，快速輸入時游標會跳回去）
@@ -92,11 +93,12 @@ export default function MentionTextarea({
         onBlur={() => setQuery(null)}
         role="combobox"
         aria-expanded={open}
+        aria-controls={listId}
         aria-autocomplete="list"
         className="w-full rounded border px-3 py-2 text-sm"
       />
       {open && (
-        <ul role="listbox" aria-label="提及成員" className="absolute left-0 top-full z-10 mt-1 w-56 overflow-hidden rounded border bg-white text-sm shadow-lg">
+        <ul id={listId} role="listbox" aria-label="提及成員" className="absolute left-0 top-full z-10 mt-1 w-56 overflow-hidden rounded border bg-white text-sm shadow-lg">
           {options.map((m, i) => (
             <li
               key={m.id}
