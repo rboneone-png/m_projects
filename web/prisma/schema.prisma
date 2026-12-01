@@ -108,3 +108,11 @@ model Message {
 
   @@index([conversationId, createdAt])
 }
+
+// 失敗次數限制（登入、註冊）。key 例如 "login:email:a@b.com"、"login:ip:1.2.3.4"
+model RateLimit {
+  key         String    @id
+  count       Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
+}

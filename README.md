@@ -37,6 +37,7 @@ web/
   src/lib/auth.ts             Session（httpOnly cookie，DB 只存 token 雜湊）
   src/lib/password.ts         密碼雜湊（scrypt）
   src/lib/permissions.ts      專案角色檢查
+  src/lib/rateLimit.ts        登入/註冊失敗次數限制
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -55,6 +56,19 @@ web/
 - 建立專案的人自動成為擁有者；擁有者用 Email 加入已註冊的成員
 - 非成員存取專案一律回 404（不透露專案是否存在）
 - 每個 API 都在伺服器端檢查權限，middleware 只負責導向
+
+### 登入失敗次數限制
+| 對象 | 預設規則 | 環境變數 |
+|---|---|---|
+| 同一帳號 | 15 分鐘內失敗 5 次 → 鎖 15 分鐘 | `LOGIN_MAX_ATTEMPTS`、`LOGIN_WINDOW_MINUTES`、`LOGIN_LOCK_MINUTES` |
+| 同一 IP 登入 | 失敗 20 次 → 鎖 15 分鐘 | `LOGIN_IP_MAX_ATTEMPTS` |
+| 同一 IP 註冊 | 每小時 10 次 | `REGISTER_IP_MAX_PER_HOUR` |
+
+- 鎖定期間回 `429` 與 `Retry-After`，連正確密碼也拒絕
+- 不存在的帳號同樣計次、同樣鎖定，並執行一次假的密碼驗證，不洩漏帳號是否存在
+- 計數存在資料庫（`RateLimit` 表），重啟或多台伺服器都有效
+- **IP 限制需設定 `TRUSTED_IP_HEADER`**（例如 `x-forwarded-for`），且只在會覆寫該標頭的反向代理後面設定；沒設定時不做 IP 限制，避免攻擊者偽造 IP 鎖住別人
+- 已知取捨：攻擊者可以故意輸錯讓某個帳號暫時被鎖（最多 15 分鐘）
 
 ## AI Agent 設計
 - 以**目前登入者的權限**執行：只看得到自己的專案，檢視者無法提出修改
@@ -83,7 +97,7 @@ web/
 ## 待辦
 - [x] 登入與權限
 - [ ] 忘記密碼 / Email 驗證 / Google 登入
-- [ ] 登入嘗試次數限制（防暴力破解）
+- [x] 登入嘗試次數限制（防暴力破解）
 - [ ] 任務詳情、留言、活動紀錄
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
