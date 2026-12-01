@@ -24,6 +24,7 @@ model User {
   comments           Comment[]
   activities         TaskActivity[]
   notifications      Notification[]  @relation("recipient")
+  reports            ProjectReport[]
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
 }
@@ -46,6 +47,7 @@ model Project {
   members       ProjectMember[]
   conversations Conversation[]
   notifications Notification[]
+  reports       ProjectReport[]
 }
 
 // 專案角色：owner（管理成員）> editor（改任務）> viewer（唯讀）
@@ -235,4 +237,20 @@ model ChecklistItem {
   createdAt DateTime @default(now())
 
   @@index([taskId, position])
+}
+
+/// AI 產生的專案週報：數字由程式計算（stats，JSON），文字由 AI 撰寫（content，Markdown）
+model ProjectReport {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  periodStart DateTime
+  periodEnd   DateTime
+  stats       String
+  content     String
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, createdAt])
 }

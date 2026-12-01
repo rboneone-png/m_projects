@@ -29,6 +29,7 @@ const appEnv = {
   SUMMARY_TRIGGER_MESSAGES: "6",
   SUMMARY_KEEP_MESSAGES: "2",
   CRON_SECRET: "test-cron-secret",
+  REPORT_MAX_PER_HOUR: "2",
 };
 
 // 伺服器的錯誤輸出只在 CI 顯示（部分測試會故意觸發錯誤，本機看起來很吵）

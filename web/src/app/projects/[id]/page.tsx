@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { toDateOnly } from "@/lib/dates";
@@ -46,7 +47,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     <div className="flex flex-col gap-6 lg:flex-row">
       <section className="min-w-0 flex-1 space-y-4">
         <div>
-          <h1 className="text-2xl font-bold">{project.name}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold">{project.name}</h1>
+            <Link href={`/projects/${project.id}/reports`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📊 週報</Link>
+          </div>
           <p className="text-slate-500">
             {project.description} · 我的角色：{ROLE_LABEL[role]}
           </p>
