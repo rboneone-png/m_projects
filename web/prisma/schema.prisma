@@ -77,6 +77,7 @@ model Task {
   activities    TaskActivity[]
   notifications Notification[]
   dueReminders  DueReminder[]
+  checklist     ChecklistItem[]
 }
 
 model Comment {
@@ -221,4 +222,17 @@ model DueReminder {
   sentAt  DateTime @default(now())
 
   @@unique([taskId, kind, dueDate, userId])
+}
+
+/// 任務的檢查清單（子項目）
+model ChecklistItem {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  text      String
+  done      Boolean  @default(false)
+  position  Int
+  createdAt DateTime @default(now())
+
+  @@index([taskId, position])
 }

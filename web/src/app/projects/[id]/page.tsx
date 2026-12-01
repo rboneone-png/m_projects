@@ -20,7 +20,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const project = await db.project.findUnique({
     where: { id },
     include: {
-      tasks: { include: { assignee: true, _count: { select: { comments: true } } }, orderBy: { createdAt: "asc" } },
+      tasks: {
+        include: { assignee: true, checklist: { select: { done: true } }, _count: { select: { comments: true } } },
+        orderBy: { createdAt: "asc" },
+      },
       members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
     },
   });
@@ -35,6 +38,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     assigneeId: t.assigneeId,
     dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
     commentCount: t._count.comments,
+    checklist: { done: t.checklist.filter((c) => c.done).length, total: t.checklist.length },
   }));
   const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 

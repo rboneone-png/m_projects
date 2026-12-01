@@ -194,7 +194,7 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
               )}
               {m.proposals.map((p) => (
                 <div key={p.id} className="rounded border border-amber-300 bg-amber-50 p-3">
-                  <div className="mb-2">🤖 {p.summary}</div>
+                  <div className="mb-2 whitespace-pre-line">🤖 {p.summary}</div>
                   {p.status === "pending" ? (
                     <div className="flex gap-2">
                       <button onClick={() => decide(p.id, "approve")} className="rounded bg-emerald-600 px-3 py-1 text-white">確認</button>

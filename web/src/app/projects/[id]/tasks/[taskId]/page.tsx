@@ -45,6 +45,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         dueDate: task.dueDate ? toDateOnly(task.dueDate) : null,
         createdAt: task.createdAt.toISOString(),
       }}
+      checklist={task.checklist.map((c) => ({ id: c.id, text: c.text, done: c.done }))}
       comments={task.comments.map((c) => ({
         id: c.id,
         body: c.body,

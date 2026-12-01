@@ -60,6 +60,7 @@ web/
   src/lib/mentions.ts         留言 @提及的格式轉換（前後端共用）
   src/lib/reminders.ts        截止日提醒（排程端點與內建排程共用）
   src/lib/taskFilter.ts       看板篩選條件（前後端共用）
+  src/lib/checklist.ts        任務檢查清單
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -141,6 +142,14 @@ web/
 - 只通知目前的專案成員；被移出專案後，該專案的通知會隱藏；任務或專案刪除時通知一併刪除
 - 通知失敗只記 log，不影響原本的操作
 
+## 檢查清單（子任務）
+
+- 任務詳情可以把任務拆成多個項目：新增（貼上多行會自動拆成多項，去掉 `-`、`[ ]`、`1.` 等清單符號）、勾選、點文字改字、上下移動、刪除
+- 顯示完成度（例如 2/5 與進度條）；看板卡片顯示 ☑ 2/5
+- 編輯者以上可修改，檢視者唯讀；每個任務最多 100 項、每項 200 字
+- 新增、勾選、取消勾選、刪除會記在活動紀錄
+- AI：`get_task` 會看到清單；可用 `propose_add_checklist` 幫既有任務拆步驟，或新增任務時附上 `checklist`（都需使用者確認）
+
 ## 看板篩選與「我的任務」
 
 - **看板**：可依標題關鍵字、負責人（我負責的／未指派／指定成員）、優先級、截止日（已逾期／7 天內／沒有截止日）篩選
@@ -198,7 +207,7 @@ web/
 ### Markdown
 - `react-markdown` + `remark-gfm`（表格、清單、刪除線）；不渲染原始 HTML、會過濾 `javascript:` 連結，AI 輸出無法注入腳本
 - **讀取工具**（直接執行）：`list_projects`、`list_members`、`list_tasks`、`get_task`（描述、留言、活動紀錄）
-- **寫入工具**（只提出，需確認）：`propose_create_task`、`propose_update_task`
+- **寫入工具**（只提出，需確認）：`propose_create_task`、`propose_update_task`、`propose_add_checklist`
   → 存成 `PendingAction`，側欄顯示「確認 / 拒絕」按鈕
 - 新增能力：在 `agent.ts` 加一個 `betaZodTool` 即可
 
@@ -213,6 +222,7 @@ web/
 - [x] 留言 @提及
 - [x] 截止日提醒
 - [x] 看板搜尋篩選、我的任務
+- [x] 任務檢查清單（含 AI 拆步驟）
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄

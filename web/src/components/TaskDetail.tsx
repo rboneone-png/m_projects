@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 import { isOverdue } from "@/lib/dates";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
+import Checklist, { type ChecklistItem } from "./Checklist";
 import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
 import { decodeMentions, encodeMentions } from "@/lib/mentions";
 
@@ -41,6 +42,8 @@ function describe(a: Activity) {
       return `把優先級從 ${PRIORITY[a.from ?? ""] ?? a.from} 改成 ${PRIORITY[a.to ?? ""] ?? a.to}`;
     case "assignee":
       return a.to ? (a.from ? `把負責人從 ${a.from} 改成 ${a.to}` : `指派給 ${a.to}`) : `取消指派 ${a.from ?? ""}`;
+    case "checklist":
+      return a.to ?? "修改了檢查清單";
     case "dueDate":
       return a.to ? (a.from ? `把截止日從 ${a.from} 改成 ${a.to}` : `設定截止日為 ${a.to}`) : "移除了截止日";
     default:
@@ -52,13 +55,14 @@ export default function TaskDetail(props: {
   project: { id: string; name: string };
   task: Task;
   members: { id: string; name: string }[];
+  checklist: ChecklistItem[];
   comments: Comment[];
   activities: Activity[];
   canEdit: boolean;
   isOwner: boolean;
   currentUserId: string;
 }) {
-  const { project, task, members, comments, activities, canEdit, isOwner, currentUserId } = props;
+  const { project, task, members, checklist, comments, activities, canEdit, isOwner, currentUserId } = props;
   const router = useRouter();
   const [error, setError] = useState("");
   const [title, setTitle] = useState(task.title);
@@ -175,6 +179,8 @@ export default function TaskDetail(props: {
               <p className="text-sm text-slate-400">沒有描述</p>
             )}
           </section>
+
+          <Checklist taskId={task.id} items={checklist} canEdit={canEdit} />
 
           <section className="space-y-3 rounded-lg border bg-white p-4">
             <h2 className="font-semibold">留言 <span className="text-slate-400">{comments.length}</span></h2>
