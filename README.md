@@ -62,6 +62,8 @@ web/
   src/lib/taskFilter.ts       看板篩選條件（前後端共用）
   src/lib/checklist.ts        任務檢查清單
   src/lib/reports.ts          AI 專案週報（統計＋撰寫）
+  src/lib/attachments.ts      任務附件（驗證、下載標頭）
+  src/lib/storage.ts          檔案儲存（目前是本機磁碟）
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -142,6 +144,18 @@ web/
 - Email 通知：帳號設定可開關，**預設關閉**
 - 只通知目前的專案成員；被移出專案後，該專案的通知會隱藏；任務或專案刪除時通知一併刪除
 - 通知失敗只記 log，不影響原本的操作
+
+## 任務附件
+
+- 任務詳情「附件」區：按鈕或拖曳上傳（可一次多個）、圖片顯示縮圖、下載、刪除；看板卡片顯示 📎 數量
+- 專案成員都能上傳（和留言一樣，包含檢視者）；上傳者本人或專案擁有者可以刪除；上傳、刪除記在活動紀錄
+- 單檔上限 `UPLOAD_MAX_MB`（預設 10 MB）、每個任務最多 50 個
+- 安全：
+  - 檔案存在 `UPLOAD_DIR`（預設 `web/uploads`），儲存位置用隨機名稱，不會用到使用者的檔名
+  - 下載需登入且是專案成員；一律以「下載」方式回應，只有實際內容是 PNG／JPEG／GIF／WebP 的圖片可直接預覽（SVG、HTML 等一律下載）
+  - 回應帶 `X-Content-Type-Options: nosniff` 與 sandbox CSP
+- 刪除任務或專案時，附件檔案一併清除
+- ⚠️ 本機磁碟儲存不適用 serverless（例如 Vercel）；正式部署請把 `src/lib/storage.ts` 換成 S3 等物件儲存
 
 ## AI 專案週報
 
@@ -234,6 +248,7 @@ web/
 - [x] 看板搜尋篩選、我的任務
 - [x] 任務檢查清單（含 AI 拆步驟）
 - [x] AI 專案週報
+- [x] 任務附件
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄

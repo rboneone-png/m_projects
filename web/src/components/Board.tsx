@@ -14,6 +14,7 @@ type Task = {
   assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
   commentCount: number;
+  attachmentCount: number;
   checklist: { done: number; total: number };
 };
 
@@ -171,6 +172,7 @@ export default function Board({
                         <span className={`rounded px-1.5 ${PRIORITY[t.priority]}`}>優先 {PRIORITY_LABEL[t.priority] ?? t.priority}</span>
                         {t.assignee && <span className="text-slate-500">@{t.assignee}</span>}
                         {t.commentCount > 0 && <span className="text-slate-500" title="留言數">💬 {t.commentCount}</span>}
+                        {t.attachmentCount > 0 && <span className="text-slate-500" title="附件數">📎 {t.attachmentCount}</span>}
                         {t.checklist.total > 0 && (
                           <span
                             className={t.checklist.done === t.checklist.total ? "text-green-600" : "text-slate-500"}

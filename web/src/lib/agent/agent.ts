@@ -107,6 +107,8 @@ function buildTools(user: CurrentUser, emit: (e: AgentEvent) => void) {
         return json({
           ...t,
           checklist: t.checklist.map((c) => ({ text: c.text, done: c.done })),
+          // AI 只看到附件清單，不讀檔案內容
+          attachments: t.attachments.map((a) => ({ filename: a.filename, size: a.size, uploader: a.uploader?.name })),
           comments: t.comments.slice(-20).map((c) => ({ author: c.author?.name ?? "已刪除的使用者", body: mentionsToPlain(c.body), createdAt: c.createdAt })),
           activities: t.activities.slice(0, 20).map((a) => ({ actor: a.actor?.name, field: a.field, from: a.fromValue, to: a.toValue, viaAi: a.viaAi, at: a.createdAt })),
         });

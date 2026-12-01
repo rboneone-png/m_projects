@@ -25,6 +25,7 @@ model User {
   activities         TaskActivity[]
   notifications      Notification[]  @relation("recipient")
   reports            ProjectReport[]
+  attachments        Attachment[]
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
 }
@@ -80,6 +81,7 @@ model Task {
   notifications Notification[]
   dueReminders  DueReminder[]
   checklist     ChecklistItem[]
+  attachments   Attachment[]
 }
 
 model Comment {
@@ -253,4 +255,20 @@ model ProjectReport {
   createdAt   DateTime @default(now())
 
   @@index([projectId, createdAt])
+}
+
+/// 任務附件：檔案本體存在 storage（預設本機磁碟），這裡只存中繼資料
+model Attachment {
+  id         String   @id @default(cuid())
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploaderId String?
+  uploader   User?    @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  filename   String // 原始檔名（只用來顯示與下載，不用來組路徑）
+  mimeType   String
+  size       Int
+  storageKey String   @unique // 隨機產生的儲存位置
+  createdAt  DateTime @default(now())
+
+  @@index([taskId, createdAt])
 }

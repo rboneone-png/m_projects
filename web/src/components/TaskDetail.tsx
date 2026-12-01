@@ -6,6 +6,7 @@ import { isOverdue } from "@/lib/dates";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
 import Checklist, { type ChecklistItem } from "./Checklist";
+import Attachments, { type AttachmentItem } from "./Attachments";
 import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
 import { decodeMentions, encodeMentions } from "@/lib/mentions";
 
@@ -44,6 +45,8 @@ function describe(a: Activity) {
       return a.to ? (a.from ? `把負責人從 ${a.from} 改成 ${a.to}` : `指派給 ${a.to}`) : `取消指派 ${a.from ?? ""}`;
     case "checklist":
       return a.to ?? "修改了檢查清單";
+    case "attachment":
+      return a.to ?? "修改了附件";
     case "dueDate":
       return a.to ? (a.from ? `把截止日從 ${a.from} 改成 ${a.to}` : `設定截止日為 ${a.to}`) : "移除了截止日";
     default:
@@ -56,13 +59,14 @@ export default function TaskDetail(props: {
   task: Task;
   members: { id: string; name: string }[];
   checklist: ChecklistItem[];
+  attachments: AttachmentItem[];
   comments: Comment[];
   activities: Activity[];
   canEdit: boolean;
   isOwner: boolean;
   currentUserId: string;
 }) {
-  const { project, task, members, checklist, comments, activities, canEdit, isOwner, currentUserId } = props;
+  const { project, task, members, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
   const router = useRouter();
   const [error, setError] = useState("");
   const [title, setTitle] = useState(task.title);
@@ -181,6 +185,8 @@ export default function TaskDetail(props: {
           </section>
 
           <Checklist taskId={task.id} items={checklist} canEdit={canEdit} />
+
+          <Attachments taskId={task.id} items={attachments} currentUserId={currentUserId} isOwner={isOwner} />
 
           <section className="space-y-3 rounded-lg border bg-white p-4">
             <h2 className="font-semibold">留言 <span className="text-slate-400">{comments.length}</span></h2>
