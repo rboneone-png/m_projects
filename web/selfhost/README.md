@@ -1,0 +1,65 @@
+# 在家裡的 Windows 電腦架設 M Projects
+
+適合少數人使用。全部免費（只有電費；AI 功能的 Claude API 按用量付費、可不開）。
+
+- **Docker Desktop**：執行網站
+- **Tailscale Funnel**：給你一個免費、固定的 `https://` 網址，讓外面的人也連得到（不用設定路由器、不用買網域）
+- 資料（資料庫、附件）存在 Docker 的專用儲存空間；用 `backup.bat` 備份
+
+> 電腦要一直開著、不能睡眠，網站才連得到。
+
+## 一、安裝（只要做一次）
+
+### 1. 安裝 Docker Desktop
+1. 下載：https://www.docker.com/products/docker-desktop/ → Download for Windows
+2. 安裝時保持預設（使用 WSL 2），裝完依指示**重新開機**
+3. 打開 Docker Desktop → 右上角齒輪（Settings）→ General → 勾選 **Start Docker Desktop when you sign in to your computer** → Apply
+
+### 2. 安裝 Git，下載程式
+1. 下載安裝：https://git-scm.com/download/win （一路按 Next）
+2. 開始選單搜尋 **PowerShell** 打開，貼上這行後按 Enter：
+   ```
+   git clone https://github.com/rboneone-png/m_projects.git C:\m-projects
+   ```
+   第一次會跳出 GitHub 登入視窗，登入你的帳號即可。
+
+### 3. 安裝 Tailscale，取得網址
+1. 下載安裝：https://tailscale.com/download/windows ，裝完用 Google 或 GitHub 帳號登入
+2. 在 PowerShell 貼上這行：
+   ```
+   tailscale funnel --bg 3000
+   ```
+3. 第一次會出現一個網址要你去「啟用 Funnel」，用瀏覽器打開、按同意，再執行一次上面那行
+4. 畫面會顯示你的網址，例如 `https://my-pc.tail1234.ts.net` —— **記下來**
+
+### 4. 填設定、啟動
+1. 打開資料夾 `C:\m-projects\web\selfhost`，雙擊 **start.bat**
+2. 第一次會用記事本打開 `selfhost.env`，填這幾行後**存檔**：
+   - `APP_URL=` 填第 3 步的網址
+   - `SMTP_URL=`、`MAIL_FROM=` 填寄信設定（Gmail 範例寫在檔案裡；應用程式密碼到 https://myaccount.google.com/apppasswords 建立，**去掉空格**，帳號的 `@` 寫成 `%40`）
+   - `ANTHROPIC_API_KEY=`（選填）AI 功能
+3. 再雙擊一次 **start.bat**，第一次大約 5～10 分鐘，出現「M Projects 已啟動！」就完成
+4. 用手機或別台電腦打開你的網址 → 註冊帳號
+
+### 5. 讓電腦不要睡眠
+設定 → 系統 → 電源 → 「螢幕和睡眠」：**接上電源時，讓裝置進入睡眠** 改成 **永不**
+
+## 二、平常怎麼用
+
+| 檔案（在 `C:\m-projects\web\selfhost`） | 用途 |
+|---|---|
+| `start.bat` | 啟動（改了 `selfhost.env` 之後也要執行一次） |
+| `stop.bat` | 停止 |
+| `update.bat` | 更新到最新版本（會先自動備份） |
+| `backup.bat` | 備份資料到 `backups` 資料夾 |
+| `restore.bat` | 還原：把備份檔拖曳到這個檔案上 |
+| `logs.bat` | 看伺服器記錄（收不到信時找 `[mail]` 那幾行） |
+
+- 電腦重開機、登入 Windows 後，Docker Desktop 會自動啟動網站，不用再按 start.bat
+- **建議每週執行一次 backup.bat**，並把 `backups` 資料夾複製到隨身碟或雲端硬碟
+
+## 三、常見問題
+
+- **註冊收不到信**：執行 `logs.bat`，找 `[mail]`。看到 `535 ... Username and Password not accepted` 代表 Gmail 帳號或應用程式密碼填錯
+- **外面連不到**：確認電腦沒睡眠、Tailscale 有登入；在 PowerShell 執行 `tailscale funnel status` 應顯示你的網址指向 `http://127.0.0.1:3000`
+- **同一個 Email 每小時最多寄 3 封**（防止被拿來亂寄信），測試時可換 Email

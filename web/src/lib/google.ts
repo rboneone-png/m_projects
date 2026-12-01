@@ -15,8 +15,8 @@ export function googleConfig() {
     clientId,
     clientSecret,
     // 以下端點可用環境變數覆寫，只給 E2E 測試指向模擬的 Google
-    authUrl: process.env.GOOGLE_AUTH_URL ?? "https://accounts.google.com/o/oauth2/v2/auth",
-    tokenUrl: process.env.GOOGLE_TOKEN_URL ?? "https://oauth2.googleapis.com/token",
+    authUrl: process.env.GOOGLE_AUTH_URL || "https://accounts.google.com/o/oauth2/v2/auth",
+    tokenUrl: process.env.GOOGLE_TOKEN_URL || "https://oauth2.googleapis.com/token",
     issuers: process.env.GOOGLE_ISSUER ? [process.env.GOOGLE_ISSUER] : ["https://accounts.google.com", "accounts.google.com"],
     // 回呼網址一律用 APP_URL，不用請求的 Host
     redirectUri: appUrl("/api/auth/google/callback"),

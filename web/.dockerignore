@@ -10,3 +10,5 @@ test-results
 playwright-report
 coverage
 .git
+selfhost/selfhost.env
+selfhost/backups
