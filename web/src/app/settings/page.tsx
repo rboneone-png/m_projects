@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isGoogleEnabled } from "@/lib/google";
+import Link from "next/link";
+import { isAdmin } from "@/lib/admin";
 import AccountSettings from "@/components/AccountSettings";
 
 export const dynamic = "force-dynamic";
@@ -15,13 +17,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     db.oAuthAccount.findFirst({ where: { userId: user.id, provider: "google" }, select: { email: true } }),
   ]);
   return (
-    <AccountSettings
-      user={user}
-      hasPassword={!!row.passwordHash}
-      emailNotifications={row.emailNotifications}
-      google={google}
-      googleEnabled={isGoogleEnabled()}
-      googleStatus={(await searchParams).google ?? null}
-    />
+    <>
+      {(await isAdmin(user)) && (
+        <div className="mx-auto mb-4 max-w-xl rounded-lg border bg-white p-4 text-sm">
+          你是網站管理者：
+          <Link href="/admin/ai" className="font-medium underline">AI 使用管理</Link>
+          （設定誰可以用 AI、每人每天幾次）
+        </div>
+      )}
+      <AccountSettings
+        user={user}
+        hasPassword={!!row.passwordHash}
+        emailNotifications={row.emailNotifications}
+        google={google}
+        googleEnabled={isGoogleEnabled()}
+        googleStatus={(await searchParams).google ?? null}
+      />
+    </>
   );
 }

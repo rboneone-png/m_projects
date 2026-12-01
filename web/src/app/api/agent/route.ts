@@ -5,6 +5,7 @@ import { emptyReply, MAX_MESSAGE_LENGTH, reduceReply, type AgentEvent } from "@/
 import { addMessage, createConversation, getOwnConversation, loadHistory } from "@/lib/conversations";
 import { maybeSummarize } from "@/lib/agent/summary";
 import { readJson, str, withUser } from "@/lib/api";
+import { consumeAiRequest } from "@/lib/aiQuota";
 
 export const maxDuration = 300;
 
@@ -28,6 +29,8 @@ export const POST = withUser(async (user, req) => {
 
   // 權限檢查（非成員 → 404）在這裡丟出，由 withUser 轉狀態碼
   const system = await buildSystemPrompt(user, projectId);
+  // AI 使用權限與每日次數（管理者設定）：未開放 403、今天用完 429；通過就計 1 次
+  await consumeAiRequest(user);
   let conversation;
   if (conversationId) {
     conversation = await getOwnConversation(user.id, conversationId);

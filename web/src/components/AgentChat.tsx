@@ -29,9 +29,23 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<string | null>(null); // null＝閒置；""＝進行中但不顯示狀態文字
   const [error, setError] = useState("");
+  // 管理者設定的 AI 使用權限與今天的剩餘次數
+  const [quota, setQuota] = useState<{ allowed: boolean; reason?: string; limit: number; used: number; remaining: number | null; admin: boolean } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const loading = status !== null;
+
+  const loadQuota = useCallback(async () => {
+    try {
+      const res = await fetch("/api/ai/quota");
+      if (res.ok) setQuota(await res.json());
+    } catch {
+      // 取不到就不顯示
+    }
+  }, []);
+  useEffect(() => {
+    void loadQuota();
+  }, [loadQuota]);
 
   const loadList = useCallback(async () => {
     const res = await fetch(`/api/conversations?projectId=${encodeURIComponent(projectId)}`);
@@ -131,6 +145,7 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
     } finally {
       abortRef.current = null;
       setStatus(null);
+      void loadQuota();
       // 沒有內容的 AI 回覆不顯示（伺服器也不會保存）
       setMessages((ms) => ms.filter((m) => m.role === "user" || m.content || m.proposals.length));
       loadList();
@@ -222,9 +237,20 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
         <div ref={bottomRef} />
       </div>
 
+      {quota && !quota.allowed && (
+        <div role="status" data-testid="quota-blocked" className="border-t bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {quota.reason === "blocked" ? "管理者尚未開放你使用 AI 功能，需要的話請聯絡管理者。" : `你今天的 AI 使用次數已用完（每天 ${quota.limit} 次），明天再試。`}
+        </div>
+      )}
+      {quota && quota.allowed && quota.remaining !== null && (
+        <div data-testid="quota-left" className="border-t px-3 pt-2 text-xs text-slate-500">
+          今天還可以問 {quota.remaining} 次（每天 {quota.limit} 次）
+        </div>
+      )}
       <form className="flex gap-2 border-t p-3" onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <input
-          className="flex-1 rounded border px-3 py-2 text-sm"
+          className="flex-1 rounded border px-3 py-2 text-sm disabled:bg-slate-50"
+          disabled={quota ? !quota.allowed : false}
           placeholder="問 AI 或叫它幫你建任務…"
           maxLength={MAX_MESSAGE_LENGTH}
           value={input}
@@ -233,7 +259,7 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
         {loading ? (
           <button type="button" onClick={() => abortRef.current?.abort()} className="rounded border px-3 py-2 text-sm">停止</button>
         ) : (
-          <button className="rounded bg-slate-900 px-3 py-2 text-sm text-white">送出</button>
+          <button disabled={quota ? !quota.allowed : false} className="rounded bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50">送出</button>
         )}
       </form>
     </div>

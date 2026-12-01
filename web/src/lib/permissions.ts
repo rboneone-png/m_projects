@@ -11,7 +11,7 @@ const rank = (r: Role) => ROLES.indexOf(r);
 export class PermissionError extends Error {
   constructor(
     message: string,
-    public status: 401 | 403 | 404 = 403,
+    public status: 401 | 403 | 404 | 429 = 403,
   ) {
     super(message);
   }
