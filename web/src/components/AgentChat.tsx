@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { readNdjson } from "@/lib/ndjson";
 import { emptyReply, MAX_MESSAGE_LENGTH, reduceReply, type AgentEvent } from "@/lib/agent/events";
 import Markdown from "./Markdown";
@@ -23,6 +23,8 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  // 長對話自動摘要：前 count 則已濃縮成 text，AI 只看摘要＋之後的訊息
+  const [summary, setSummary] = useState<{ text: string; count: number } | null>(null);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<string | null>(null); // null＝閒置；""＝進行中但不顯示狀態文字
   const [error, setError] = useState("");
@@ -48,13 +50,16 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
     if (loading) return;
     setError("");
     setConversationId(id);
+    setSummary(null);
     if (!id) return setMessages([]);
     const res = await fetch(`/api/conversations/${id}`);
     if (!res.ok) {
       setError((await res.json()).error ?? "無法載入對話");
       return loadList();
     }
-    setMessages((await res.json()).messages);
+    const detail = await res.json();
+    setMessages(detail.messages);
+    if (detail.summary && detail.summarizedCount > 0) setSummary({ text: detail.summary, count: detail.summarizedCount });
   };
 
   const deleteConversation = async () => {
@@ -62,6 +67,7 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
     await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" });
     setConversationId(null);
     setMessages([]);
+    setSummary(null);
     loadList();
   };
 
@@ -172,8 +178,9 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
             ))}
           </div>
         )}
-        {messages.map((m, i) =>
-          m.role === "user" ? (
+        {messages.map((m, i) => (
+          <Fragment key={m.id ?? i}>
+          {m.role === "user" ? (
             <div key={m.id ?? i} className="text-right">
               <div className="inline-block whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-left text-white">{m.content}</div>
             </div>
@@ -198,8 +205,17 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
                 </div>
               ))}
             </div>
-          ),
-        )}
+          )}
+          {summary && i === summary.count - 1 && (
+            <details className="rounded border border-dashed border-slate-300 px-3 py-2 text-xs text-slate-500">
+              <summary className="cursor-pointer">以上 {summary.count} 則已自動摘要，AI 之後只參考摘要（點此查看）</summary>
+              <div className="mt-2 text-slate-700">
+                <Markdown>{summary.text}</Markdown>
+              </div>
+            </details>
+          )}
+          </Fragment>
+        ))}
         {status && <div className="animate-pulse text-slate-400">{status}</div>}
         {error && <div className="rounded bg-red-50 px-3 py-2 text-red-700">⚠️ {error}</div>}
         <div ref={bottomRef} />

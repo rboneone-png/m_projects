@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { buildSystemPrompt, describeError, streamAgent } from "@/lib/agent/agent";
 import { emptyReply, MAX_MESSAGE_LENGTH, reduceReply, type AgentEvent } from "@/lib/agent/events";
 import { addMessage, createConversation, getOwnConversation, loadHistory } from "@/lib/conversations";
+import { maybeSummarize } from "@/lib/agent/summary";
 import { readJson, str, withUser } from "@/lib/api";
 
 export const maxDuration = 300;
@@ -38,6 +39,14 @@ export const POST = withUser(async (user, req) => {
 
   await addMessage(conversation.id, "user", message);
   const history = await loadHistory(conversation.id);
+
+  // 回覆完成並保存後，在背景檢查是否需要摘要（不讓使用者多等）
+  let markDone!: () => void;
+  const streamDone = new Promise<void>((r) => (markDone = r));
+  after(async () => {
+    await streamDone;
+    await maybeSummarize(conversation.id);
+  });
 
   const encoder = new TextEncoder();
   const abort = new AbortController();
@@ -90,6 +99,7 @@ export const POST = withUser(async (user, req) => {
         try {
           controller.close();
         } catch {}
+        markDone();
       }
     },
     cancel() {

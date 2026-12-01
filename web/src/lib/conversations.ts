@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/db";
 import { PermissionError, requireRole } from "@/lib/permissions";
 import type { ChatMessage } from "@/lib/agent/agent";
+import { MESSAGE_ORDER, summaryMessage } from "@/lib/agent/summary";
 
 /** 送給模型的歷史訊息上限，避免長對話越聊越貴 */
 const HISTORY_LIMIT = 40;
@@ -37,19 +38,26 @@ export async function addMessage(conversationId: string, role: "user" | "assista
   return m;
 }
 
-/** 讀出最近的訊息給模型；歷史必須從 user 開始 */
+/**
+ * 組出要送給模型的歷史：摘要（若有）＋尚未摘要的訊息。
+ * 正常情況下尚未摘要的訊息會被自動摘要控制在幾十則內；HISTORY_LIMIT 是摘要失敗時的保底上限。
+ */
 export async function loadHistory(conversationId: string): Promise<ChatMessage[]> {
+  const c = await db.conversation.findUniqueOrThrow({
+    where: { id: conversationId },
+    select: { summary: true, summarizedCount: true },
+  });
   const rows = await db.message.findMany({
     where: { conversationId },
-    orderBy: { createdAt: "desc" },
-    take: HISTORY_LIMIT,
+    orderBy: MESSAGE_ORDER,
+    skip: c.summarizedCount,
     select: { role: true, content: true },
   });
   const msgs = rows
-    .reverse()
+    .slice(-HISTORY_LIMIT)
     .filter((m) => (m.role === "user" || m.role === "assistant") && m.content.trim()) as ChatMessage[];
   while (msgs.length && msgs[0].role !== "user") msgs.shift();
-  return msgs;
+  return c.summary ? [summaryMessage(c.summary), ...msgs] : msgs;
 }
 
 /** 給前端顯示：訊息＋該則 AI 回覆提出的動作（含目前狀態） */
@@ -57,13 +65,15 @@ export async function getConversationDetail(userId: string, id: string) {
   const c = await getOwnConversation(userId, id);
   const messages = await db.message.findMany({
     where: { conversationId: id },
-    orderBy: { createdAt: "asc" },
+    orderBy: MESSAGE_ORDER,
     include: { actions: { select: { id: true, summary: true, status: true }, orderBy: { createdAt: "asc" } } },
   });
   return {
     id: c.id,
     title: c.title,
     projectId: c.projectId,
+    summary: c.summary,
+    summarizedCount: c.summarizedCount,
     messages: messages.map((m) => ({
       id: m.id,
       role: m.role as "user" | "assistant",

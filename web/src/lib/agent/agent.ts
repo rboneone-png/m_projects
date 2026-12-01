@@ -11,7 +11,7 @@ import type { AgentEvent } from "./events";
 export type { AgentEvent } from "./events";
 
 const client = new Anthropic();
-const MODEL = "claude-opus-5-5";
+export const MODEL = "claude-opus-5-5";
 const MAX_RETRIES = 2;
 
 const SYSTEM = `你是專案管理平台的 AI 助理，一律用繁體中文回答，簡短、先列重點。

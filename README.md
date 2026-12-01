@@ -45,6 +45,7 @@ web/
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
   src/lib/conversations.ts    對話紀錄存取與權限
+  src/lib/agent/summary.ts    長對話自動摘要
   src/lib/ndjson.ts           前端讀取 NDJSON 串流
   src/components/Markdown.tsx AI 回覆的 Markdown 排版
 ```
@@ -104,7 +105,12 @@ web/
 ### 對話紀錄
 - 每段對話屬於「一位使用者＋一個專案」，只有本人看得到；被移出專案後就讀不到
 - 前端只送新訊息（`{ projectId, conversationId?, message }`），歷史由伺服器從資料庫讀取，避免偽造 AI 回覆
-- 送給模型的歷史上限 40 則；單則訊息上限 4000 字
+- 單則訊息上限 4000 字
+- **長對話自動摘要**：尚未摘要的訊息超過 30 則或 6 萬字時，把較舊的部分（連同舊摘要）濃縮成新摘要，只保留最近 10 則原文
+  - 回覆送出後才在背景執行（Next.js `after()`），使用者不用多等；用 low effort 降低成本
+  - 摘要以資料區塊放在對話開頭，**不放進 system prompt**，避免使用者內容取得系統指令權限
+  - 原始訊息全部保留在資料庫，畫面上標示「以上 N 則已自動摘要」並可展開查看
+  - 摘要失敗不影響聊天，下次再試；另有 40 則的保底上限
 - AI 提案綁在對應的回覆上，重新整理後確認按鈕與狀態都還在；回覆被停止或出錯時也會保存已產生的部分
 
 ### Markdown
@@ -124,6 +130,6 @@ web/
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄
-- [ ] 很長的對話自動摘要（目前只取最近 40 則）
+- [x] 長對話自動摘要
 - [ ] 排程 Agent（每日風險報告）
 - [ ] 包成 MCP server

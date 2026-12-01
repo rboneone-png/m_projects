@@ -85,15 +85,18 @@ model PendingAction {
 
 // AI 對話紀錄：每段對話屬於一位使用者 + 一個專案，只有本人看得到
 model Conversation {
-  id        String    @id @default(cuid())
-  title     String
-  userId    String
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  projectId String
-  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  messages  Message[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id              String    @id @default(cuid())
+  title           String
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId       String
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages        Message[]
+  // 長對話自動摘要：依時間排序的前 summarizedCount 則訊息已濃縮進 summary，不再逐則送給模型
+  summary         String?
+  summarizedCount Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([userId, projectId, updatedAt])
 }
