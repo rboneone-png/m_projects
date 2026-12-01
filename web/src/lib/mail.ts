@@ -1,4 +1,5 @@
 import "server-only";
+import { appendFile } from "node:fs/promises";
 import nodemailer, { type Transporter } from "nodemailer";
 
 export type Mail = { to: string; subject: string; text: string };
@@ -14,6 +15,11 @@ export async function sendMail(mail: Mail) {
   if (url) {
     transporter ??= nodemailer.createTransport(url);
     await transporter.sendMail({ from: process.env.MAIL_FROM ?? "M Projects <no-reply@localhost>", ...mail });
+    return;
+  }
+  // 測試用：把信件以 JSON 一行一封寫進檔案，E2E 測試從這裡取得信中連結
+  if (process.env.MAIL_DEV_OUTBOX) {
+    await appendFile(process.env.MAIL_DEV_OUTBOX, JSON.stringify({ ...mail, at: Date.now() }) + "\n");
     return;
   }
   if (process.env.NODE_ENV === "production" && !process.env.MAIL_DEV_LOG) {

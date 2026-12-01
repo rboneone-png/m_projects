@@ -25,6 +25,18 @@ npm run dev            # http://localhost:3000
 | ben@example.com | 編輯者 |
 | carol@example.com | 檢視者 |
 
+## 測試
+```bash
+cd web
+npm run build      # E2E 測試使用正式 build
+npm run test:e2e   # 重建測試資料庫並執行全部測試（約 1 分鐘）
+```
+- 使用 Playwright Test，涵蓋 API 與瀏覽器操作（`web/e2e/`）
+- **不需要任何金鑰**：Claude API 由 `e2e/mock-claude.mjs` 模擬；信件寫進 `MAIL_DEV_OUTBOX` 檔案
+- 測試會自動啟動模擬伺服器與兩個 App 伺服器（測試用低門檻設定，見 `playwright.config.ts`），使用獨立的 `e2e/.tmp/test.db`，不影響開發資料庫
+- 只跑一個檔案：`npx playwright test e2e/permissions.spec.ts`；除錯可加 `--trace on`、`--headed`
+- CI（`.github/workflows/ci.yml`）：每次 push 到 main 與每個 PR 自動執行 lint、型別檢查、build、E2E；失敗時上傳測試報告
+
 ## 結構
 ```
 web/
@@ -46,6 +58,8 @@ web/
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
   src/lib/conversations.ts    對話紀錄存取與權限
   src/lib/agent/summary.ts    長對話自動摘要
+  e2e/                        E2E 測試、模擬 Claude API、測試資料庫建立腳本
+  playwright.config.ts        測試伺服器與測試用環境變數
   src/lib/ndjson.ts           前端讀取 NDJSON 串流
   src/components/Markdown.tsx AI 回覆的 Markdown 排版
 ```

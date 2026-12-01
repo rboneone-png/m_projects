@@ -43,3 +43,8 @@ next-env.d.ts
 .env
 prisma/*.db*
 !.env.example
+
+# E2E 測試產物
+/e2e/.tmp/
+/test-results/
+/playwright-report/

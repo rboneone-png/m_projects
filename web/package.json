@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "db:setup": "prisma db push && tsx prisma/seed.ts",
-    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts"
+    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node e2e/setup-db.mjs && playwright test",
+    "test:e2e:full": "npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.15.0",
@@ -24,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "@tailwindcss/typography": "^0.5.20",
     "@types/node": "^20",
