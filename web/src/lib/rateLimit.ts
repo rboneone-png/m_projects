@@ -28,7 +28,22 @@ export const RULES = {
   },
   // 同一 IP 註冊：每小時 10 次
   registerIp: { max: num(process.env.REGISTER_IP_MAX_PER_HOUR, 10), windowMs: 60 * MIN, lockMs: 60 * MIN },
+  // 同一 IP 申請重設密碼：每小時 10 次
+  forgotIp: { max: num(process.env.REGISTER_IP_MAX_PER_HOUR, 10), windowMs: 60 * MIN, lockMs: 60 * MIN },
+  // 同一 Email 收信（註冊驗證、重設密碼）：每小時 3 封，避免被拿來寄信騷擾
+  mailPerEmail: { max: num(process.env.MAIL_MAX_PER_HOUR, 3), windowMs: 60 * MIN, lockMs: 60 * MIN },
 } satisfies Record<string, Rule>;
+
+/**
+ * 「次數上限」型的限制（註冊、寄信）：上限 N 代表允許 N 次，第 N+1 次才擋。
+ * 回傳 0 表示放行，否則為需等待秒數。
+ */
+export async function allowAttempt(key: string, rule: Rule): Promise<number> {
+  const wait = await lockedFor(key);
+  if (wait) return wait;
+  await hit(key, rule);
+  return 0;
+}
 
 /** 目前是否鎖定；回傳還要等幾秒（0 表示沒鎖） */
 export async function lockedFor(key: string): Promise<number> {

@@ -11,7 +11,7 @@
 ```bash
 cd web
 npm install
-cp .env.example .env   # 填入 ANTHROPIC_API_KEY
+cp .env.example .env   # 填入 ANTHROPIC_API_KEY（正式環境另需 APP_URL、SMTP_URL）
 npm run db:setup       # 建表 + 範例資料
 npm run dev            # http://localhost:3000
 ```
@@ -38,6 +38,8 @@ web/
   src/lib/password.ts         密碼雜湊（scrypt）
   src/lib/permissions.ts      專案角色檢查
   src/lib/rateLimit.ts        登入/註冊失敗次數限制
+  src/lib/emailTokens.ts      註冊驗證、重設密碼的一次性連結
+  src/lib/mail.ts             寄信（SMTP 或開發時印在終端機）
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -56,6 +58,15 @@ web/
 - 建立專案的人自動成為擁有者；擁有者用 Email 加入已註冊的成員
 - 非成員存取專案一律回 404（不透露專案是否存在）
 - 每個 API 都在伺服器端檢查權限，middleware 只負責導向
+
+### 註冊驗證與忘記密碼
+- **註冊兩步驟**：填姓名＋Email → 收驗證信 → 點連結設定密碼後才建立帳號。密碼只有收得到信的人能設定，別人無法先用你的 Email 搶註
+- 已註冊的 Email 再申請註冊，會改寄「你已經有帳號」＋重設密碼連結；畫面上一律顯示相同訊息
+- **忘記密碼**：寄出 1 小時有效、只能用一次的連結；重設後登出所有裝置，並解除登入鎖定
+- 連結 token 在資料庫只存 SHA-256；同類型的新連結會讓舊連結失效；設定密碼頁不送 Referer
+- 信中網址一律用 `APP_URL`（正式環境必填），不採用請求的 Host 標頭，避免重設連結被導到假網站
+- 同一個 Email 每小時最多收 3 封（`MAIL_MAX_PER_HOUR`）
+- 寄信：設定 `SMTP_URL` 用 SMTP；開發環境沒設定時，信件內容（含連結）印在執行 `npm run dev` 的終端機
 
 ### 登入失敗次數限制
 | 對象 | 預設規則 | 環境變數 |
@@ -96,7 +107,9 @@ web/
 
 ## 待辦
 - [x] 登入與權限
-- [ ] 忘記密碼 / Email 驗證 / Google 登入
+- [x] 忘記密碼 / Email 驗證
+- [ ] Google 登入
+- [ ] 已登入時修改密碼、修改 Email
 - [x] 登入嘗試次數限制（防暴力破解）
 - [ ] 任務詳情、留言、活動紀錄
 - [x] AI 回覆串流（streaming）

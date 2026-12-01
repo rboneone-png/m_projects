@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 // 只檢查 cookie 是否存在來做頁面導向；真正的 session 驗證在伺服器端（getCurrentUser）。
-const PUBLIC = ["/login", "/register"];
+const PUBLIC = ["/login", "/register", "/forgot", "/set-password"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
