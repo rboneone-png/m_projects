@@ -15,7 +15,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Link href="/" className="font-semibold">M Projects</Link>
           {user && (
             <div className="flex items-center gap-4">
-              <span className="text-sm">{user.name}</span>
+              <Link href="/settings" className="text-sm hover:underline" title="帳號設定">{user.name}</Link>
               <LogoutButton />
             </div>
           )}

@@ -33,6 +33,14 @@ export async function destroySession() {
   jar.delete(SESSION_COOKIE);
 }
 
+/** 登出同一帳號的其他裝置（保留目前這個 session） */
+export async function destroyOtherSessions(userId: string) {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  await db.session.deleteMany({
+    where: { userId, ...(token ? { NOT: { tokenHash: sha256(token) } } : {}) },
+  });
+}
+
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;

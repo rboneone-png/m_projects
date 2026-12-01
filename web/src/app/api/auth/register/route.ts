@@ -27,8 +27,8 @@ export async function POST(req: Request) {
   const wait = await allowAttempt(`mail:${email}`, RULES.mailPerEmail);
   if (wait) return tooMany(wait);
 
-  const exists = await db.user.findUnique({ where: { email }, select: { id: true } });
-  if (exists) await sendResetEmail(email, "already-registered");
+  const exists = await db.user.findUnique({ where: { email }, select: { id: true, email: true } });
+  if (exists) await sendResetEmail(exists, "already-registered");
   else await sendSignupEmail(email, name);
 
   return NextResponse.json({ ok: true, message: "已寄出驗證信，請到信箱點連結完成註冊。" });

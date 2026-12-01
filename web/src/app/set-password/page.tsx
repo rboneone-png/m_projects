@@ -11,7 +11,7 @@ export default async function SetPasswordPage({ searchParams }: { searchParams: 
   const { token = "" } = await searchParams;
   const info = await peekToken(token);
 
-  if (!info)
+  if (!info || info.type === "change_email")
     return (
       <div className="mx-auto mt-16 max-w-sm space-y-4 rounded-lg border bg-white p-6">
         <h1 className="text-xl font-bold">連結無效</h1>

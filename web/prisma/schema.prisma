@@ -19,6 +19,7 @@ model User {
   tasks         Task[]
   actions       PendingAction[]
   conversations Conversation[]
+  emailTokens   EmailToken[]
 }
 
 model Session {
@@ -117,13 +118,15 @@ model RateLimit {
   lockedUntil DateTime?
 }
 
-// Email 連結用的一次性 token（註冊驗證、重設密碼）。只存雜湊。
+// Email 連結用的一次性 token（註冊驗證、重設密碼、變更 Email）。只存雜湊。
 model EmailToken {
   id        String    @id @default(cuid())
   tokenHash String    @unique
-  type      String // signup | reset
-  email     String
+  type      String // signup | reset | change_email
+  email     String // signup/reset：收信 Email；change_email：要改成的新 Email
   name      String? // 註冊時填的姓名，完成註冊才建立帳號
+  userId    String? // reset/change_email 綁定帳號，避免 Email 變更後被套用到別人
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

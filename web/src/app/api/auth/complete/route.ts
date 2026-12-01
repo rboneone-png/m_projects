@@ -38,8 +38,10 @@ export async function POST(req: Request) {
         }
       }
 
-      const u = await tx.user.findUnique({ where: { email: t.email } });
-      if (!u) throw new CompleteError("帳號不存在");
+      if (t.type !== "reset") throw new CompleteError("連結無效");
+      // 綁定帳號 ID，且 Email 必須沒變過（改過 Email 後，寄到舊信箱的重設連結一律失效）
+      const u = t.userId ? await tx.user.findUnique({ where: { id: t.userId } }) : null;
+      if (!u || u.email !== t.email) throw new CompleteError("連結無效、已使用過或已過期，請重新申請");
       await tx.session.deleteMany({ where: { userId: u.id } }); // 重設密碼 → 登出所有裝置
       // 同一 Email 其他還沒用的重設連結一併作廢
       await tx.emailToken.deleteMany({ where: { email: t.email, type: "reset", usedAt: null } });

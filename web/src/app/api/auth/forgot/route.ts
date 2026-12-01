@@ -23,8 +23,8 @@ export async function POST(req: Request) {
   const wait = await allowAttempt(`mail:${email}`, RULES.mailPerEmail);
   if (wait) return tooMany(wait);
 
-  const user = await db.user.findUnique({ where: { email }, select: { id: true } });
-  if (user) await sendResetEmail(email, "forgot");
+  const user = await db.user.findUnique({ where: { email }, select: { id: true, email: true } });
+  if (user) await sendResetEmail(user, "forgot");
   // 帳號不存在時做一次相近的資料庫操作，讓回應時間不透露帳號是否存在（寄信本身在背景進行）
   else await db.emailToken.deleteMany({ where: { email, type: "reset", usedAt: null } });
 
