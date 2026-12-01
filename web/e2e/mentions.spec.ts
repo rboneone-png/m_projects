@@ -149,3 +149,18 @@ test("顯示名稱以成員資料為準，不能偽造；已離開的成員顯�
   await expect(mentions.last()).toHaveClass(/text-slate-500/);
   await expect(page.locator("a[href^='javascript']")).toHaveCount(0);
 });
+
+test("在文字中間選成員後，游標停在插入的名字後面，可以直接接著打字", async ({ page }) => {
+  const s = await setup();
+  await page.context().addCookies([{ name: "session", value: s.b.split("=")[1], url: APP }]);
+  await page.goto(`/projects/${s.P}/tasks/${s.T}`);
+  const box = page.getByLabel("新增留言");
+  await box.fill("請 看一下");
+  await box.press("Control+Home");
+  await box.press("ArrowRight");
+  await box.press("ArrowRight");
+  await box.pressSequentially("@al");
+  await box.press("Enter");
+  await box.pressSequentially("幫忙"); // 不等待，立刻接著打
+  await expect(box).toHaveValue("請 @Alice 幫忙看一下");
+});

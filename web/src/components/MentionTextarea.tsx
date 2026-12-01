@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { activeMentionQuery, type MentionMember } from "@/lib/mentions";
 
 export type Draft = { text: string; picked: MentionMember[] };
@@ -28,6 +28,15 @@ export default function MentionTextarea({
   const ref = useRef<HTMLTextAreaElement>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
+  // 選完成員後要放回的游標位置：在 React 更新文字後立刻同步設定（用 requestAnimationFrame 會晚一步，快速輸入時游標會跳回去）
+  const pendingCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && pendingCaret.current !== null) {
+      el.setSelectionRange(pendingCaret.current, pendingCaret.current);
+      pendingCaret.current = null;
+    }
+  }, [value.text]);
 
   const q = query?.toLowerCase() ?? "";
   const options = query === null ? [] : members.filter((m) => m.name.toLowerCase().includes(q)).slice(0, 8);
@@ -44,12 +53,10 @@ export default function MentionTextarea({
     const caret = el?.selectionStart ?? value.text.length;
     const before = value.text.slice(0, caret).replace(/@[^\s@[\]()]*$/, `@${m.name} `);
     const text = before + value.text.slice(caret);
+    pendingCaret.current = before.length;
     onChange({ text, picked: [...value.picked.filter((p) => p.id !== m.id), m] });
     setQuery(null);
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(before.length, before.length);
-    });
+    el?.focus();
   };
 
   const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
