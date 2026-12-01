@@ -49,6 +49,8 @@ model Project {
   conversations Conversation[]
   notifications Notification[]
   reports       ProjectReport[]
+  // 每週自動產生週報並通知成員（擁有者設定）
+  weeklyReport  Boolean         @default(false)
 }
 
 // 專案角色：owner（管理成員）> editor（改任務）> viewer（唯讀）
@@ -252,6 +254,7 @@ model ProjectReport {
   periodEnd   DateTime
   stats       String
   content     String
+  auto        Boolean  @default(false) // 排程自動產生
   createdAt   DateTime @default(now())
 
   @@index([projectId, createdAt])
@@ -271,4 +274,10 @@ model Attachment {
   createdAt  DateTime @default(now())
 
   @@index([taskId, createdAt])
+}
+
+/// 排程工作的執行紀錄：用唯一的 key 佔位，避免同一份工作被重複執行（例如多台伺服器同時跑）
+model JobRun {
+  key       String   @id
+  createdAt DateTime @default(now())
 }

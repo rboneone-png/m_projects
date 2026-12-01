@@ -1,13 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { runDueReminders } from "@/lib/reminders";
+import { runWeeklyReports } from "@/lib/weeklyReports";
 
 /**
- * 排程呼叫：執行截止日提醒。
+ * 排程呼叫：執行截止日提醒，以及（到了設定時間時）每週自動週報。
  * 需設定 CRON_SECRET，並帶 `Authorization: Bearer <CRON_SECRET>`（Vercel Cron 會自動帶）。
  * 沒設定 CRON_SECRET 時這個端點不存在（404）。
  */
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // 自動週報要呼叫 AI
 
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
@@ -21,7 +23,9 @@ async function handle(req: NextRequest) {
   if (!secret) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!authorized(req, secret)) return NextResponse.json({ error: "未授權" }, { status: 401 });
   try {
-    return NextResponse.json(await runDueReminders());
+    const reminders = await runDueReminders();
+    const weeklyReports = await runWeeklyReports();
+    return NextResponse.json({ ...reminders, weeklyReports });
   } catch (e) {
     console.error("[due-reminders] 執行失敗", e);
     return NextResponse.json({ error: "執行失敗" }, { status: 500 });

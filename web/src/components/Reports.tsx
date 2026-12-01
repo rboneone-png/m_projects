@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
 
@@ -14,7 +14,7 @@ type Stats = {
   dueSoon: number;
   members: { name: string; open: number; overdue: number; completedThisWeek: number }[];
 };
-type Report = { id: string; content: string; stats: Stats; createdAt: string; createdBy: string | null };
+type Report = { id: string; content: string; stats: Stats; createdAt: string; createdBy: string | null; auto: boolean };
 
 function StatTiles({ s }: { s: Stats }) {
   const tiles = [
@@ -65,12 +65,46 @@ function MemberTable({ s }: { s: Stats }) {
   );
 }
 
-export default function Reports({ project, reports, canGenerate }: { project: { id: string; name: string }; reports: Report[]; canGenerate: boolean }) {
+export default function Reports({
+  project,
+  reports,
+  canGenerate,
+  isOwner,
+  schedule,
+}: {
+  project: { id: string; name: string; weeklyReport: boolean };
+  reports: Report[];
+  canGenerate: boolean;
+  isOwner: boolean;
+  schedule: string;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState<string | null>(reports[0]?.id ?? null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [weekly, setWeekly] = useState(project.weeklyReport);
+
+  // 從通知點進來（網址 #週報ID）時展開那一份
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id && reports.some((r) => r.id === id)) {
+      setOpenId(id);
+      document.getElementById(id)?.scrollIntoView();
+    }
+    // 只在第一次載入時處理
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const toggleWeekly = async (on: boolean) => {
+    setWeekly(on);
+    setError("");
+    const res = await fetch(`/api/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ weeklyReport: on }) });
+    if (!res.ok) {
+      setWeekly(!on);
+      setError((await res.json().catch(() => ({}))).error ?? "設定失敗");
+    }
+  };
 
   const generate = async () => {
     setBusy(true);
@@ -112,6 +146,18 @@ export default function Reports({ project, reports, canGenerate }: { project: { 
         )}
       </div>
       <p className="text-sm text-slate-500">統計最近 7 天。數字由系統計算，文字由 AI 根據任務資料撰寫，請自行確認後再轉發。</p>
+      <div className="rounded-lg border bg-white px-4 py-3 text-sm">
+        {isOwner ? (
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={weekly} onChange={(e) => toggleWeekly(e.target.checked)} />
+            自動週報：{schedule}自動產生，並通知所有成員
+          </label>
+        ) : (
+          <span className="text-slate-500" data-testid="weekly-status">
+            自動週報：{weekly ? `已開啟（${schedule}）` : "未開啟（由專案擁有者設定）"}
+          </span>
+        )}
+      </div>
       {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
 
       {reports.length === 0 && (
@@ -124,12 +170,12 @@ export default function Reports({ project, reports, canGenerate }: { project: { 
         {reports.map((r) => {
           const open = openId === r.id;
           return (
-            <li key={r.id} className="rounded-lg border bg-white" data-testid="report">
+            <li key={r.id} id={r.id} className="rounded-lg border bg-white" data-testid="report">
               <button onClick={() => setOpenId(open ? null : r.id)} aria-expanded={open} className="flex w-full items-center gap-2 px-4 py-3 text-left">
                 <span className="font-medium">
                   <LocalTime iso={r.createdAt} />
                 </span>
-                <span className="text-sm text-slate-500">{r.createdBy ? `由 ${r.createdBy} 產生` : ""}</span>
+                <span className="text-sm text-slate-500">{r.auto ? "🕘 自動產生" : r.createdBy ? `由 ${r.createdBy} 產生` : ""}</span>
                 <span className="ml-auto text-sm text-slate-500">
                   完成 {r.stats.completedThisWeek} · 逾期 {r.stats.overdue} {open ? "▲" : "▼"}
                 </span>

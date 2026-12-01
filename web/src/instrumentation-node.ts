@@ -1,16 +1,28 @@
 /**
- * 內建排程（自架 `next start` 時可用）：設定 REMINDER_INTERVAL_MINUTES 後，每隔幾分鐘執行一次截止日提醒。
+ * 內建排程（自架 `next start` 時可用）：設定 REMINDER_INTERVAL_MINUTES 後，每隔幾分鐘執行一次截止日提醒與每週自動週報。
  * 部署在 serverless（例如 Vercel）時不要用這個，改用外部排程呼叫 /api/cron/due-reminders。
  * 多台伺服器同時跑也不會重複通知（資料庫唯一索引擋住）。
  */
 import { runDueReminders } from "@/lib/reminders";
+import { runWeeklyReports } from "@/lib/weeklyReports";
 
 const minutes = Number(process.env.REMINDER_INTERVAL_MINUTES);
 if (Number.isFinite(minutes) && minutes > 0) {
-  const run = () =>
-    runDueReminders()
-      .then((r) => r.sent && console.log(`[due-reminders] 已發出 ${r.sent} 則提醒`))
-      .catch((e) => console.error("[due-reminders] 執行失敗", e));
+  let running = false; // 上一輪（可能在等 AI）還沒結束就不重疊執行
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const r = await runDueReminders();
+      if (r.sent) console.log(`[due-reminders] 已發出 ${r.sent} 則提醒`);
+      const w = await runWeeklyReports();
+      if (w.generated || w.failed) console.log(`[weekly-report] 產生 ${w.generated} 份、失敗 ${w.failed} 份`);
+    } catch (e) {
+      console.error("[scheduler] 執行失敗", e);
+    } finally {
+      running = false;
+    }
+  };
   const ms = Math.max(minutes * 60_000, 1_000);
   setTimeout(run, Math.min(ms, 10_000)); // 伺服器啟動後稍等再跑第一次
   setInterval(run, ms).unref();

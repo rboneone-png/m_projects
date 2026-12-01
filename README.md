@@ -62,6 +62,7 @@ web/
   src/lib/taskFilter.ts       看板篩選條件（前後端共用）
   src/lib/checklist.ts        任務檢查清單
   src/lib/reports.ts          AI 專案週報（統計＋撰寫）
+  src/lib/weeklyReports.ts    每週自動週報（排程）
   src/lib/attachments.ts      任務附件（驗證、下載標頭）
   src/lib/storage.ts          檔案儲存（目前是本機磁碟）
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
@@ -165,6 +166,10 @@ web/
 - 週報會存檔，專案成員都能看歷史週報；編輯者以上才能產生
 - 每個專案每小時最多產生 `REPORT_MAX_PER_HOUR` 次（預設 10），避免成本失控
 - 任務標題等資料包在 `<project_data>` 標籤裡當作資料傳給 AI，不放進系統指令
+- **每週自動週報**：專案擁有者在週報頁開啟後，系統在 `REPORT_WEEKDAY`（預設 1＝週一；`daily` 每天；`off` 關閉）
+  `REPORT_HOUR` 點（預設 9，依 `REMINDER_TZ`）之後自動產生，並通知所有成員（有開 Email 通知的人也會收到信）
+  - 和截止日提醒共用排程（`/api/cron/due-reminders` 或 `REMINDER_INTERVAL_MINUTES`），沒設定排程就不會自動產生
+  - 同一專案同一天只產生一次；AI 失敗會在下次排程重試；每次排程最多處理 5 個專案
 
 ## 檢查清單（子任務）
 
@@ -249,6 +254,7 @@ web/
 - [x] 任務檢查清單（含 AI 拆步驟）
 - [x] AI 專案週報
 - [x] 任務附件
+- [x] 每週自動週報
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄

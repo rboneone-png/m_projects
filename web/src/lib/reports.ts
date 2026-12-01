@@ -155,13 +155,13 @@ export async function writeReport(data: unknown): Promise<string> {
   return text;
 }
 
-/** 收集資料 → AI 撰寫 → 存檔。呼叫前需已確認權限與次數限制。 */
-export async function generateReport(projectId: string, userId: string) {
+/** 收集資料 → AI 撰寫 → 存檔。呼叫前需已確認權限與次數限制（排程自動產生時 userId 為 null）。 */
+export async function generateReport(projectId: string, userId: string | null, opts: { auto?: boolean } = {}) {
   const now = new Date();
   const { data, stats, since } = await collectReportData(projectId, now);
   const content = await writeReport(data);
   return db.projectReport.create({
-    data: { projectId, createdById: userId, periodStart: since, periodEnd: now, stats: JSON.stringify(stats), content },
+    data: { projectId, createdById: userId, periodStart: since, periodEnd: now, stats: JSON.stringify(stats), content, auto: !!opts.auto },
   });
 }
 
