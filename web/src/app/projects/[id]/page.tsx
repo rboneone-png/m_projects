@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { toDateOnly } from "@/lib/dates";
 import { getCurrentUser } from "@/lib/auth";
 import { canEdit, canManage, getRole, ROLE_LABEL } from "@/lib/permissions";
 import Board from "@/components/Board";
@@ -19,7 +20,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const project = await db.project.findUnique({
     where: { id },
     include: {
-      tasks: { include: { assignee: true }, orderBy: { createdAt: "asc" } },
+      tasks: { include: { assignee: true, _count: { select: { comments: true } } }, orderBy: { createdAt: "asc" } },
       members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
     },
   });
@@ -31,7 +32,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     status: t.status,
     priority: t.priority,
     assignee: t.assignee?.name ?? null,
-    dueDate: t.dueDate?.toISOString() ?? null,
+    dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
+    commentCount: t._count.comments,
   }));
   const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth";
 import { assertMember, PermissionError, requireRole, requireTaskRole } from "@/lib/permissions";
 import { CreateTaskInput, UpdateTaskInput, proposeAction } from "./actions";
+import { getTaskDetail } from "@/lib/tasks";
 import type { AgentEvent } from "./events";
 
 export type { AgentEvent } from "./events";
@@ -15,7 +16,7 @@ export const MODEL = "claude-opus-5-5";
 const MAX_RETRIES = 2;
 
 const SYSTEM = `你是專案管理平台的 AI 助理，一律用繁體中文回答，簡短、先列重點。
-- 需要資料時先用 list_* 工具查詢，不要猜 ID。
+- 需要資料時先用 list_* 工具查詢，不要猜 ID；要看任務描述或留言時用 get_task。
 - 你只能看到、操作目前使用者有權限的專案。工具回傳「權限不足」時，直接告訴使用者，不要嘗試繞過。
 - 新增或修改任務只能用 propose_* 工具「提出」，使用者確認後才會生效；提出後告訴使用者請按確認。
 - 做摘要或風險分析時，特別指出逾期、高優先未開始、工作量過重的成員。`;
@@ -91,6 +92,21 @@ function buildTools(user: CurrentUser, emit: (e: AgentEvent) => void) {
             include: { assignee: { select: { id: true, name: true } } },
           }),
         );
+      }),
+    }),
+    betaZodTool({
+      ...common,
+      name: "get_task",
+      description: "查看單一任務的詳情：描述、負責人、截止日、最近的留言與活動紀錄",
+      inputSchema: z.object({ taskId: z.string() }),
+      run: guard(async ({ taskId }) => {
+        await requireTaskRole(user.id, taskId, "viewer");
+        const t = await getTaskDetail(taskId);
+        return json({
+          ...t,
+          comments: t.comments.slice(-20).map((c) => ({ author: c.author?.name ?? "已刪除的使用者", body: c.body, createdAt: c.createdAt })),
+          activities: t.activities.slice(0, 20).map((a) => ({ actor: a.actor?.name, field: a.field, from: a.fromValue, to: a.toValue, viaAi: a.viaAi, at: a.createdAt })),
+        });
       }),
     }),
     betaZodTool({

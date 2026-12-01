@@ -21,6 +21,8 @@ model User {
   conversations Conversation[]
   emailTokens   EmailToken[]
   oauthAccounts OAuthAccount[]
+  comments      Comment[]
+  activities    TaskActivity[]
 }
 
 model Session {
@@ -55,18 +57,49 @@ model ProjectMember {
 }
 
 model Task {
-  id          String    @id @default(cuid())
+  id          String         @id @default(cuid())
   title       String
-  description String    @default("")
-  status      String    @default("todo") // todo | in_progress | done
-  priority    String    @default("medium") // low | medium | high
+  description String         @default("")
+  status      String         @default("todo") // todo | in_progress | done
+  priority    String         @default("medium") // low | medium | high
   dueDate     DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
   projectId   String
-  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assigneeId  String?
-  assignee    User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  assignee    User?          @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  comments    Comment[]
+  activities  TaskActivity[]
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  taskId    String
+  task      Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+// 任務活動紀錄：誰在什麼時候把哪個欄位從什麼改成什麼
+model TaskActivity {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  field     String // created | title | description | status | priority | assignee | dueDate
+  fromValue String? // 顯示用文字（例如負責人名字），不是 ID
+  toValue   String?
+  viaAi     Boolean  @default(false) // 透過 AI 提案、使用者確認後執行
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
 }
 
 // AI 提出、等待使用者確認的寫入動作

@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useState } from "react";
+import { isOverdue } from "@/lib/dates";
 
 type Task = {
   id: string;
@@ -8,7 +10,8 @@ type Task = {
   status: string;
   priority: string;
   assignee: string | null;
-  dueDate: string | null;
+  dueDate: string | null; // YYYY-MM-DD
+  commentCount: number;
 };
 
 const COLUMNS = [
@@ -70,7 +73,7 @@ export default function Board({ projectId, tasks, canEdit }: { projectId: string
               {tasks
                 .filter((t) => t.status === col.key)
                 .map((t) => {
-                  const overdue = t.dueDate && t.status !== "done" && new Date(t.dueDate) < new Date();
+                  const overdue = isOverdue(t.dueDate, t.status);
                   return (
                     <div
                       key={t.id}
@@ -78,13 +81,20 @@ export default function Board({ projectId, tasks, canEdit }: { projectId: string
                       onDragStart={(e) => e.dataTransfer.setData("id", t.id)}
                       className={`rounded border bg-white p-3 shadow-sm ${canEdit ? "cursor-grab" : ""}`}
                     >
-                      <div className="font-medium">{t.title}</div>
+                      <Link
+                        href={`/projects/${projectId}/tasks/${t.id}`}
+                        draggable={false}
+                        className="font-medium hover:underline"
+                      >
+                        {t.title}
+                      </Link>
                       <div className="mt-1 flex flex-wrap gap-2 text-xs">
                         <span className={`rounded px-1.5 ${PRIORITY[t.priority]}`}>{t.priority}</span>
                         {t.assignee && <span className="text-slate-500">@{t.assignee}</span>}
+                        {t.commentCount > 0 && <span className="text-slate-500" title="留言數">💬 {t.commentCount}</span>}
                         {t.dueDate && (
                           <span className={overdue ? "text-red-600" : "text-slate-500"}>
-                            {t.dueDate.slice(0, 10)}
+                            {t.dueDate}
                             {overdue && " 逾期"}
                           </span>
                         )}

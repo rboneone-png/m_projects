@@ -54,6 +54,8 @@ web/
   src/lib/mail.ts             寄信（SMTP 或開發時印在終端機）
   src/lib/account.ts          敏感操作前確認目前密碼（含次數限制）
   src/lib/google.ts           Google 登入（OIDC + PKCE）
+  src/lib/tasks.ts            任務建立／更新（欄位驗證＋活動紀錄）
+  src/lib/dates.ts            截止日與逾期判斷（前後端共用）
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -114,6 +116,13 @@ web/
 - **IP 限制需設定 `TRUSTED_IP_HEADER`**（例如 `x-forwarded-for`），且只在會覆寫該標頭的反向代理後面設定；沒設定時不做 IP 限制，避免攻擊者偽造 IP 鎖住別人
 - 已知取捨：攻擊者可以故意輸錯讓某個帳號暫時被鎖（最多 15 分鐘）
 
+## 任務詳情與留言
+- 看板上點任務標題進入詳情頁（`/projects/{id}/tasks/{taskId}`）：標題、描述（Markdown）、狀態、優先級、負責人、截止日
+- **留言**：支援 Markdown；只能編輯自己的留言，擁有者可刪除任何留言；檢視者只能看
+- **活動紀錄**：每個實際變更的欄位記一筆（誰、何時、從什麼改成什麼；負責人存名字），透過 AI 提案執行的標示「透過 AI」
+- 截止日只存日期；**今天到期不算逾期**
+- 負責人必須是專案成員；不允許修改的欄位（例如 projectId）會被拒絕
+
 ## AI Agent 設計
 - 以**目前登入者的權限**執行：只看得到自己的專案，檢視者無法提出修改
 - AI 提出的動作只有提出者本人能確認，確認時會**再檢查一次權限**（避免提出後被降級）
@@ -138,7 +147,7 @@ web/
 
 ### Markdown
 - `react-markdown` + `remark-gfm`（表格、清單、刪除線）；不渲染原始 HTML、會過濾 `javascript:` 連結，AI 輸出無法注入腳本
-- **讀取工具**（直接執行）：`list_projects`、`list_members`、`list_tasks`
+- **讀取工具**（直接執行）：`list_projects`、`list_members`、`list_tasks`、`get_task`（描述、留言、活動紀錄）
 - **寫入工具**（只提出，需確認）：`propose_create_task`、`propose_update_task`
   → 存成 `PendingAction`，側欄顯示「確認 / 拒絕」按鈕
 - 新增能力：在 `agent.ts` 加一個 `betaZodTool` 即可
@@ -149,7 +158,7 @@ web/
 - [x] Google 登入
 - [x] 已登入時修改密碼、修改 Email
 - [x] 登入嘗試次數限制（防暴力破解）
-- [ ] 任務詳情、留言、活動紀錄
+- [x] 任務詳情、留言、活動紀錄
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄

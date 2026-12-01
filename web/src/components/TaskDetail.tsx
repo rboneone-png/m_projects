@@ -1,0 +1,322 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type KeyboardEvent } from "react";
+import { isOverdue } from "@/lib/dates";
+import Markdown from "./Markdown";
+import LocalTime from "./LocalTime";
+
+type Task = {
+  id: string;
+  title: string;
+  description: string;
+  status: string;
+  priority: string;
+  assigneeId: string | null;
+  dueDate: string | null; // YYYY-MM-DD
+  createdAt: string;
+};
+type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean };
+type Activity = { id: string; actor: string; field: string; from: string | null; to: string | null; viaAi: boolean; createdAt: string };
+
+const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成" };
+const PRIORITY: Record<string, string> = { low: "低", medium: "中", high: "高" };
+const LIMITS = { title: 200, description: 10_000, comment: 5_000 };
+
+/** 活動紀錄轉成一句話 */
+function describe(a: Activity) {
+  const q = (v: string | null) => `「${v ?? ""}」`;
+  switch (a.field) {
+    case "created":
+      return "建立了任務";
+    case "title":
+      return `把標題從${q(a.from)}改成${q(a.to)}`;
+    case "description":
+      return "修改了描述";
+    case "status":
+      return `把狀態從 ${STATUS[a.from ?? ""] ?? a.from} 改成 ${STATUS[a.to ?? ""] ?? a.to}`;
+    case "priority":
+      return `把優先級從 ${PRIORITY[a.from ?? ""] ?? a.from} 改成 ${PRIORITY[a.to ?? ""] ?? a.to}`;
+    case "assignee":
+      return a.to ? (a.from ? `把負責人從 ${a.from} 改成 ${a.to}` : `指派給 ${a.to}`) : `取消指派 ${a.from ?? ""}`;
+    case "dueDate":
+      return a.to ? (a.from ? `把截止日從 ${a.from} 改成 ${a.to}` : `設定截止日為 ${a.to}`) : "移除了截止日";
+    default:
+      return `修改了 ${a.field}`;
+  }
+}
+
+export default function TaskDetail(props: {
+  project: { id: string; name: string };
+  task: Task;
+  members: { id: string; name: string }[];
+  comments: Comment[];
+  activities: Activity[];
+  canEdit: boolean;
+  isOwner: boolean;
+  currentUserId: string;
+}) {
+  const { project, task, members, comments, activities, canEdit, isOwner, currentUserId } = props;
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [title, setTitle] = useState(task.title);
+  const [editingDesc, setEditingDesc] = useState(false);
+  const [desc, setDesc] = useState(task.description);
+  const [newComment, setNewComment] = useState("");
+  const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** 呼叫 API；成功後重新載入頁面資料（含活動紀錄） */
+  async function call(url: string, method: string, body?: object) {
+    setError("");
+    setBusy(true);
+    const res = await fetch(url, { method, body: body ? JSON.stringify(body) : undefined });
+    setBusy(false);
+    if (!res.ok) {
+      setError((await res.json().catch(() => ({}))).error ?? "發生錯誤");
+      return false;
+    }
+    router.refresh();
+    return true;
+  }
+  const patch = (body: object) => call(`/api/tasks/${task.id}`, "PATCH", body);
+
+  const saveTitle = async () => {
+    const t = title.trim();
+    if (!t) return setTitle(task.title);
+    if (t !== task.title && !(await patch({ title: t }))) setTitle(task.title);
+  };
+
+  const addComment = async () => {
+    if (!newComment.trim() || busy) return;
+    if (await call(`/api/tasks/${task.id}/comments`, "POST", { body: newComment })) setNewComment("");
+  };
+  const ctrlEnter = (fn: () => void) => (e: KeyboardEvent) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      fn();
+    }
+  };
+
+  const overdue = isOverdue(task.dueDate, task.status);
+  const field = "w-full rounded border bg-white px-2 py-1.5 text-sm disabled:bg-slate-50 disabled:text-slate-500";
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-4">
+      <nav className="text-sm text-slate-500">
+        <Link href={`/projects/${project.id}`} className="hover:underline">← {project.name}</Link>
+      </nav>
+
+      {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
+
+      <div className="flex flex-col gap-6 lg:flex-row">
+        {/* 左：標題、描述、留言 */}
+        <div className="min-w-0 flex-1 space-y-6">
+          {canEdit ? (
+            <input
+              aria-label="任務標題"
+              value={title}
+              maxLength={LIMITS.title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={saveTitle}
+              onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
+              className="w-full rounded border border-transparent bg-transparent px-1 text-2xl font-bold hover:border-slate-300 focus:border-slate-400 focus:bg-white"
+            />
+          ) : (
+            <h1 className="px-1 text-2xl font-bold">{task.title}</h1>
+          )}
+
+          <section className="space-y-2 rounded-lg border bg-white p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">描述</h2>
+              {canEdit && !editingDesc && (
+                <button onClick={() => setEditingDesc(true)} className="text-sm text-slate-500 hover:text-slate-900">編輯</button>
+              )}
+            </div>
+            {editingDesc ? (
+              <div className="space-y-2">
+                <textarea
+                  aria-label="任務描述"
+                  value={desc}
+                  maxLength={LIMITS.description}
+                  onChange={(e) => setDesc(e.target.value)}
+                  onKeyDown={ctrlEnter(async () => (await patch({ description: desc })) && setEditingDesc(false))}
+                  rows={8}
+                  placeholder="支援 Markdown"
+                  className="w-full rounded border px-3 py-2 font-mono text-sm"
+                />
+                <div className="flex gap-2">
+                  <button
+                    disabled={busy}
+                    onClick={async () => (await patch({ description: desc })) && setEditingDesc(false)}
+                    className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50"
+                  >
+                    儲存
+                  </button>
+                  <button
+                    onClick={() => {
+                      setDesc(task.description);
+                      setEditingDesc(false);
+                    }}
+                    className="rounded border px-3 py-1.5 text-sm"
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            ) : task.description ? (
+              <Markdown>{task.description}</Markdown>
+            ) : (
+              <p className="text-sm text-slate-400">沒有描述</p>
+            )}
+          </section>
+
+          <section className="space-y-3 rounded-lg border bg-white p-4">
+            <h2 className="font-semibold">留言 <span className="text-slate-400">{comments.length}</span></h2>
+            {comments.length === 0 && <p className="text-sm text-slate-400">還沒有留言</p>}
+            <ul className="space-y-4">
+              {comments.map((c) => {
+                const mine = c.author?.id === currentUserId;
+                return (
+                  <li key={c.id} className="space-y-1" data-testid="comment">
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="font-medium">{c.author?.name ?? "已刪除的使用者"}</span>
+                      <LocalTime iso={c.createdAt} />
+                      {c.edited && <span className="text-xs text-slate-400">（已編輯）</span>}
+                      <span className="ml-auto flex gap-2 text-xs">
+                        {mine && canEdit && editing?.id !== c.id && (
+                          <button onClick={() => setEditing({ id: c.id, body: c.body })} className="text-slate-500 hover:text-slate-900">編輯</button>
+                        )}
+                        {((mine && canEdit) || isOwner) && (
+                          <button
+                            onClick={() => confirm("刪除這則留言？") && call(`/api/comments/${c.id}`, "DELETE")}
+                            className="text-slate-500 hover:text-red-600"
+                          >
+                            刪除
+                          </button>
+                        )}
+                      </span>
+                    </div>
+                    {editing?.id === c.id ? (
+                      <div className="space-y-2">
+                        <textarea
+                          aria-label="編輯留言"
+                          value={editing.body}
+                          maxLength={LIMITS.comment}
+                          onChange={(e) => setEditing({ id: c.id, body: e.target.value })}
+                          rows={3}
+                          className="w-full rounded border px-3 py-2 text-sm"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            onClick={async () => (await call(`/api/comments/${c.id}`, "PATCH", { body: editing.body })) && setEditing(null)}
+                            className="rounded bg-slate-900 px-3 py-1 text-sm text-white"
+                          >
+                            儲存
+                          </button>
+                          <button onClick={() => setEditing(null)} className="rounded border px-3 py-1 text-sm">取消</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded bg-slate-50 px-3 py-2">
+                        <Markdown>{c.body}</Markdown>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {canEdit ? (
+              <div className="space-y-2 border-t pt-3">
+                <textarea
+                  aria-label="新增留言"
+                  value={newComment}
+                  maxLength={LIMITS.comment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  onKeyDown={ctrlEnter(addComment)}
+                  rows={3}
+                  placeholder="寫下留言…（支援 Markdown，Ctrl/⌘ + Enter 送出）"
+                  className="w-full rounded border px-3 py-2 text-sm"
+                />
+                <button
+                  disabled={busy || !newComment.trim()}
+                  onClick={addComment}
+                  className="rounded bg-slate-900 px-4 py-1.5 text-sm text-white disabled:opacity-50"
+                >
+                  留言
+                </button>
+              </div>
+            ) : (
+              <p className="border-t pt-3 text-sm text-slate-500">你是檢視者，無法留言。</p>
+            )}
+          </section>
+        </div>
+
+        {/* 右：欄位與活動紀錄 */}
+        <aside className="w-full space-y-4 lg:w-72">
+          <section className="space-y-3 rounded-lg border bg-white p-4 text-sm">
+            <label className="block space-y-1">
+              <span className="text-slate-500">狀態</span>
+              <select disabled={!canEdit || busy} value={task.status} onChange={(e) => patch({ status: e.target.value })} className={field}>
+                {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-500">優先級</span>
+              <select disabled={!canEdit || busy} value={task.priority} onChange={(e) => patch({ priority: e.target.value })} className={field}>
+                {Object.entries(PRIORITY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-500">負責人</span>
+              <select
+                disabled={!canEdit || busy}
+                value={task.assigneeId ?? ""}
+                onChange={(e) => patch({ assigneeId: e.target.value || null })}
+                className={field}
+              >
+                <option value="">（未指派）</option>
+                {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-500">截止日 {overdue && <span className="text-red-600">（逾期）</span>}</span>
+              <input
+                type="date"
+                disabled={!canEdit || busy}
+                value={task.dueDate ?? ""}
+                onChange={(e) => patch({ dueDate: e.target.value || null })}
+                className={field}
+              />
+            </label>
+            {canEdit && (
+              <button
+                onClick={async () => {
+                  if (!confirm("刪除這個任務？留言與紀錄也會一併刪除。")) return;
+                  if (await call(`/api/tasks/${task.id}`, "DELETE")) router.push(`/projects/${project.id}`);
+                }}
+                className="text-xs text-slate-400 hover:text-red-600"
+              >
+                刪除任務
+              </button>
+            )}
+          </section>
+
+          <section className="space-y-2 rounded-lg border bg-white p-4">
+            <h2 className="font-semibold">活動紀錄</h2>
+            <ul className="space-y-2 text-sm" data-testid="activity">
+              {activities.map((a) => (
+                <li key={a.id}>
+                  <span className="font-medium">{a.actor}</span> {describe(a)}
+                  {a.viaAi && <span className="ml-1 rounded bg-violet-100 px-1 text-xs text-violet-700">透過 AI</span>}
+                  <div><LocalTime iso={a.createdAt} /></div>
+                </li>
+              ))}
+              {activities.length === 0 && <li className="text-slate-400">沒有紀錄</li>}
+            </ul>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

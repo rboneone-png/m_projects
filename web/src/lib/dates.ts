@@ -1,0 +1,25 @@
+// 前後端共用的日期工具。截止日只存「日期」（UTC 午夜），避免時區造成前後一天的誤差。
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** "2027-01-15" → Date（UTC 午夜）；格式不對回 null */
+export function parseDateOnly(s: string): Date | null {
+  if (!DATE_RE.test(s)) return null;
+  const d = new Date(`${s}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : d;
+}
+
+/** Date / ISO 字串 → "2027-01-15" */
+export const toDateOnly = (d: Date | string) => (typeof d === "string" ? d : d.toISOString()).slice(0, 10);
+
+/** 使用者所在時區的今天 → "2027-01-15" */
+export function todayLocal(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/** 截止日已過（今天到期不算逾期） */
+export const isOverdue = (dueDate: string | null, status: string, today = todayLocal()) =>
+  !!dueDate && status !== "done" && toDateOnly(dueDate) < today;

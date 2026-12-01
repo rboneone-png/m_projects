@@ -14,6 +14,7 @@ const TOOL_LABEL: Record<string, string> = {
   list_projects: "查詢專案",
   list_members: "查詢成員",
   list_tasks: "查詢任務",
+  get_task: "查看任務詳情",
   propose_create_task: "準備新增任務",
   propose_update_task: "準備修改任務",
 };
