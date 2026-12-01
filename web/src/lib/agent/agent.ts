@@ -13,7 +13,8 @@ import type { AgentEvent } from "./events";
 export type { AgentEvent } from "./events";
 
 const client = new Anthropic();
-export const MODEL = "claude-opus-5-5";
+// 預設用 Sonnet 5.5（價格約 Opus 5.5 的一半）；要換模型設定環境變數 AI_MODEL
+export const MODEL = process.env.AI_MODEL || "claude-sonnet-5-5";
 const MAX_RETRIES = 2;
 
 const SYSTEM = `你是專案管理平台的 AI 助理，一律用繁體中文回答，簡短、先列重點。

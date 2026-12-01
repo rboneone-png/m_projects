@@ -4,6 +4,7 @@ import { withUser } from "@/lib/api";
 import { requireRole } from "@/lib/permissions";
 import { allowAttempt, RULES, waitMessage } from "@/lib/rateLimit";
 import { generateReport, parseStats, ReportError } from "@/lib/reports";
+import { assertAiAllowed, consumeAiRequest } from "@/lib/aiQuota";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -39,8 +40,11 @@ export const POST = withUser<Ctx>(async (user, _req, { params }) => {
   await requireRole(user.id, id, "editor");
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN)
     return NextResponse.json({ error: "請在 web/.env 設定 ANTHROPIC_API_KEY" }, { status: 500 });
+  // 先檢查 AI 使用權限（被禁用的人不會用掉專案的每小時次數），專案限制也通過後才計次
+  await assertAiAllowed(user);
   const wait = await allowAttempt(`report:${id}`, RULES.reportProject);
   if (wait) return NextResponse.json({ error: waitMessage(wait).replace("嘗試次數過多", "週報產生太頻繁") }, { status: 429 });
+  await consumeAiRequest(user);
   try {
     const r = await generateReport(id, user.id);
     return NextResponse.json(shape({ ...r, createdBy: { name: user.name } }));

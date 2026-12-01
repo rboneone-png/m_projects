@@ -26,6 +26,11 @@ model User {
   notifications      Notification[]  @relation("recipient")
   reports            ProjectReport[]
   attachments        Attachment[]
+  // AI 使用權限（管理者設定）：default 依全站預設｜allowed 開放｜blocked 禁用
+  aiAccess           String          @default("default")
+  // 每天可用 AI 的次數：null 依全站預設；0 不限
+  aiDailyLimit       Int?
+  aiUsage            AiUsage[]
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
 }
@@ -280,4 +285,21 @@ model Attachment {
 model JobRun {
   key       String   @id
   createdAt DateTime @default(now())
+}
+
+/// 每人每天使用 AI 的次數（AI 助理提問、手動產生週報各算 1 次；系統自動執行的摘要與週報不算）
+model AiUsage {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String // YYYY-MM-DD（依 REMINDER_TZ）
+  count  Int    @default(0)
+
+  @@unique([userId, day])
+}
+
+/// 全站設定（key/value）：ai.defaultAccess、ai.defaultDailyLimit
+model Setting {
+  key   String @id
+  value String
 }

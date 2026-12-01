@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import LogoutButton from "@/components/LogoutButton";
 import NotificationBell from "@/components/NotificationBell";
 import { countUnread } from "@/lib/notificationQueries";
+import { isAdmin } from "@/lib/admin";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "M Projects", description: "專案管理 + AI Agent" };
@@ -17,6 +18,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Link href="/" className="shrink-0 font-semibold">M Projects</Link>
           {user && (
             <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              {(await isAdmin(user)) && (
+                <Link href="/admin/ai" className="hidden whitespace-nowrap text-sm hover:underline sm:inline">AI 管理</Link>
+              )}
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">我的任務</Link>
               <NotificationBell initial={await countUnread(user.id)} />
               <Link href="/settings" className="max-w-24 truncate text-sm hover:underline sm:max-w-none" title="帳號設定">{user.name}</Link>

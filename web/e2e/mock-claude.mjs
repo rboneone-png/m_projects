@@ -31,6 +31,7 @@ function handleSummary(p, res) {
   const hadPrev = input.includes("<previous_summary>");
   log({
     summaryReq: true,
+    model: p.model,
     n,
     hadPrev,
     closeTags: (input.match(/<\/transcript>/g) || []).length,
@@ -58,6 +59,7 @@ function handleReport(p, res) {
   const data = JSON.parse(json);
   log({
     reportReq: true,
+    model: p.model,
     stats: data.stats,
     overdueTitles: data.overdue.map((t) => t.title),
     closeTags: (input.match(/<\/project_data>/g) || []).length,
@@ -95,6 +97,7 @@ async function handleStream(p, res) {
 
   log({
     stream: true,
+    model: p.model,
     eager: p.tools.every((t) => t.eager_input_streaming === true),
     fallbacks: p.fallbacks,
     thread: "thread" in p,

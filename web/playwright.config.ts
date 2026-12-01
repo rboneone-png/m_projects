@@ -29,6 +29,9 @@ const appEnv = {
   SUMMARY_TRIGGER_MESSAGES: "6",
   SUMMARY_KEEP_MESSAGES: "2",
   CRON_SECRET: "test-cron-secret",
+  // 全站管理者（AI 使用管理）；預設每人每天上限調高，個別測試再自行設定
+  ADMIN_EMAILS: "admin-e2e@example.com",
+  AI_DEFAULT_DAILY_LIMIT: "1000",
   REPORT_MAX_PER_HOUR: "2",
   UPLOAD_DIR: path.resolve("e2e/.tmp/uploads"),
   UPLOAD_MAX_MB: "1",
