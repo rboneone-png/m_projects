@@ -50,6 +50,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{project.name}</h1>
+            <Link href={`/projects/${project.id}/dashboard`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📈 儀表板</Link>
             <Link href={`/projects/${project.id}/reports`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📊 週報</Link>
           </div>
           <p className="text-slate-500">

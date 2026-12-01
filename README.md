@@ -63,6 +63,7 @@ web/
   src/lib/checklist.ts        任務檢查清單
   src/lib/reports.ts          AI 專案週報（統計＋撰寫）
   src/lib/weeklyReports.ts    每週自動週報（排程）
+  src/lib/dashboard.ts        儀表板統計
   src/lib/attachments.ts      任務附件（驗證、下載標頭）
   src/lib/storage.ts          檔案儲存（目前是本機磁碟）
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
@@ -157,6 +158,12 @@ web/
   - 回應帶 `X-Content-Type-Options: nosniff` 與 sandbox CSP
 - 刪除任務或專案時，附件檔案一併清除
 - ⚠️ 本機磁碟儲存不適用 serverless（例如 Vercel）；正式部署請把 `src/lib/storage.ts` 換成 S3 等物件儲存
+
+## 專案儀表板
+
+- 專案頁「📈 儀表板」：未完成、最近 7 天完成、已逾期、完成率；任務狀態分段長條；成員工作量（未逾期／逾期）；最近 8 週每週完成數
+- 數字全部由資料庫計算（時區依 `REMINDER_TZ`）；專案成員都能看
+- 圖表配色經色盲辨識檢查；每張圖都有圖例或數字標籤、滑過提示（也可用鍵盤聚焦），以及「以表格檢視」
 
 ## AI 專案週報
 
@@ -255,6 +262,7 @@ web/
 - [x] AI 專案週報
 - [x] 任務附件
 - [x] 每週自動週報
+- [x] 專案儀表板
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄
