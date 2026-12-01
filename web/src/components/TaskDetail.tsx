@@ -184,10 +184,10 @@ export default function TaskDetail(props: {
                       <LocalTime iso={c.createdAt} />
                       {c.edited && <span className="text-xs text-slate-400">（已編輯）</span>}
                       <span className="ml-auto flex gap-2 text-xs">
-                        {mine && canEdit && editing?.id !== c.id && (
+                        {mine && editing?.id !== c.id && (
                           <button onClick={() => setEditing({ id: c.id, body: c.body })} className="text-slate-500 hover:text-slate-900">編輯</button>
                         )}
-                        {((mine && canEdit) || isOwner) && (
+                        {(mine || isOwner) && (
                           <button
                             onClick={() => confirm("刪除這則留言？") && call(`/api/comments/${c.id}`, "DELETE")}
                             className="text-slate-500 hover:text-red-600"
@@ -226,8 +226,8 @@ export default function TaskDetail(props: {
                 );
               })}
             </ul>
-            {canEdit ? (
-              <div className="space-y-2 border-t pt-3">
+            {/* 專案成員都能留言（包含檢視者） */}
+            <div className="space-y-2 border-t pt-3">
                 <textarea
                   aria-label="新增留言"
                   value={newComment}
@@ -246,9 +246,6 @@ export default function TaskDetail(props: {
                   留言
                 </button>
               </div>
-            ) : (
-              <p className="border-t pt-3 text-sm text-slate-500">你是檢視者，無法留言。</p>
-            )}
           </section>
         </div>
 

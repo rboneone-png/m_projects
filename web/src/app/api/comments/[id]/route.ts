@@ -16,12 +16,11 @@ async function load(userId: string, id: string) {
   return { c, role };
 }
 
-// 編輯：只能改自己的留言，且仍需編輯權限
+// 編輯：只能改自己的留言（仍需是專案成員，load 已檢查）
 export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
   const { c } = await load(user.id, id);
   if (c.authorId !== user.id) throw new PermissionError("只能編輯自己的留言");
-  await requireTaskRole(user.id, c.taskId, "editor");
   const { body } = await readJson(req);
   const text = typeof body === "string" ? body.trim() : "";
   if (!text) return NextResponse.json({ error: "留言不能是空的" }, { status: 400 });
@@ -35,7 +34,7 @@ export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
   );
 });
 
-// 刪除：自己的留言（需編輯權限），或專案擁有者刪任何留言
+// 刪除：自己的留言（任何成員），或專案擁有者刪任何留言
 export const DELETE = withUser<Ctx>(async (user, _req, { params }) => {
   const { id } = await params;
   const { c } = await load(user.id, id);
@@ -43,9 +42,7 @@ export const DELETE = withUser<Ctx>(async (user, _req, { params }) => {
   const member = await db.projectMember.findUnique({
     where: { projectId_userId: { projectId: task.projectId, userId: user.id } },
   });
-  const isOwner = member?.role === "owner";
-  const isAuthorEditor = c.authorId === user.id && (member?.role === "editor" || isOwner);
-  if (!isOwner && !isAuthorEditor) throw new PermissionError("只能刪除自己的留言");
+  if (c.authorId !== user.id && member?.role !== "owner") throw new PermissionError("只能刪除自己的留言");
   await db.comment.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 });

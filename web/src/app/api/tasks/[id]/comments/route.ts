@@ -6,10 +6,10 @@ import { LIMITS } from "@/lib/tasks";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// 新增留言：需編輯權限（檢視者唯讀）
+// 新增留言：專案成員都可以（包含檢視者）
 export const POST = withUser<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
-  await requireTaskRole(user.id, id, "editor");
+  await requireTaskRole(user.id, id, "viewer");
   const { body } = await readJson(req);
   const text = typeof body === "string" ? body.trim() : "";
   if (!text) return NextResponse.json({ error: "留言不能是空的" }, { status: 400 });

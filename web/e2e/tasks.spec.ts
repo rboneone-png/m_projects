@@ -105,17 +105,19 @@ test.describe("任務詳情", () => {
 });
 
 test.describe("留言", () => {
-  test("新增：編輯者可以，檢視者與非成員不行；內容驗證", async () => {
+  test("新增：成員都可以（包含檢視者），非成員不行；內容驗證", async () => {
     const s = await setup();
     const add = (cookie: string, body: unknown) => api("POST", `/api/tasks/${s.T}/comments`, { cookie, body: { body } });
     const r = await add(s.e, "  **重要**：記得先做設計  ");
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ body: "**重要**：記得先做設計", author: { name: "編輯甲" } });
-    expect((await add(s.v, "檢視者留言")).status).toBe(403);
+    const byViewer = await add(s.v, "檢視者留言");
+    expect(byViewer.status).toBe(200);
+    expect(byViewer.body.author.name).toBe("檢視者");
     expect((await add(s.x, "外人留言")).status).toBe(404);
     expect((await add(s.e, "   ")).status).toBe(400);
     expect((await add(s.e, "x".repeat(5001))).status).toBe(400);
-    expect((await detail(s.v, s.T)).comments).toHaveLength(1); // 檢視者看得到
+    expect((await detail(s.v, s.T)).comments).toHaveLength(2);
   });
 
   test("編輯：只能改自己的；刪除：自己的或擁有者", async () => {
@@ -133,7 +135,7 @@ test.describe("留言", () => {
     expect(ok.body.editedAt).toBeTruthy();
 
     expect((await del(s.e2)).status).toBe(403);
-    expect((await del(s.v)).status).toBe(403);
+    expect((await del(s.v)).status).toBe(403); // 檢視者不能刪別人的
     expect((await del(s.x)).status).toBe(404);
     expect((await del(s.o)).status).toBe(200); // 擁有者可刪任何留言
 
@@ -141,15 +143,18 @@ test.describe("留言", () => {
     expect((await del(s.e2, mine)).status).toBe(200);
   });
 
-  test("被降為檢視者後，不能再改或刪自己的留言", async () => {
+  test("檢視者可以編輯、刪除自己的留言；被移出專案後就不行", async () => {
     const s = await setup();
-    const c = (await api("POST", `/api/tasks/${s.T}/comments`, { cookie: s.e, body: { body: "留言" } })).body.id;
-    await db.projectMember.update({
-      where: { projectId_userId: { projectId: s.P, userId: s.editor.id } },
-      data: { role: "viewer" },
-    });
-    expect((await api("PATCH", `/api/comments/${c}`, { cookie: s.e, body: { body: "改" } })).status).toBe(403);
-    expect((await api("DELETE", `/api/comments/${c}`, { cookie: s.e })).status).toBe(403);
+    const c = (await api("POST", `/api/tasks/${s.T}/comments`, { cookie: s.v, body: { body: "檢視者的留言" } })).body.id;
+    expect((await api("PATCH", `/api/comments/${c}`, { cookie: s.v, body: { body: "改過" } })).status).toBe(200);
+
+    const c2 = (await api("POST", `/api/tasks/${s.T}/comments`, { cookie: s.v, body: { body: "第二則" } })).body.id;
+    expect((await api("DELETE", `/api/comments/${c2}`, { cookie: s.v })).status).toBe(200);
+
+    await db.projectMember.delete({ where: { projectId_userId: { projectId: s.P, userId: s.viewer.id } } });
+    expect((await api("PATCH", `/api/comments/${c}`, { cookie: s.v, body: { body: "再改" } })).status).toBe(404);
+    expect((await api("DELETE", `/api/comments/${c}`, { cookie: s.v })).status).toBe(404);
+    expect((await api("POST", `/api/tasks/${s.T}/comments`, { cookie: s.v, body: { body: "x" } })).status).toBe(404);
   });
 });
 
@@ -227,15 +232,21 @@ test.describe("瀏覽器：任務詳情頁", () => {
     expect(errors).toEqual([]);
   });
 
-  test("檢視者：欄位唯讀、不能留言", async ({ page }) => {
+  test("檢視者：欄位唯讀，但可以留言", async ({ page }) => {
     const s = await setup();
     await page.context().addCookies([{ name: "session", value: s.v.split("=")[1], url: "http://localhost:3123" }]);
     await page.goto(`/projects/${s.P}/tasks/${s.T}`);
     await expect(page.getByRole("heading", { name: "原始標題" })).toBeVisible();
     await expect(page.getByLabel("狀態")).toBeDisabled();
     await expect(page.getByLabel("負責人")).toBeDisabled();
-    await expect(page.getByText("你是檢視者，無法留言。")).toBeVisible();
-    await expect(page.getByLabel("新增留言")).toHaveCount(0);
+    await expect(page.getByLabel("任務標題")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "刪除任務" })).toHaveCount(0);
+
+    await page.getByLabel("新增留言").fill("檢視者的意見");
+    await page.click("button:has-text('留言')");
+    const comment = page.getByTestId("comment").first();
+    await expect(comment).toContainText("檢視者的意見");
+    await expect(comment.getByRole("button", { name: "編輯" })).toBeVisible(); // 自己的留言可以編輯
   });
 
   test("任務不屬於網址上的專案 → 404", async ({ page }) => {
