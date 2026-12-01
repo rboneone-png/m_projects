@@ -23,3 +23,14 @@ export function todayLocal(now = new Date()) {
 /** 截止日已過（今天到期不算逾期） */
 export const isOverdue = (dueDate: string | null, status: string, today = todayLocal()) =>
   !!dueDate && status !== "done" && toDateOnly(dueDate) < today;
+
+/** 指定時區的今天 → "2027-01-15"（伺服器端排程用；時區名稱不合法會丟錯） */
+export const todayIn = (timeZone: string, now = new Date()) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
+/** "2027-01-15" 加減天數 */
+export const addDays = (day: string, n: number) => {
+  const d = new Date(`${day}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return toDateOnly(d);
+};

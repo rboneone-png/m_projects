@@ -28,6 +28,7 @@ const appEnv = {
   MAIL_MAX_PER_HOUR: "3",
   SUMMARY_TRIGGER_MESSAGES: "6",
   SUMMARY_KEEP_MESSAGES: "2",
+  CRON_SECRET: "test-cron-secret",
 };
 
 // 伺服器的錯誤輸出只在 CI 顯示（部分測試會故意觸發錯誤，本機看起來很吵）
@@ -71,7 +72,8 @@ export default defineConfig({
     {
       command: "npx next start -p 3125",
       url: `${TRUSTED_IP_APP}/login`,
-      env: { ...appEnv, APP_URL: TRUSTED_IP_APP, TRUSTED_IP_HEADER: "x-forwarded-for" },
+      // 這台另外開內建排程（每 3 秒）測試截止日提醒
+      env: { ...appEnv, APP_URL: TRUSTED_IP_APP, TRUSTED_IP_HEADER: "x-forwarded-for", REMINDER_INTERVAL_MINUTES: "0.05" },
       stderr,
     },
   ],

@@ -58,6 +58,7 @@ web/
   src/lib/dates.ts            截止日與逾期判斷（前後端共用）
   src/lib/notifications.ts    通知觸發（站內＋Email）
   src/lib/mentions.ts         留言 @提及的格式轉換（前後端共用）
+  src/lib/reminders.ts        截止日提醒（排程端點與內建排程共用）
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -132,12 +133,30 @@ web/
   - 你負責的任務被別人改狀態（指派同時改狀態只發一則）
   - 你負責、或你留過言的任務有新留言
   - 有人在留言 @提及你（同一則留言只收「提到你」這一則）
+  - 你負責的任務快到期或已逾期（見下方「截止日提醒」）
   - 你被加入專案、角色被變更
   - 透過 AI 提案確認的變更也會通知，並標示「透過 AI」
 - Email 通知：帳號設定可開關，**預設關閉**
 - 只通知目前的專案成員；被移出專案後，該專案的通知會隱藏；任務或專案刪除時通知一併刪除
 - 通知失敗只記 log，不影響原本的操作
-- 尚未支援：截止日提醒（需要排程）
+
+## 截止日提醒
+
+- 通知**負責人**（未完成的任務）：
+  - 今天或明天到期 →「你負責的任務「T」明天（日期）到期」
+  - 已逾期（只看最近 7 天內到期的）→「… 已逾期（截止日 日期）」
+- 每個「任務 × 提醒種類 × 截止日 × 負責人」只提醒一次；改截止日或換負責人會再提醒一次
+- 「今天」依 `REMINDER_TZ` 時區計算（預設 `Asia/Taipei`）
+- 有開 Email 通知的人也會收到信
+
+需要排程觸發，二選一：
+
+1. **外部排程**（serverless／Vercel 用這個）：設定 `CRON_SECRET`，排程呼叫
+   `POST {APP_URL}/api/cron/due-reminders`，帶標頭 `Authorization: Bearer <CRON_SECRET>`（Vercel Cron 會自動帶，GET 也可以）。
+   沒設定 `CRON_SECRET` 時這個端點回 404。建議每小時呼叫一次。
+2. **內建排程**（自架 `next start`）：設定 `REMINDER_INTERVAL_MINUTES=60`，伺服器啟動後自動定時執行。
+
+重複執行或多台伺服器同時跑都不會重複通知（資料庫唯一索引擋住）。
 
 ## 留言 @提及
 
@@ -184,7 +203,7 @@ web/
 - [x] 任務詳情、留言、活動紀錄
 - [x] 站內通知與 Email 通知
 - [x] 留言 @提及
-- [ ] 截止日提醒
+- [x] 截止日提醒
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄

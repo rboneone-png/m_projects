@@ -76,6 +76,7 @@ model Task {
   comments      Comment[]
   activities    TaskActivity[]
   notifications Notification[]
+  dueReminders  DueReminder[]
 }
 
 model Comment {
@@ -195,7 +196,7 @@ model Notification {
   id        String    @id @default(cuid())
   userId    String // 收件人
   user      User      @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
-  type      String // assigned | status | comment | member_added | role_changed
+  type      String // assigned | status | comment | mention | member_added | role_changed | due_soon | overdue
   actorName String // 觸發的人（存名字，帳號刪除後仍可顯示）
   projectId String
   project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -207,4 +208,17 @@ model Notification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt, createdAt])
+}
+
+/// 已寄出的截止日提醒：同一任務、同一種提醒、同一個截止日、同一位負責人只提醒一次（唯一索引擋住重複執行）
+model DueReminder {
+  id      String   @id @default(cuid())
+  taskId  String
+  task    Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId  String
+  kind    String // due_soon | overdue
+  dueDate DateTime
+  sentAt  DateTime @default(now())
+
+  @@unique([taskId, kind, dueDate, userId])
 }

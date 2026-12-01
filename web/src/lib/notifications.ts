@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { appUrl, sendMailInBackground } from "@/lib/mail";
 import { mentionIds, mentionsToPlain } from "@/lib/mentions";
 
-export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed" | "mention";
+export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed" | "mention" | "due_soon" | "overdue";
 
 type Input = {
   type: NotificationType;
