@@ -1,26 +1,43 @@
 import { NextResponse } from "next/server";
-import { buildSystemPrompt, describeError, streamAgent, type AgentEvent, type ChatMessage } from "@/lib/agent/agent";
-import { readJson, withUser } from "@/lib/api";
+import { db } from "@/lib/db";
+import { buildSystemPrompt, describeError, streamAgent } from "@/lib/agent/agent";
+import { emptyReply, MAX_MESSAGE_LENGTH, reduceReply, type AgentEvent } from "@/lib/agent/events";
+import { addMessage, createConversation, getOwnConversation, loadHistory } from "@/lib/conversations";
+import { readJson, str, withUser } from "@/lib/api";
 
 export const maxDuration = 300;
 
-const isChat = (v: unknown): v is ChatMessage[] =>
-  Array.isArray(v) &&
-  v.length > 0 &&
-  v.every((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string");
-
 /**
- * 回傳 NDJSON 串流（Content-Type: application/x-ndjson），每行一個 AgentEvent。
- * 驗證與權限錯誤在串流開始前處理，仍回一般 JSON 與狀態碼。
+ * body: { projectId, message, conversationId? }
+ * 前端只送「這次的新訊息」，歷史由伺服器從資料庫讀取（避免偽造 AI 回覆）。
+ * 回傳 NDJSON 串流（每行一個 AgentEvent）；驗證與權限錯誤在串流開始前回一般 JSON。
  */
 export const POST = withUser(async (user, req) => {
-  const { messages, projectId } = await readJson(req);
-  if (!isChat(messages)) return NextResponse.json({ error: "messages 格式不正確" }, { status: 400 });
+  const body = await readJson(req);
+  const projectId = str(body.projectId);
+  const message = str(body.message);
+  const conversationId = str(body.conversationId);
+
+  if (!projectId) return NextResponse.json({ error: "projectId 必填" }, { status: 400 });
+  if (!message) return NextResponse.json({ error: "訊息不能是空的" }, { status: 400 });
+  if (message.length > MAX_MESSAGE_LENGTH)
+    return NextResponse.json({ error: `訊息最多 ${MAX_MESSAGE_LENGTH} 字` }, { status: 400 });
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN)
     return NextResponse.json({ error: "請在 web/.env 設定 ANTHROPIC_API_KEY" }, { status: 500 });
 
   // 權限檢查（非成員 → 404）在這裡丟出，由 withUser 轉狀態碼
-  const system = await buildSystemPrompt(user, typeof projectId === "string" ? projectId : undefined);
+  const system = await buildSystemPrompt(user, projectId);
+  let conversation;
+  if (conversationId) {
+    conversation = await getOwnConversation(user.id, conversationId);
+    if (conversation.projectId !== projectId)
+      return NextResponse.json({ error: "對話不屬於此專案" }, { status: 400 });
+  } else {
+    conversation = await createConversation(user.id, projectId, message);
+  }
+
+  await addMessage(conversation.id, "user", message);
+  const history = await loadHistory(conversation.id);
 
   const encoder = new TextEncoder();
   const abort = new AbortController();
@@ -28,7 +45,9 @@ export const POST = withUser(async (user, req) => {
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const emit = (e: AgentEvent) => {
+      let reply = emptyReply();
+      const proposalIds: string[] = [];
+      const send = (e: AgentEvent) => {
         if (abort.signal.aborted) return;
         try {
           controller.enqueue(encoder.encode(JSON.stringify(e) + "\n"));
@@ -36,15 +55,38 @@ export const POST = withUser(async (user, req) => {
           abort.abort(); // 前端已斷線
         }
       };
+      // 送給前端的同時記錄回覆內容，結束時存進資料庫
+      const emit = (e: AgentEvent) => {
+        reply = reduceReply(reply, e);
+        if (e.type === "proposal") proposalIds.push(e.id);
+        send(e);
+      };
+
+      send({ type: "conversation", id: conversation.id, title: conversation.title });
       try {
-        await streamAgent({ user, system, history: messages, emit, signal: abort.signal });
-        emit({ type: "done" });
+        await streamAgent({ user, system, history, emit, signal: abort.signal });
+        send({ type: "done" });
       } catch (err) {
         if (!abort.signal.aborted) {
           console.error(err);
-          emit({ type: "error", error: describeError(err) });
+          send({ type: "error", error: describeError(err) });
         }
       } finally {
+        // 被中止或出錯也保存已產生的部分，下次對話模型才知道說過什麼
+        let text = reply.text;
+        if (abort.signal.aborted && text) text += "（已停止）";
+        if (text.trim() || proposalIds.length) {
+          try {
+            const saved = await addMessage(conversation.id, "assistant", text || "（已提出動作，等待確認）");
+            if (proposalIds.length)
+              await db.pendingAction.updateMany({
+                where: { id: { in: proposalIds }, userId: user.id },
+                data: { messageId: saved.id },
+              });
+          } catch (e) {
+            console.error("保存 AI 回覆失敗", e);
+          }
+        }
         try {
           controller.close();
         } catch {}

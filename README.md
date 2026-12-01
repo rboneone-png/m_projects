@@ -28,7 +28,7 @@ npm run dev            # http://localhost:3000
 ## 結構
 ```
 web/
-  prisma/schema.prisma        資料模型：User / Session / Project / ProjectMember / Task / PendingAction
+  prisma/schema.prisma        資料模型：User / Session / Project / ProjectMember / Task / PendingAction / Conversation / Message
   prisma/seed.ts              範例資料
   src/app/page.tsx            專案列表
   src/app/projects/[id]/      看板 + AI 助理側欄
@@ -39,7 +39,10 @@ web/
   src/lib/permissions.ts      專案角色檢查
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
+  src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
+  src/lib/conversations.ts    對話紀錄存取與權限
   src/lib/ndjson.ts           前端讀取 NDJSON 串流
+  src/components/Markdown.tsx AI 回覆的 Markdown 排版
 ```
 
 ## 登入與權限
@@ -63,6 +66,15 @@ web/
 - 權限與參數錯誤在串流開始前檢查，照常回 4xx
 - 連線中斷會自動重試該輪（最多連續 2 次，已完成的工具不會重跑）；前端可按「停止」，後端隨即中止 Claude 請求
 - 未使用 Message Threads（`thread: false`）：每次請求都送完整對話，重試較單純，也不受 Threads 不支援 ZDR 的限制
+
+### 對話紀錄
+- 每段對話屬於「一位使用者＋一個專案」，只有本人看得到；被移出專案後就讀不到
+- 前端只送新訊息（`{ projectId, conversationId?, message }`），歷史由伺服器從資料庫讀取，避免偽造 AI 回覆
+- 送給模型的歷史上限 40 則；單則訊息上限 4000 字
+- AI 提案綁在對應的回覆上，重新整理後確認按鈕與狀態都還在；回覆被停止或出錯時也會保存已產生的部分
+
+### Markdown
+- `react-markdown` + `remark-gfm`（表格、清單、刪除線）；不渲染原始 HTML、會過濾 `javascript:` 連結，AI 輸出無法注入腳本
 - **讀取工具**（直接執行）：`list_projects`、`list_members`、`list_tasks`
 - **寫入工具**（只提出，需確認）：`propose_create_task`、`propose_update_task`
   → 存成 `PendingAction`，側欄顯示「確認 / 拒絕」按鈕
@@ -74,7 +86,8 @@ web/
 - [ ] 登入嘗試次數限制（防暴力破解）
 - [ ] 任務詳情、留言、活動紀錄
 - [x] AI 回覆串流（streaming）
-- [ ] AI 回覆的 Markdown 排版
-- [ ] 對話紀錄存進資料庫（目前重新整理就消失）
+- [x] AI 回覆的 Markdown 排版
+- [x] 對話紀錄
+- [ ] 很長的對話自動摘要（目前只取最近 40 則）
 - [ ] 排程 Agent（每日風險報告）
 - [ ] 包成 MCP server

@@ -6,6 +6,9 @@ import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth";
 import { assertMember, PermissionError, requireRole, requireTaskRole } from "@/lib/permissions";
 import { CreateTaskInput, UpdateTaskInput, proposeAction } from "./actions";
+import type { AgentEvent } from "./events";
+
+export type { AgentEvent } from "./events";
 
 const client = new Anthropic();
 const MODEL = "claude-opus-5-5";
@@ -18,16 +21,6 @@ const SYSTEM = `你是專案管理平台的 AI 助理，一律用繁體中文回
 - 做摘要或風險分析時，特別指出逾期、高優先未開始、工作量過重的成員。`;
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
-
-/** 串流給前端的事件（NDJSON，一行一個） */
-export type AgentEvent =
-  | { type: "turn" } // 新一輪模型回覆開始
-  | { type: "text"; text: string }
-  | { type: "tool"; name: string } // AI 正在呼叫工具
-  | { type: "proposal"; id: string; summary: string }
-  | { type: "retry" } // 本輪中斷重試，前端丟掉本輪已收到的文字
-  | { type: "error"; error: string }
-  | { type: "done" };
 
 class TruncatedToolInput extends Error {}
 

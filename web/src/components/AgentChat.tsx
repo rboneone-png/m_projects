@@ -1,11 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { readNdjson } from "@/lib/ndjson";
-import type { AgentEvent } from "@/lib/agent/agent";
+import { emptyReply, MAX_MESSAGE_LENGTH, reduceReply, type AgentEvent } from "@/lib/agent/events";
+import Markdown from "./Markdown";
 
-type Msg = { role: "user" | "assistant"; content: string };
-type Proposal = { id: string; summary: string; state?: "approved" | "rejected" };
+type Proposal = { id: string; summary: string; status: string };
+type Msg = { id?: string; role: "user" | "assistant"; content: string; proposals: Proposal[] };
+type ConversationItem = { id: string; title: string };
 
 const SUGGESTIONS = ["幫我摘要這個專案的進度", "有哪些逾期或有風險的任務？", "新增任務：寫 API 文件，指派給 Ben，下週五截止"];
 const TOOL_LABEL: Record<string, string> = {
@@ -18,106 +20,148 @@ const TOOL_LABEL: Record<string, string> = {
 
 export default function AgentChat({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   const router = useRouter();
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [proposals, setProposals] = useState<Proposal[]>([]);
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<string | null>(null); // null＝閒置；""＝進行中但不顯示狀態文字
+  const [error, setError] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const loading = status !== null;
 
+  const loadList = useCallback(async () => {
+    const res = await fetch(`/api/conversations?projectId=${encodeURIComponent(projectId)}`);
+    if (res.ok) setConversations(await res.json());
+  }, [projectId]);
+
+  useEffect(() => {
+    loadList();
+  }, [loadList]);
   // 用大括號、不回傳值：新版瀏覽器的 scrollIntoView 會回傳 Promise，React 會把回傳值當成清除函式呼叫
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [messages, proposals, status]);
+  }, [messages, status]);
   useEffect(() => () => abortRef.current?.abort(), []); // 離開頁面時中止
 
-  const setReply = (fn: (s: string) => string) =>
-    setMessages((ms) => {
-      const last = ms[ms.length - 1];
-      return [...ms.slice(0, -1), { ...last, content: fn(last.content) }];
-    });
+  const openConversation = async (id: string | null) => {
+    if (loading) return;
+    setError("");
+    setConversationId(id);
+    if (!id) return setMessages([]);
+    const res = await fetch(`/api/conversations/${id}`);
+    if (!res.ok) {
+      setError((await res.json()).error ?? "無法載入對話");
+      return loadList();
+    }
+    setMessages((await res.json()).messages);
+  };
+
+  const deleteConversation = async () => {
+    if (!conversationId || loading || !confirm("刪除這段對話？")) return;
+    await fetch(`/api/conversations/${conversationId}`, { method: "DELETE" });
+    setConversationId(null);
+    setMessages([]);
+    loadList();
+  };
+
+  /** 更新最後一則（正在串流的）AI 回覆 */
+  const updateLast = (fn: (m: Msg) => Msg) => setMessages((ms) => [...ms.slice(0, -1), fn(ms[ms.length - 1])]);
 
   const send = async (text: string) => {
-    if (!text.trim() || loading) return;
-    // 送給後端的歷史：略過被中止而沒有內容的 AI 回覆
-    const history = [...messages, { role: "user" as const, content: text }].filter((m) => m.content.trim());
-    setMessages([...history, { role: "assistant", content: "" }]);
+    text = text.trim();
+    if (!text || loading) return;
+    setMessages((ms) => [...ms, { role: "user", content: text, proposals: [] }, { role: "assistant", content: "", proposals: [] }]);
     setInput("");
+    setError("");
     setStatus("思考中…");
 
     const abort = new AbortController();
     abortRef.current = abort;
-    let turnStart = 0; // 本輪文字開始的位置，重試時退回這裡
-    let reply = "";
-    let newTurn = false;
-    let changed = false; // 是否需要重新整理看板
+    let reply = emptyReply();
+    let changed = false;
 
     try {
       const res = await fetch("/api/agent", {
         method: "POST",
-        body: JSON.stringify({ messages: history, projectId }),
+        body: JSON.stringify({ projectId, conversationId, message: text }),
         signal: abort.signal,
       });
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "發生錯誤");
 
       await readNdjson<AgentEvent>(res.body, (e) => {
+        reply = reduceReply(reply, e);
         switch (e.type) {
+          case "conversation":
+            setConversationId(e.id);
+            break;
           case "turn":
-            newTurn = true;
-            turnStart = reply.length;
             setStatus("思考中…");
             break;
-          case "text": {
-            // 多輪回覆（工具呼叫前後）之間空一行
-            const chunk = (newTurn && reply.trim() ? "\n\n" : "") + e.text;
-            newTurn = false;
-            reply += chunk;
-            setReply(() => reply);
-            setStatus(""); // 文字已在顯示，不另外顯示狀態
+          case "text":
+          case "retry":
+            updateLast((m) => ({ ...m, content: reply.text }));
+            setStatus(e.type === "retry" ? "連線中斷，重試中…" : ""); // 文字已在顯示，不另外顯示狀態
             break;
-          }
           case "tool":
             setStatus(`${TOOL_LABEL[e.name] ?? e.name}…`);
             break;
           case "proposal":
             changed = true;
-            setProposals((p) => [...p, { id: e.id, summary: e.summary }]);
-            break;
-          case "retry":
-            reply = reply.slice(0, turnStart);
-            setReply(() => reply);
-            setStatus("連線中斷，重試中…");
+            updateLast((m) => ({ ...m, proposals: [...m.proposals, { id: e.id, summary: e.summary, status: "pending" }] }));
             break;
           case "error":
-            reply += `${reply ? "\n\n" : ""}⚠️ ${e.error}`;
-            setReply(() => reply);
+            setError(e.error);
             break;
         }
       });
     } catch (e) {
       if (abort.signal.aborted) {
-        if (reply) setReply((s) => s + "（已停止）");
+        if (reply.text) updateLast((m) => ({ ...m, content: m.content + "（已停止）" }));
       } else {
-        setReply((s) => `${s}${s ? "\n\n" : ""}⚠️ ${(e as Error).message}`);
+        setError((e as Error).message);
       }
     } finally {
       abortRef.current = null;
       setStatus(null);
+      // 沒有內容的 AI 回覆不顯示（伺服器也不會保存）
+      setMessages((ms) => ms.filter((m) => m.role === "user" || m.content || m.proposals.length));
+      loadList();
       if (changed) router.refresh();
     }
   };
 
   const decide = async (id: string, decision: "approve" | "reject") => {
     const res = await fetch(`/api/actions/${id}`, { method: "POST", body: JSON.stringify({ decision }) });
-    if (!res.ok) return alert((await res.json()).error);
-    setProposals((ps) => ps.map((p) => (p.id === id ? { ...p, state: decision === "approve" ? "approved" : "rejected" } : p)));
+    if (!res.ok) return setError((await res.json()).error ?? "發生錯誤");
+    const status = decision === "approve" ? "approved" : "rejected";
+    setMessages((ms) => ms.map((m) => ({ ...m, proposals: m.proposals.map((p) => (p.id === id ? { ...p, status } : p)) })));
     router.refresh();
   };
 
   return (
-    <div className="flex h-[70vh] flex-col rounded-lg border bg-white">
-      <div className="border-b px-4 py-2 font-semibold">AI 助理</div>
+    <div className="flex h-[75vh] flex-col rounded-lg border bg-white">
+      <div className="flex items-center gap-2 border-b px-3 py-2">
+        <span className="font-semibold">AI 助理</span>
+        <select
+          aria-label="對話紀錄"
+          className="min-w-0 flex-1 rounded border px-2 py-1 text-sm"
+          value={conversationId ?? ""}
+          disabled={loading}
+          onChange={(e) => openConversation(e.target.value || null)}
+        >
+          <option value="">＋ 新對話</option>
+          {conversations.map((c) => (
+            <option key={c.id} value={c.id}>{c.title}</option>
+          ))}
+        </select>
+        {conversationId && (
+          <button onClick={deleteConversation} disabled={loading} className="text-sm text-slate-400 hover:text-red-600" title="刪除對話">
+            刪除
+          </button>
+        )}
+      </div>
+
       <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
         {messages.length === 0 && (
           <div className="space-y-2">
@@ -129,32 +173,46 @@ export default function AgentChat({ projectId, canEdit }: { projectId: string; c
           </div>
         )}
         {messages.map((m, i) =>
-          m.content || m.role === "user" ? (
-            <div key={i} className={m.role === "user" ? "text-right" : ""}>
-              <div className={`inline-block whitespace-pre-wrap rounded-lg px-3 py-2 text-left ${m.role === "user" ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
-                {m.content}
-              </div>
+          m.role === "user" ? (
+            <div key={m.id ?? i} className="text-right">
+              <div className="inline-block whitespace-pre-wrap rounded-lg bg-slate-900 px-3 py-2 text-left text-white">{m.content}</div>
             </div>
-          ) : null,
+          ) : (
+            <div key={m.id ?? i} className="space-y-2">
+              {m.content && (
+                <div className="rounded-lg bg-slate-100 px-3 py-2">
+                  <Markdown>{m.content}</Markdown>
+                </div>
+              )}
+              {m.proposals.map((p) => (
+                <div key={p.id} className="rounded border border-amber-300 bg-amber-50 p-3">
+                  <div className="mb-2">🤖 {p.summary}</div>
+                  {p.status === "pending" ? (
+                    <div className="flex gap-2">
+                      <button onClick={() => decide(p.id, "approve")} className="rounded bg-emerald-600 px-3 py-1 text-white">確認</button>
+                      <button onClick={() => decide(p.id, "reject")} className="rounded border px-3 py-1">拒絕</button>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-500">{p.status === "approved" ? "已確認" : "已拒絕"}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ),
         )}
         {status && <div className="animate-pulse text-slate-400">{status}</div>}
-        {proposals.map((p) => (
-          <div key={p.id} className="rounded border border-amber-300 bg-amber-50 p-3">
-            <div className="mb-2">🤖 {p.summary}</div>
-            {p.state ? (
-              <div className="text-xs text-slate-500">{p.state === "approved" ? "已確認" : "已拒絕"}</div>
-            ) : (
-              <div className="flex gap-2">
-                <button onClick={() => decide(p.id, "approve")} className="rounded bg-emerald-600 px-3 py-1 text-white">確認</button>
-                <button onClick={() => decide(p.id, "reject")} className="rounded border px-3 py-1">拒絕</button>
-              </div>
-            )}
-          </div>
-        ))}
+        {error && <div className="rounded bg-red-50 px-3 py-2 text-red-700">⚠️ {error}</div>}
         <div ref={bottomRef} />
       </div>
+
       <form className="flex gap-2 border-t p-3" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <input className="flex-1 rounded border px-3 py-2 text-sm" placeholder="問 AI 或叫它幫你建任務…" value={input} onChange={(e) => setInput(e.target.value)} />
+        <input
+          className="flex-1 rounded border px-3 py-2 text-sm"
+          placeholder="問 AI 或叫它幫你建任務…"
+          maxLength={MAX_MESSAGE_LENGTH}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+        />
         {loading ? (
           <button type="button" onClick={() => abortRef.current?.abort()} className="rounded border px-3 py-2 text-sm">停止</button>
         ) : (

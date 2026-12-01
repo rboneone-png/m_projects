@@ -9,15 +9,16 @@ datasource db {
 }
 
 model User {
-  id           String          @id @default(cuid())
-  name         String
-  email        String          @unique
-  passwordHash String
-  createdAt    DateTime        @default(now())
-  sessions     Session[]
-  memberships  ProjectMember[]
-  tasks        Task[]
-  actions      PendingAction[]
+  id            String          @id @default(cuid())
+  name          String
+  email         String          @unique
+  passwordHash  String
+  createdAt     DateTime        @default(now())
+  sessions      Session[]
+  memberships   ProjectMember[]
+  tasks         Task[]
+  actions       PendingAction[]
+  conversations Conversation[]
 }
 
 model Session {
@@ -30,12 +31,13 @@ model Session {
 }
 
 model Project {
-  id          String          @id @default(cuid())
-  name        String
-  description String          @default("")
-  createdAt   DateTime        @default(now())
-  tasks       Task[]
-  members     ProjectMember[]
+  id            String          @id @default(cuid())
+  name          String
+  description   String          @default("")
+  createdAt     DateTime        @default(now())
+  tasks         Task[]
+  members       ProjectMember[]
+  conversations Conversation[]
 }
 
 // 專案角色：owner（管理成員）> editor（改任務）> viewer（唯讀）
@@ -75,5 +77,34 @@ model PendingAction {
   projectId String
   userId    String // 提出時的使用者，只有本人能確認
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String? // 提出此動作的 AI 回覆，重新載入對話時用來顯示確認按鈕
+  message   Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
+}
+
+// AI 對話紀錄：每段對話屬於一位使用者 + 一個專案，只有本人看得到
+model Conversation {
+  id        String    @id @default(cuid())
+  title     String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId, projectId, updatedAt])
+}
+
+model Message {
+  id             String          @id @default(cuid())
+  conversationId String
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user | assistant
+  content        String
+  actions        PendingAction[]
+  createdAt      DateTime        @default(now())
+
+  @@index([conversationId, createdAt])
 }
