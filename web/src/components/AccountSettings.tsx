@@ -71,12 +71,14 @@ export default function AccountSettings({
   google,
   googleEnabled,
   googleStatus,
+  emailNotifications,
 }: {
   user: User;
   hasPassword: boolean;
   google: { email: string } | null;
   googleEnabled: boolean;
   googleStatus: string | null;
+  emailNotifications: boolean;
 }) {
   const router = useRouter();
   const status = googleStatus ? GOOGLE_STATUS[googleStatus] : undefined;
@@ -115,6 +117,10 @@ export default function AccountSettings({
           {profile.message}
           <button disabled={profile.loading} className={button}>儲存</button>
         </form>
+      </Section>
+
+      <Section title="通知">
+        <EmailNotificationToggle initial={emailNotifications} />
       </Section>
 
       <Section title="修改密碼">
@@ -170,6 +176,32 @@ export default function AccountSettings({
           )}
         </Section>
       )}
+    </div>
+  );
+}
+
+function EmailNotificationToggle({ initial }: { initial: boolean }) {
+  const [on, setOn] = useState(initial);
+  const [result, setResult] = useState<Result>({});
+  return (
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={async (e) => {
+            const next = e.target.checked;
+            setOn(next);
+            const r = await submit("/api/account", "PATCH", { emailNotifications: next });
+            if (r.error) setOn(!next);
+            setResult(r.error ? r : { ok: next ? "已開啟 Email 通知" : "已關閉 Email 通知" });
+          }}
+        />
+        也用 Email 通知我（被指派任務、任務有新留言、加入專案等）
+      </label>
+      <p className="text-xs text-slate-500">站內通知（右上角 🔔）一律會收到。</p>
+      {result.error && <p className="text-sm text-red-600">{result.error}</p>}
+      {result.ok && <p className="text-sm text-emerald-700">{result.ok}</p>}
     </div>
   );
 }

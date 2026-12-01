@@ -18,7 +18,7 @@ export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
   await requireTaskRole(user.id, id, "editor");
   const patch = TaskPatch.parse(await readJson(req));
-  return NextResponse.json(await updateTask(id, patch, { userId: user.id }));
+  return NextResponse.json(await updateTask(id, patch, { userId: user.id, name: user.name }));
 });
 
 export const DELETE = withUser<Ctx>(async (user, _req, { params }) => {

@@ -11,13 +11,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/settings");
   const [row, google] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } }),
+    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true } }),
     db.oAuthAccount.findFirst({ where: { userId: user.id, provider: "google" }, select: { email: true } }),
   ]);
   return (
     <AccountSettings
       user={user}
       hasPassword={!!row.passwordHash}
+      emailNotifications={row.emailNotifications}
       google={google}
       googleEnabled={isGoogleEnabled()}
       googleStatus={(await searchParams).google ?? null}

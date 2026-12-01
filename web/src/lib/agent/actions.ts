@@ -52,7 +52,8 @@ export async function executeAction(id: string, userId: string) {
   const raw = JSON.parse(action.payload);
 
   // 和使用者手動操作走同一套邏輯：驗證欄位、檢查負責人是成員、記錄活動（標示透過 AI）
-  const actor = { userId, viaAi: true };
+  const me = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
+  const actor = { userId, name: me.name, viaAi: true };
   if (action.type === "create_task") {
     const { projectId, dueDate, ...p } = CreateTaskInput.parse(raw);
     await requireRole(userId, projectId, "editor");

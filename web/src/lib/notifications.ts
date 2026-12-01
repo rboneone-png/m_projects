@@ -1,0 +1,117 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { appUrl, sendMailInBackground } from "@/lib/mail";
+
+export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed";
+
+type Input = {
+  type: NotificationType;
+  actor: { id: string; name: string };
+  projectId: string;
+  taskId?: string;
+  message: string; // 一句話，例如「Amy 把任務「登入頁」指派給你」
+  link: string; // 站內路徑
+};
+
+/**
+ * 發通知給多位使用者：自動去重、排除觸發者本人。
+ * 有開啟 Email 通知的人另外寄信。通知失敗只記 log，不影響主要操作。
+ */
+export async function notify(recipientIds: (string | null | undefined)[], n: Input) {
+  try {
+    const ids = [...new Set(recipientIds.filter((id): id is string => !!id && id !== n.actor.id))];
+    if (!ids.length) return;
+    // 只通知目前仍是專案成員的人
+    const members = await db.projectMember.findMany({
+      where: { projectId: n.projectId, userId: { in: ids } },
+      include: { user: { select: { id: true, email: true, emailNotifications: true } } },
+    });
+    if (!members.length) return;
+
+    await db.notification.createMany({
+      data: members.map((m) => ({
+        userId: m.userId,
+        type: n.type,
+        actorName: n.actor.name,
+        projectId: n.projectId,
+        taskId: n.taskId,
+        message: n.message,
+        link: n.link,
+      })),
+    });
+
+    for (const m of members) {
+      if (!m.user.emailNotifications) continue;
+      sendMailInBackground({
+        to: m.user.email,
+        subject: `[M Projects] ${n.message}`.slice(0, 150),
+        text: `${n.message}\n\n查看：${appUrl(n.link)}\n\n不想收到 Email 通知，可以到帳號設定關閉：${appUrl("/settings")}`,
+      });
+    }
+  } catch (e) {
+    console.error("[notify] 發送通知失敗", e);
+  }
+}
+
+export const taskLink = (projectId: string, taskId: string) => `/projects/${projectId}/tasks/${taskId}`;
+const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成" };
+export const statusLabel = (s: string) => STATUS[s] ?? s;
+const aiTag = (viaAi?: boolean) => (viaAi ? "（透過 AI）" : "");
+
+/** 任務的關注者：負責人＋曾經留言的人 */
+export async function taskWatchers(taskId: string) {
+  const [task, commenters] = await Promise.all([
+    db.task.findUnique({ where: { id: taskId }, select: { assigneeId: true } }),
+    db.comment.findMany({ where: { taskId }, select: { authorId: true }, distinct: ["authorId"] }),
+  ]);
+  return [task?.assigneeId, ...commenters.map((c) => c.authorId)];
+}
+
+// ---- 各種事件 ----
+type Actor = { id: string; name: string };
+type TaskRef = { id: string; title: string; projectId: string };
+
+export const notifyAssigned = (assigneeId: string, task: TaskRef, actor: Actor, viaAi?: boolean) =>
+  notify([assigneeId], {
+    type: "assigned",
+    actor,
+    projectId: task.projectId,
+    taskId: task.id,
+    message: `${actor.name} 把任務「${task.title}」指派給你${aiTag(viaAi)}`,
+    link: taskLink(task.projectId, task.id),
+  });
+
+export const notifyStatus = (assigneeId: string | null, task: TaskRef, status: string, actor: Actor, viaAi?: boolean) =>
+  notify([assigneeId], {
+    type: "status",
+    actor,
+    projectId: task.projectId,
+    taskId: task.id,
+    message: `${actor.name} 把你負責的任務「${task.title}」改成「${statusLabel(status)}」${aiTag(viaAi)}`,
+    link: taskLink(task.projectId, task.id),
+  });
+
+export async function notifyComment(task: TaskRef, body: string, actor: Actor) {
+  const excerpt = body.replace(/\s+/g, " ").slice(0, 60) + (body.length > 60 ? "…" : "");
+  return notify(await taskWatchers(task.id), {
+    type: "comment",
+    actor,
+    projectId: task.projectId,
+    taskId: task.id,
+    message: `${actor.name} 在任務「${task.title}」留言：${excerpt}`,
+    link: taskLink(task.projectId, task.id),
+  });
+}
+
+const ROLE: Record<string, string> = { owner: "擁有者", editor: "編輯者", viewer: "檢視者" };
+
+export const notifyMember = (userId: string, project: { id: string; name: string }, role: string, actor: Actor, isNew: boolean) =>
+  notify([userId], {
+    type: isNew ? "member_added" : "role_changed",
+    actor,
+    projectId: project.id,
+    message: isNew
+      ? `${actor.name} 把你加入專案「${project.name}」（${ROLE[role] ?? role}）`
+      : `${actor.name} 把你在專案「${project.name}」的角色改成${ROLE[role] ?? role}`,
+    link: `/projects/${project.id}`,
+  });

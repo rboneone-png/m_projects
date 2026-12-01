@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { db, STATUSES } from "@/lib/db";
 import { parseDateOnly, toDateOnly } from "@/lib/dates";
 import { assertMember } from "@/lib/permissions";
+import { notifyAssigned, notifyStatus } from "@/lib/notifications";
 
 export const PRIORITIES = ["low", "medium", "high"] as const;
 export const LIMITS = { title: 200, description: 10_000, comment: 5_000 };
@@ -21,7 +22,8 @@ export const TaskPatch = z
   .strict();
 export type TaskPatch = z.infer<typeof TaskPatch>;
 
-type Actor = { userId: string; viaAi?: boolean };
+/** 觸發者：name 用於通知訊息；viaAi 表示透過 AI 提案執行 */
+type Actor = { userId: string; name: string; viaAi?: boolean };
 
 /** AI 給的截止日可能是完整 ISO 時間，只取日期部分 */
 export const normalizeDue = (s: string | undefined) => (s ? s.slice(0, 10) : undefined);
@@ -44,7 +46,7 @@ export async function createTask(
 ) {
   const p = TaskPatch.parse({ ...input, description: input.description ?? "" });
   if (p.assigneeId) await assertMember(projectId, p.assigneeId);
-  return db.task.create({
+  const task = await db.task.create({
     data: {
       projectId,
       title: p.title!,
@@ -55,6 +57,8 @@ export async function createTask(
       activities: { create: { actorId: actor.userId, field: "created", toValue: p.title, viaAi: !!actor.viaAi } },
     },
   });
+  if (task.assigneeId) await notifyAssigned(task.assigneeId, task, { id: actor.userId, name: actor.name }, actor.viaAi);
+  return task;
 }
 
 /** 更新任務，並為每個實際變更的欄位記一筆活動。呼叫前需已確認編輯權限。 */
@@ -100,6 +104,12 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
       data: changes.map((c) => ({ ...c, taskId, actorId: actor.userId, viaAi: !!actor.viaAi })),
     }),
   ]);
+
+  // 通知：新負責人收到「指派」；否則負責人收到「狀態變更」（同時發生時只發指派，避免重複）
+  const who = { id: actor.userId, name: actor.name };
+  const assignedNow = data.assigneeId !== undefined && updated.assigneeId;
+  if (assignedNow) await notifyAssigned(updated.assigneeId!, updated, who, actor.viaAi);
+  else if (data.status !== undefined) await notifyStatus(updated.assigneeId, updated, updated.status, who, actor.viaAi);
   return updated;
 }
 
