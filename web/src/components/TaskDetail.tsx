@@ -123,23 +123,31 @@ export default function TaskDetail(props: {
       {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
 
       <div className="flex flex-col gap-6 lg:flex-row">
-        {/* 左：標題、描述、留言 */}
-        <div className="min-w-0 flex-1 space-y-6">
+        {/* 桌機：左欄（標題、描述、清單、附件、留言）＋右欄（欄位、活動紀錄）。
+            手機：兩欄用 display: contents 拆開，依 order 排成 標題 → 欄位 → 描述 → … → 活動紀錄 */}
+        <div className="contents min-w-0 flex-1 lg:block lg:space-y-6">
           {canEdit ? (
-            <input
+            // 用 textarea：長標題在手機上會換行而不是被截掉；高度隨內容（field-sizing），Enter 直接儲存
+            <textarea
               aria-label="任務標題"
               value={title}
+              rows={1}
               maxLength={LIMITS.title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
               onBlur={saveTitle}
-              onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-              className="w-full rounded border border-transparent bg-transparent px-1 text-2xl font-bold hover:border-slate-300 focus:border-slate-400 focus:bg-white"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
+              className="order-1 field-sizing-content w-full resize-none rounded border border-transparent bg-transparent px-1 text-2xl font-bold break-words hover:border-slate-300 focus:border-slate-400 focus:bg-white"
             />
           ) : (
-            <h1 className="px-1 text-2xl font-bold">{task.title}</h1>
+            <h1 className="order-1 px-1 text-2xl font-bold break-words">{task.title}</h1>
           )}
 
-          <section className="space-y-2 rounded-lg border bg-white p-4">
+          <section className="order-3 space-y-2 rounded-lg border bg-white p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">描述</h2>
               {canEdit && !editingDesc && (
@@ -184,11 +192,11 @@ export default function TaskDetail(props: {
             )}
           </section>
 
-          <Checklist taskId={task.id} items={checklist} canEdit={canEdit} />
+          <div className="order-4"><Checklist taskId={task.id} items={checklist} canEdit={canEdit} /></div>
 
-          <Attachments taskId={task.id} items={attachments} currentUserId={currentUserId} isOwner={isOwner} />
+          <div className="order-5"><Attachments taskId={task.id} items={attachments} currentUserId={currentUserId} isOwner={isOwner} /></div>
 
-          <section className="space-y-3 rounded-lg border bg-white p-4">
+          <section className="order-6 space-y-3 rounded-lg border bg-white p-4">
             <h2 className="font-semibold">留言 <span className="text-slate-400">{comments.length}</span></h2>
             {comments.length === 0 && <p className="text-sm text-slate-400">還沒有留言</p>}
             <ul className="space-y-4">
@@ -270,8 +278,8 @@ export default function TaskDetail(props: {
         </div>
 
         {/* 右：欄位與活動紀錄 */}
-        <aside className="w-full space-y-4 lg:w-72">
-          <section className="space-y-3 rounded-lg border bg-white p-4 text-sm">
+        <aside className="contents lg:block lg:w-72 lg:shrink-0 lg:space-y-4">
+          <section className="order-2 space-y-3 rounded-lg border bg-white p-4 text-sm">
             <label className="block space-y-1">
               <span className="text-slate-500">狀態</span>
               <select disabled={!canEdit || busy} value={task.status} onChange={(e) => patch({ status: e.target.value })} className={field}>
@@ -319,7 +327,7 @@ export default function TaskDetail(props: {
             )}
           </section>
 
-          <section className="space-y-2 rounded-lg border bg-white p-4">
+          <section className="order-7 space-y-2 rounded-lg border bg-white p-4">
             <h2 className="font-semibold">活動紀錄</h2>
             <ul className="space-y-2 text-sm" data-testid="activity">
               {activities.map((a) => (

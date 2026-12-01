@@ -36,12 +36,13 @@ export default function Members({
       <ul className="divide-y text-sm">
         {members.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-2 py-2">
-            <div>
-              <span className="font-medium">{m.name}</span>{" "}
-              <span className="text-slate-500">{m.email}</span>
+            {/* 名字與 Email 分兩行；Email 太長就截斷（滑過可看完整） */}
+            <div className="min-w-0">
+              <div className="truncate font-medium">{m.name}</div>
+              <div className="truncate text-slate-500" title={m.email}>{m.email}</div>
             </div>
             {canManage && m.id !== currentUserId ? (
-              <div className="flex gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <select
                   value={m.role}
                   onChange={(e) => call("POST", { email: m.email, role: e.target.value })}
@@ -51,10 +52,10 @@ export default function Members({
                     <option key={k} value={k}>{v}</option>
                   ))}
                 </select>
-                <button onClick={() => call("DELETE", { userId: m.id })} className="text-red-600">移除</button>
+                <button onClick={() => call("DELETE", { userId: m.id })} className="whitespace-nowrap text-red-600">移除</button>
               </div>
             ) : (
-              <span className="text-slate-500">{LABEL[m.role] ?? m.role}</span>
+              <span className="shrink-0 whitespace-nowrap text-slate-500">{LABEL[m.role] ?? m.role}</span>
             )}
           </li>
         ))}
@@ -81,7 +82,7 @@ export default function Members({
             <option value="viewer">檢視者</option>
             <option value="owner">擁有者</option>
           </select>
-          <button className="rounded bg-slate-900 px-4 py-2 text-sm text-white">加入</button>
+          <button className="whitespace-nowrap rounded bg-slate-900 px-4 py-2 text-sm text-white">加入</button>
         </form>
       )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}

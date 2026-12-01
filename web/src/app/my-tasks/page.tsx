@@ -59,7 +59,7 @@ export default async function MyTasks() {
               {g.items.map((t) => (
                 <li key={t.id}>
                   <Link href={`/projects/${t.project.id}/tasks/${t.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50">
-                    <span className="min-w-0 flex-1 font-medium">{t.title}</span>
+                    <span className="w-full min-w-0 break-words font-medium sm:w-auto sm:flex-1">{t.title}</span>
                     <span className="text-xs text-slate-500">{t.project.name}</span>
                     <span className="text-xs text-slate-500">{STATUS[t.status] ?? t.status}</span>
                     <span className="text-xs text-slate-500">優先 {PRIORITY[t.priority] ?? t.priority}</span>

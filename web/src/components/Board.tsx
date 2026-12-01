@@ -78,12 +78,12 @@ export default function Board({
         }}
       >
         <input
-          className="flex-1 rounded border bg-white px-3 py-2"
+          className="min-w-0 flex-1 rounded border bg-white px-3 py-2"
           placeholder="新增任務"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <button className="rounded bg-slate-900 px-4 py-2 text-white">新增</button>
+        <button className="shrink-0 whitespace-nowrap rounded bg-slate-900 px-4 py-2 text-white">新增</button>
       </form>
       )}
       {!canEdit && <p className="text-sm text-slate-500">你是檢視者，只能查看。</p>}

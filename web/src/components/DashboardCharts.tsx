@@ -224,8 +224,11 @@ export function WeeklyChart({ d }: { d: DashboardData }) {
             </div>
           </div>
           <div className="mt-1 flex justify-around text-xs text-slate-500 tabular-nums" aria-hidden>
-            {d.weekly.map((w) => (
-              <span key={w.week} className="w-full text-center">{md(w.week)}</span>
+            {d.weekly.map((w, i) => (
+              // 窄螢幕只顯示隔週（含最新一週）的日期，避免文字重疊
+              <span key={w.week} className={`w-full text-center ${(d.weekly.length - 1 - i) % 2 ? "invisible sm:visible" : ""}`}>
+                {md(w.week)}
+              </span>
             ))}
           </div>
         </div>
