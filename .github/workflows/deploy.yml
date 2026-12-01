@@ -38,6 +38,8 @@ jobs:
     steps:
       - name: 檢查 FLY_API_TOKEN
         id: token
+        # 這一步在取出程式碼之前執行，web/ 目錄還不存在
+        working-directory: .
         run: |
           if [ -z "$FLY_API_TOKEN" ]; then
             echo "::warning::尚未設定 FLY_API_TOKEN，略過部署（設定方式見 README「部署到 Fly.io」）"
