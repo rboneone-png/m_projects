@@ -9,6 +9,7 @@ import { CreateTaskInput, UpdateTaskInput, proposeAction } from "./actions";
 
 const client = new Anthropic();
 const MODEL = "claude-opus-5-5";
+const MAX_RETRIES = 2;
 
 const SYSTEM = `你是專案管理平台的 AI 助理，一律用繁體中文回答，簡短、先列重點。
 - 需要資料時先用 list_* 工具查詢，不要猜 ID。
@@ -17,6 +18,18 @@ const SYSTEM = `你是專案管理平台的 AI 助理，一律用繁體中文回
 - 做摘要或風險分析時，特別指出逾期、高優先未開始、工作量過重的成員。`;
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
+
+/** 串流給前端的事件（NDJSON，一行一個） */
+export type AgentEvent =
+  | { type: "turn" } // 新一輪模型回覆開始
+  | { type: "text"; text: string }
+  | { type: "tool"; name: string } // AI 正在呼叫工具
+  | { type: "proposal"; id: string; summary: string }
+  | { type: "retry" } // 本輪中斷重試，前端丟掉本輪已收到的文字
+  | { type: "error"; error: string }
+  | { type: "done" };
+
+class TruncatedToolInput extends Error {}
 
 /** 工具內的權限錯誤回給模型當作結果，而不是讓整個請求失敗 */
 const guard =
@@ -30,13 +43,20 @@ const guard =
     }
   };
 
-export async function runAgent(user: CurrentUser, history: ChatMessage[], projectId?: string) {
-  const proposed: { id: string; summary: string }[] = [];
+/** 所有工具都以「目前使用者」的權限執行 */
+function buildTools(user: CurrentUser, emit: (e: AgentEvent) => void) {
   const json = (v: unknown) => JSON.stringify(v);
+  // 串流時讓工具參數邊產生邊送出，而不是整段緩衝後才到
+  const common = { eager_input_streaming: true } as const;
 
-  // 所有工具都以「目前使用者」的權限執行
-  const tools = [
+  const onProposal = (a: { id: string; summary: string }) => {
+    emit({ type: "proposal", id: a.id, summary: a.summary });
+    return `已提出，等待使用者確認（action ${a.id}）`;
+  };
+
+  return [
     betaZodTool({
+      ...common,
       name: "list_projects",
       description: "列出目前使用者參與的專案（id、名稱、描述、我的角色、任務數）",
       inputSchema: z.object({}),
@@ -49,6 +69,7 @@ export async function runAgent(user: CurrentUser, history: ChatMessage[], projec
       }),
     }),
     betaZodTool({
+      ...common,
       name: "list_members",
       description: "列出某專案的成員（使用者 id、名稱、角色）",
       inputSchema: z.object({ projectId: z.string() }),
@@ -62,6 +83,7 @@ export async function runAgent(user: CurrentUser, history: ChatMessage[], projec
       }),
     }),
     betaZodTool({
+      ...common,
       name: "list_tasks",
       description: "列出某專案的任務，可依狀態篩選。回傳含負責人、截止日、優先級。",
       inputSchema: z.object({
@@ -79,18 +101,20 @@ export async function runAgent(user: CurrentUser, history: ChatMessage[], projec
       }),
     }),
     betaZodTool({
+      ...common,
       name: "propose_create_task",
       description: "提出新增任務（需使用者確認後才會建立；需要編輯權限）",
       inputSchema: CreateTaskInput,
       run: guard(async (input) => {
         await requireRole(user.id, input.projectId, "editor");
         if (input.assigneeId) await assertMember(input.projectId, input.assigneeId);
-        const a = await proposeAction(user.id, input.projectId, "create_task", input, `新增任務「${input.title}」`);
-        proposed.push({ id: a.id, summary: a.summary });
-        return `已提出，等待使用者確認（action ${a.id}）`;
+        return onProposal(
+          await proposeAction(user.id, input.projectId, "create_task", input, `新增任務「${input.title}」`),
+        );
       }),
     }),
     betaZodTool({
+      ...common,
       name: "propose_update_task",
       description: "提出修改任務（狀態、優先級、負責人、截止日…），需使用者確認；需要編輯權限",
       inputSchema: UpdateTaskInput,
@@ -98,45 +122,91 @@ export async function runAgent(user: CurrentUser, history: ChatMessage[], projec
         const task = await requireTaskRole(user.id, input.taskId, "editor");
         if (input.assigneeId) await assertMember(task.projectId, input.assigneeId);
         const changes = Object.fromEntries(Object.entries(input).filter(([k]) => k !== "taskId"));
-        const a = await proposeAction(
-          user.id,
-          task.projectId,
-          "update_task",
-          input,
-          `修改任務「${task.title}」：${json(changes)}`,
+        return onProposal(
+          await proposeAction(user.id, task.projectId, "update_task", input, `修改任務「${task.title}」：${json(changes)}`),
         );
-        proposed.push({ id: a.id, summary: a.summary });
-        return `已提出，等待使用者確認（action ${a.id}）`;
       }),
     }),
   ];
+}
 
+/** 串流開始前呼叫：權限錯誤在這裡丟出，讓 API 回正確狀態碼 */
+export async function buildSystemPrompt(user: CurrentUser, projectId?: string) {
   let system = `${SYSTEM}\n目前使用者：${user.name}（id ${user.id}）。`;
   if (projectId) {
     const role = await requireRole(user.id, projectId, "viewer");
     system += `\n使用者目前在專案 ${projectId} 的頁面，角色為 ${role}。`;
   }
+  return system;
+}
 
-  const final = await client.beta.messages.toolRunner({
-    model: MODEL,
-    max_tokens: 16000,
-    system,
-    tools,
-    output_config: { effort: "medium" },
-    // 若安全分類器拒答，自動改由合適的備援模型接手
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    max_iterations: 10,
-    messages: history,
-  });
+/** 執行 Agent 並把過程以事件送出。API 錯誤往外丟，由呼叫端轉成 error 事件。 */
+export async function streamAgent(opts: {
+  user: CurrentUser;
+  system: string;
+  history: ChatMessage[];
+  emit: (e: AgentEvent) => void;
+  signal: AbortSignal;
+}) {
+  const { user, system, history, emit, signal } = opts;
 
-  const text =
-    final.stop_reason === "refusal"
-      ? "抱歉，這個請求無法處理。"
-      : final.content
-          .filter((b) => b.type === "text")
-          .map((b) => b.text)
-          .join("\n");
+  let runner = client.beta.messages.toolRunner(
+    {
+      model: MODEL,
+      max_tokens: 64000,
+      system,
+      tools: buildTools(user, emit),
+      output_config: { effort: "medium" },
+      // 若安全分類器拒答，自動改由合適的備援模型接手
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      max_iterations: 10,
+      messages: history,
+      stream: true,
+      // 不用 Message Threads：每次請求本來就送完整對話、回合數少；
+      // 關掉後斷線重試可直接用完整對話重跑，也不受 Threads 不支援 ZDR 的限制
+      thread: false,
+    },
+    { signal },
+  );
 
-  return { text, proposed };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      for await (const messageStream of runner) {
+        emit({ type: "turn" });
+        for await (const event of messageStream) {
+          if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
+            emit({ type: "tool", name: event.content_block.name });
+          } else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+            emit({ type: "text", text: event.delta.text });
+          }
+        }
+        const message = await messageStream.finalMessage();
+        attempt = 0; // 上限是「連續」失敗次數
+
+        // 被截斷的工具參數仍可能通過 schema 驗證，不能執行
+        if (message.stop_reason === "max_tokens" && message.content.some((b) => b.type === "tool_use"))
+          throw new TruncatedToolInput("回覆過長被截斷，請把需求拆小一點再試");
+        if (message.stop_reason === "refusal") {
+          emit({ type: "text", text: "\n抱歉，這個請求無法處理。" });
+          break; // 拒答時不執行該輪的工具
+        }
+      }
+      return;
+    } catch (err) {
+      if (signal.aborted) return; // 使用者按了停止
+      if (err instanceof Anthropic.APIError || err instanceof TruncatedToolInput || attempt >= MAX_RETRIES) throw err;
+      // 連線中斷或工具參數無法解析：從目前對話狀態重跑這一輪（已完成的工具不會重跑）
+      emit({ type: "retry" });
+      runner = client.beta.messages.toolRunner({ ...runner.params, thread: false }, { signal }); // params 不含 thread 設定，要重新指定
+    }
+  }
+}
+
+export function describeError(err: unknown): string {
+  if (err instanceof TruncatedToolInput) return err.message;
+  if (err instanceof Anthropic.AuthenticationError) return "ANTHROPIC_API_KEY 無效";
+  if (err instanceof Anthropic.RateLimitError) return "請求太頻繁，請稍後再試";
+  if (err instanceof Anthropic.APIError) return `Claude API 錯誤（${err.status}）`;
+  return "AI 助理發生錯誤";
 }

@@ -39,6 +39,7 @@ web/
   src/lib/permissions.ts      專案角色檢查
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
+  src/lib/ndjson.ts           前端讀取 NDJSON 串流
 ```
 
 ## 登入與權限
@@ -55,6 +56,13 @@ web/
 ## AI Agent 設計
 - 以**目前登入者的權限**執行：只看得到自己的專案，檢視者無法提出修改
 - AI 提出的動作只有提出者本人能確認，確認時會**再檢查一次權限**（避免提出後被降級）
+
+### 串流回覆
+- `POST /api/agent` 回傳 NDJSON（`application/x-ndjson`），每行一個事件：
+  `turn`（新一輪）、`text`（文字片段）、`tool`（正在呼叫的工具）、`proposal`（AI 提案）、`retry`、`error`、`done`
+- 權限與參數錯誤在串流開始前檢查，照常回 4xx
+- 連線中斷會自動重試該輪（最多連續 2 次，已完成的工具不會重跑）；前端可按「停止」，後端隨即中止 Claude 請求
+- 未使用 Message Threads（`thread: false`）：每次請求都送完整對話，重試較單純，也不受 Threads 不支援 ZDR 的限制
 - **讀取工具**（直接執行）：`list_projects`、`list_members`、`list_tasks`
 - **寫入工具**（只提出，需確認）：`propose_create_task`、`propose_update_task`
   → 存成 `PendingAction`，側欄顯示「確認 / 拒絕」按鈕
@@ -65,6 +73,8 @@ web/
 - [ ] 忘記密碼 / Email 驗證 / Google 登入
 - [ ] 登入嘗試次數限制（防暴力破解）
 - [ ] 任務詳情、留言、活動紀錄
-- [ ] AI 回覆串流（streaming）
+- [x] AI 回覆串流（streaming）
+- [ ] AI 回覆的 Markdown 排版
+- [ ] 對話紀錄存進資料庫（目前重新整理就消失）
 - [ ] 排程 Agent（每日風險報告）
 - [ ] 包成 MCP server
