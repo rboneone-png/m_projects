@@ -51,3 +51,7 @@ prisma/*.db*
 
 # 上傳的附件（本機儲存）
 /uploads
+
+# 自建：設定檔（含金鑰）與備份檔不進版控
+/selfhost/selfhost.env
+/selfhost/backups/

@@ -17,8 +17,8 @@ const BATCH = 5;
 const SYSTEM = { id: "system", name: "系統" };
 
 export function weeklyReportSchedule() {
-  const wd = process.env.REPORT_WEEKDAY ?? "1";
-  const hour = Number(process.env.REPORT_HOUR ?? 9);
+  const wd = process.env.REPORT_WEEKDAY || "1";
+  const hour = Number(process.env.REPORT_HOUR || 9);
   return {
     weekday: wd === "daily" || wd === "off" ? (wd as "daily" | "off") : Math.min(6, Math.max(0, Number(wd) || 0)),
     hour: Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 9,

@@ -1,0 +1,38 @@
+# 在自己的電腦上執行 M Projects（Windows／Mac／Linux 都可以，需要 Docker Desktop）
+# 用法見 selfhost/README.md；Windows 直接雙擊 start.bat
+name: m-projects
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: m-projects:local
+    restart: unless-stopped
+    # 只開給本機（127.0.0.1），外部連線透過 Tailscale Funnel 進來，不會直接暴露在區網
+    ports:
+      - "127.0.0.1:3000:3000"
+    # 金鑰與網址：複製 selfhost.env.example 成 selfhost.env 後填寫
+    env_file:
+      - selfhost.env
+    # 以下固定，不要在 selfhost.env 覆寫
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: file:/data/app.db
+      UPLOAD_DIR: /data/uploads
+      # 內建排程：每 60 分鐘跑截止日提醒與每週自動週報
+      REMINDER_INTERVAL_MINUTES: "60"
+    # 資料（SQLite 資料庫、附件）放在 Docker 的專用儲存空間。
+    # 不要改成 Windows 資料夾：SQLite 放在 Windows 共用資料夾容易損壞
+    volumes:
+      - data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  data:
+    name: m-projects-data

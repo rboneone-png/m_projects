@@ -37,30 +37,16 @@ npm run test:e2e   # 重建測試資料庫並執行全部測試（約 1 分鐘�
 - 只跑一個檔案：`npx playwright test e2e/permissions.spec.ts`；除錯可加 `--trace on`、`--headed`
 - CI（`.github/workflows/ci.yml`）：每次 push 到 main 與每個 PR 自動執行 lint、型別檢查、build、E2E；失敗時上傳測試報告
 
-## 部署到 Fly.io
+## 部署：自己的電腦（Windows）
 
-main 的 CI 通過後，GitHub Actions（`.github/workflows/deploy.yml`）會自動部署到 Fly.io；
-第一次部署時自動建立 app 與 1 GB 永久磁碟。網址：`https://<fly.toml 的 app>.fly.dev`。
+用 Docker Desktop 執行，Tailscale Funnel 提供免費的 `https://` 網址，適合少數人使用。
+**完整步驟見 [`web/selfhost/README.md`](web/selfhost/README.md)**；啟動、更新、備份、還原都是雙擊 `web/selfhost/*.bat`。
 
-**一次性設定**（GitHub repo → Settings → Secrets and variables → Actions → New repository secret）：
-
-| Secret | 必填 | 說明 |
-|---|---|---|
-| `FLY_API_TOKEN` | ✅ | 在自己電腦執行 `fly tokens create org`（需先 `fly auth login`），或到 Fly.io 網站 → Tokens 建立 |
-| `ANTHROPIC_API_KEY` | 建議 | AI 助理、對話摘要、週報 |
-| `SMTP_URL`、`MAIL_FROM` | 建議 | 註冊驗證信、忘記密碼、Email 通知。沒設定就無法完成註冊 |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` | 選填 | Google 登入；重新導向 URI 填 `https://<app>.fly.dev/api/auth/google/callback` |
-
-設定好後到 Actions →「Deploy (Fly.io)」→ Run workflow 手動部署第一次（之後 main 更新會自動部署）。
-沒設定 `FLY_API_TOKEN` 時部署會自動略過，不會失敗。
-
-**架構**
-- `web/Dockerfile`：Next.js standalone ＋ Prisma CLI；啟動時 `prisma db push` 同步資料表
-  （遇到會刪資料的變更會失敗、不會硬套），再以非 root 使用者啟動伺服器
-- 資料庫（SQLite）與附件放在永久磁碟 `/data`；固定 1 台機器、不自動關機（內建排程每 60 分鐘跑截止日提醒與自動週報）
+- `web/Dockerfile`：Next.js standalone ＋ Prisma CLI；啟動時 `prisma db push` 同步資料表（遇到會刪資料的變更會失敗、不會硬套），以非 root 使用者執行
+- `web/selfhost/docker-compose.yml`：只開放本機 `127.0.0.1:3000`；資料放在 Docker volume `m-projects-data`（不放 Windows 資料夾，避免 SQLite 損壞）；內建排程每 60 分鐘
+- 設定檔 `web/selfhost/selfhost.env`（含金鑰，不進版控）
 - 健康檢查：`/api/health`
-- 規格：shared-cpu-1x、512 MB、東京（nrt）；修改見 `web/fly.toml`
-- 備份：Fly.io 磁碟每天自動快照（保留 5 天）；可用 `fly volumes snapshots list` 查看
+- 其他平台：同一個 Dockerfile 可以用在任何能跑 Docker 的主機（資料目錄 `/data` 要掛永久磁碟）
 
 ## 結構
 ```
@@ -289,7 +275,7 @@ web/
 - [x] 每週自動週報
 - [x] 專案儀表板
 - [x] 手機版畫面（390px 寬不會左右捲動、任務欄位排在標題下方）
-- [x] 部署到 Fly.io（GitHub Actions 自動部署）
+- [x] 自建部署（Windows＋Docker Desktop＋Tailscale Funnel）
 - [x] AI 回覆串流（streaming）
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄

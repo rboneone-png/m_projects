@@ -14,7 +14,7 @@ export async function sendMail(mail: Mail) {
   const url = process.env.SMTP_URL;
   if (url) {
     transporter ??= nodemailer.createTransport(url);
-    await transporter.sendMail({ from: process.env.MAIL_FROM ?? "M Projects <no-reply@localhost>", ...mail });
+    await transporter.sendMail({ from: process.env.MAIL_FROM || "M Projects <no-reply@localhost>", ...mail });
     return;
   }
   // 測試用：把信件以 JSON 一行一封寫進檔案，E2E 測試從這裡取得信中連結
@@ -40,7 +40,7 @@ export function sendMailInBackground(mail: Mail) {
  * 否則攻擊者可以偽造 Host，讓重設密碼信裡的連結指向他的網站、偷走 token。
  */
 export function appUrl(path: string) {
-  const base = process.env.APP_URL ?? (process.env.NODE_ENV === "production" ? undefined : "http://localhost:3000");
+  const base = process.env.APP_URL || (process.env.NODE_ENV === "production" ? undefined : "http://localhost:3000");
   if (!base) throw new Error("正式環境必須設定 APP_URL");
   return new URL(path, base).toString();
 }
