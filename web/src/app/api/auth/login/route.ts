@@ -27,7 +27,8 @@ export async function POST(req: Request) {
   if (wait) return tooMany(wait);
 
   const user = await db.user.findUnique({ where: { email } });
-  const ok = user
+  // 帳號不存在、或只用 Google 登入（沒有密碼）時，同樣跑一次假的驗證，回應一致
+  const ok = user?.passwordHash
     ? await verifyPassword(password, user.passwordHash)
     : (await verifyPassword(password, await getDummyHash()), false);
 

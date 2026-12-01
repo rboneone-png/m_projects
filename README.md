@@ -32,7 +32,7 @@ npm run build      # E2E 測試使用正式 build
 npm run test:e2e   # 重建測試資料庫並執行全部測試（約 1 分鐘）
 ```
 - 使用 Playwright Test，涵蓋 API 與瀏覽器操作（`web/e2e/`）
-- **不需要任何金鑰**：Claude API 由 `e2e/mock-claude.mjs` 模擬；信件寫進 `MAIL_DEV_OUTBOX` 檔案
+- **不需要任何金鑰**：Claude API 由 `e2e/mock-claude.mjs`、Google 登入由 `e2e/mock-google.mjs` 模擬；信件寫進 `MAIL_DEV_OUTBOX` 檔案
 - 測試會自動啟動模擬伺服器與兩個 App 伺服器（測試用低門檻設定，見 `playwright.config.ts`），使用獨立的 `e2e/.tmp/test.db`，不影響開發資料庫
 - 只跑一個檔案：`npx playwright test e2e/permissions.spec.ts`；除錯可加 `--trace on`、`--headed`
 - CI（`.github/workflows/ci.yml`）：每次 push 到 main 與每個 PR 自動執行 lint、型別檢查、build、E2E；失敗時上傳測試報告
@@ -53,6 +53,7 @@ web/
   src/lib/emailTokens.ts      註冊驗證、重設密碼的一次性連結
   src/lib/mail.ts             寄信（SMTP 或開發時印在終端機）
   src/lib/account.ts          敏感操作前確認目前密碼（含次數限制）
+  src/lib/google.ts           Google 登入（OIDC + PKCE）
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -83,6 +84,14 @@ web/
 - 信中網址一律用 `APP_URL`（正式環境必填），不採用請求的 Host 標頭，避免重設連結被導到假網站
 - 同一個 Email 每小時最多收 3 封（`MAIL_MAX_PER_HOUR`）
 - 寄信：設定 `SMTP_URL` 用 SMTP；開發環境沒設定時，信件內容（含連結）印在執行 `npm run dev` 的終端機
+
+### Google 登入
+- 設定 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 後，登入／註冊頁出現「使用 Google 登入」；重新導向 URI 為 `{APP_URL}/api/auth/google/callback`
+- OpenID Connect 授權碼流程＋PKCE；`state` 防 CSRF、`nonce` 防重放；檢查 id_token 的 iss、aud、exp、nonce、email_verified
+- 以 Google 帳號 ID（sub）對應，不依賴 Email
+- 第一次登入且 Email 沒人用 → 建立帳號（沒有密碼）；**Email 已有帳號 → 不自動合併**，需先用密碼登入，再到帳號設定連結 Google（避免控制同 Email 的 Google 帳號就能接管既有帳號）
+- 只用 Google 登入的人可用「忘記密碼」設定密碼；沒有密碼時不能取消連結
+- 連結時寄通知信給帳號 Email
 
 ### 帳號設定（`/settings`，點右上角名字進入）
 - **改姓名**
@@ -137,7 +146,7 @@ web/
 ## 待辦
 - [x] 登入與權限
 - [x] 忘記密碼 / Email 驗證
-- [ ] Google 登入
+- [x] Google 登入
 - [x] 已登入時修改密碼、修改 Email
 - [x] 登入嘗試次數限制（防暴力破解）
 - [ ] 任務詳情、留言、活動紀錄

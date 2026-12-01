@@ -3,11 +3,25 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_failed: "Google 登入失敗，請再試一次。",
+  google_cancelled: "已取消 Google 登入。",
+  google_unverified: "這個 Google 帳號的 Email 尚未驗證。",
+  google_email_exists: "這個 Email 已經有帳號。請先用密碼登入，再到「帳號設定」連結 Google。",
+  google_not_configured: "尚未設定 Google 登入。",
+};
+
 /** 登入／註冊（第一步：寄驗證信）／忘記密碼 共用表單 */
-export default function AuthForm({ mode }: { mode: "login" | "register" | "forgot" }) {
+export default function AuthForm({
+  mode,
+  googleEnabled = false,
+}: {
+  mode: "login" | "register" | "forgot";
+  googleEnabled?: boolean;
+}) {
   const router = useRouter();
   const search = useSearchParams();
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => GOOGLE_ERRORS[search.get("error") ?? ""] ?? "");
   const [sent, setSent] = useState(""); // 寄信成功後顯示的訊息
   const [loading, setLoading] = useState(false);
 
@@ -45,6 +59,19 @@ export default function AuthForm({ mode }: { mode: "login" | "register" | "forgo
       }}
     >
       <h1 className="text-xl font-bold">{title}</h1>
+      {googleEnabled && mode !== "forgot" && (
+        <>
+          <a
+            href={`/api/auth/google?next=${encodeURIComponent(dest)}`}
+            className="flex w-full items-center justify-center gap-2 rounded border py-2 hover:bg-slate-50"
+          >
+            <span className="font-bold text-[#4285F4]">G</span> 使用 Google {mode === "login" ? "登入" : "註冊"}
+          </a>
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <span className="h-px flex-1 bg-slate-200" />或用 Email<span className="h-px flex-1 bg-slate-200" />
+          </div>
+        </>
+      )}
       {mode === "register" && <input name="name" required maxLength={100} placeholder="姓名" className="w-full rounded border px-3 py-2" />}
       <input name="email" type="email" required placeholder="Email" autoComplete="email" className="w-full rounded border px-3 py-2" />
       {mode === "login" && (

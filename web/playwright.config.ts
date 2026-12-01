@@ -2,7 +2,7 @@ import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
 /**
- * E2E 測試：啟動「模擬 Claude API」與兩個 App 伺服器（共用測試資料庫）。
+ * E2E 測試：啟動「模擬 Claude API」、「模擬 Google」與兩個 App 伺服器（共用測試資料庫）。
  * 先執行 `npm run build`，再 `npm run test:e2e`（會先重建測試資料庫）。
  */
 const TMP = path.resolve(__dirname, "e2e/.tmp");
@@ -49,9 +49,23 @@ export default defineConfig({
       stderr,
     },
     {
+      command: "node e2e/mock-google.mjs",
+      url: "http://localhost:4012",
+      env: { MOCK_GOOGLE_PORT: "4012", GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret" },
+      stderr,
+    },
+    {
       command: "npx next start -p 3123",
       url: `${APP}/login`,
-      env: { ...appEnv, APP_URL: APP },
+      env: {
+        ...appEnv,
+        APP_URL: APP,
+        // Google 登入指向模擬的 Google（只有這台伺服器啟用 Google 登入）
+        GOOGLE_CLIENT_ID: "test-client",
+        GOOGLE_CLIENT_SECRET: "test-secret",
+        GOOGLE_AUTH_URL: "http://localhost:4012/authorize",
+        GOOGLE_TOKEN_URL: "http://localhost:4012/token",
+      },
       stderr,
     },
     {

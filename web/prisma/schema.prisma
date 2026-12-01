@@ -12,7 +12,7 @@ model User {
   id            String          @id @default(cuid())
   name          String
   email         String          @unique
-  passwordHash  String
+  passwordHash  String? // 只用 Google 登入的帳號沒有密碼
   createdAt     DateTime        @default(now())
   sessions      Session[]
   memberships   ProjectMember[]
@@ -20,6 +20,7 @@ model User {
   actions       PendingAction[]
   conversations Conversation[]
   emailTokens   EmailToken[]
+  oauthAccounts OAuthAccount[]
 }
 
 model Session {
@@ -135,4 +136,18 @@ model EmailToken {
   createdAt DateTime  @default(now())
 
   @@index([email, type])
+}
+
+// 外部登入（Google）。以提供者的帳號 ID（sub）對應，不依賴 Email
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  provider          String // google
+  providerAccountId String // Google 的 sub
+  email             String // 連結時 Google 回報的 Email（僅供顯示）
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@unique([provider, userId]) // 每個帳號最多連結一個 Google 帳號
 }

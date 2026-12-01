@@ -74,6 +74,14 @@ export function notifyEmailChanged(oldEmail: string, newEmail: string) {
   });
 }
 
+export function notifyGoogleLinked(email: string, googleEmail: string) {
+  sendMailInBackground({
+    to: email,
+    subject: "你的 M Projects 帳號已連結 Google",
+    text: `你的帳號已連結 Google 帳號 ${googleEmail}，之後可以用 Google 登入。\n\n${NOT_YOU}\n${appUrl("/forgot")}`,
+  });
+}
+
 export function notifyPasswordChanged(email: string) {
   sendMailInBackground({
     to: email,

@@ -17,7 +17,8 @@ export async function checkCurrentPassword(userId: string, password: string): Pr
   if (wait) return tooMany(wait);
 
   const user = await db.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
-  if (user && password && (await verifyPassword(password, user.passwordHash))) {
+  if (user && !user.passwordHash) return NextResponse.json({ error: NO_PASSWORD_MESSAGE }, { status: 400 });
+  if (user?.passwordHash && password && (await verifyPassword(password, user.passwordHash))) {
     await reset(key);
     return null;
   }
@@ -26,5 +27,7 @@ export async function checkCurrentPassword(userId: string, password: string): Pr
   // 用 400 而不是 401：401 代表沒登入，前端會當成被登出
   return NextResponse.json({ error: "目前密碼不正確" }, { status: 400 });
 }
+
+export const NO_PASSWORD_MESSAGE = "你的帳號還沒有密碼（目前用 Google 登入），請先用「忘記密碼」寄信設定密碼。";
 
 export const isEmail = (s: string) => /^\S+@\S+\.\S+$/.test(s);
