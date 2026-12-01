@@ -1,0 +1,47 @@
+// 看板篩選（前後端共用、純函式）。條件放在網址參數，重新整理或分享連結都會保留。
+import { addDays, isOverdue, todayLocal } from "./dates";
+
+export type TaskFilter = {
+  q: string; // 標題關鍵字（不分大小寫）
+  who: string; // "" 全部 | "me" 我負責的 | "none" 未指派 | 使用者 ID
+  prio: string; // "" | high | medium | low
+  due: string; // "" | overdue 已逾期 | week 7 天內到期 | none 沒有截止日
+};
+
+export type FilterableTask = { title: string; status: string; priority: string; assigneeId: string | null; dueDate: string | null };
+
+const PRIOS = ["high", "medium", "low"];
+const DUES = ["overdue", "week", "none"];
+
+/** 網址參數 → 篩選條件；不認得的值當作沒設定 */
+export function parseFilter(params: URLSearchParams): TaskFilter {
+  const get = (k: string) => params.get(k)?.trim() ?? "";
+  return {
+    q: get("q").slice(0, 100),
+    who: get("who").slice(0, 64),
+    prio: PRIOS.includes(get("prio")) ? get("prio") : "",
+    due: DUES.includes(get("due")) ? get("due") : "",
+  };
+}
+
+/** 篩選條件 → 網址參數（只放有設定的） */
+export function filterToParams(f: TaskFilter) {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);
+  return p;
+}
+
+export const isFilterActive = (f: TaskFilter) => !!(f.q || f.who || f.prio || f.due);
+
+export function matchTask(t: FilterableTask, f: TaskFilter, currentUserId: string, today = todayLocal()) {
+  if (f.q && !t.title.toLowerCase().includes(f.q.toLowerCase())) return false;
+  if (f.who === "me" && t.assigneeId !== currentUserId) return false;
+  if (f.who === "none" && t.assigneeId) return false;
+  if (f.who && f.who !== "me" && f.who !== "none" && t.assigneeId !== f.who) return false;
+  if (f.prio && t.priority !== f.prio) return false;
+  if (f.due === "overdue" && !isOverdue(t.dueDate, t.status, today)) return false;
+  // 7 天內到期：今天～6 天後，未完成（已逾期的不算，另有「已逾期」可選）
+  if (f.due === "week" && (!t.dueDate || t.status === "done" || t.dueDate < today || t.dueDate > addDays(today, 6))) return false;
+  if (f.due === "none" && t.dueDate) return false;
+  return true;
+}

@@ -32,6 +32,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     status: t.status,
     priority: t.priority,
     assignee: t.assignee?.name ?? null,
+    assigneeId: t.assigneeId,
     dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
     commentCount: t._count.comments,
   }));
@@ -46,7 +47,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             {project.description} · 我的角色：{ROLE_LABEL[role]}
           </p>
         </div>
-        <Board projectId={project.id} tasks={tasks} canEdit={canEdit(role)} />
+        <Board
+          projectId={project.id}
+          tasks={tasks}
+          canEdit={canEdit(role)}
+          members={members.map((m) => ({ id: m.id, name: m.name }))}
+          currentUserId={user.id}
+        />
         <Members projectId={project.id} members={members} canManage={canManage(role)} currentUserId={user.id} />
       </section>
       <aside className="w-full lg:w-96">

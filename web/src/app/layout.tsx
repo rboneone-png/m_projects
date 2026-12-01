@@ -17,6 +17,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Link href="/" className="font-semibold">M Projects</Link>
           {user && (
             <div className="flex items-center gap-4">
+              <Link href="/my-tasks" className="text-sm hover:underline">我的任務</Link>
               <NotificationBell initial={await countUnread(user.id)} />
               <Link href="/settings" className="text-sm hover:underline" title="帳號設定">{user.name}</Link>
               <LogoutButton />
