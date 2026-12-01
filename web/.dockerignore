@@ -1,0 +1,12 @@
+node_modules
+.next
+.env*
+!.env.example
+*.db
+*.db-journal
+uploads
+e2e/.tmp
+test-results
+playwright-report
+coverage
+.git
