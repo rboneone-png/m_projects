@@ -22,7 +22,7 @@ const PRIORITY: Record<string, string> = {
   low: "bg-slate-100 text-slate-600",
 };
 
-export default function Board({ projectId, tasks }: { projectId: string; tasks: Task[] }) {
+export default function Board({ projectId, tasks, canEdit }: { projectId: string; tasks: Task[]; canEdit: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
 
@@ -33,6 +33,7 @@ export default function Board({ projectId, tasks }: { projectId: string; tasks: 
 
   return (
     <div className="space-y-4">
+      {canEdit && (
       <form
         className="flex gap-2"
         onSubmit={async (e) => {
@@ -51,14 +52,16 @@ export default function Board({ projectId, tasks }: { projectId: string; tasks: 
         />
         <button className="rounded bg-slate-900 px-4 py-2 text-white">新增</button>
       </form>
+      )}
+      {!canEdit && <p className="text-sm text-slate-500">你是檢視者，只能查看。</p>}
 
       <div className="grid gap-4 md:grid-cols-3">
         {COLUMNS.map((col) => (
           <div
             key={col.key}
             className="min-h-40 rounded-lg bg-slate-100 p-3"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => move(e.dataTransfer.getData("id"), col.key)}
+            onDragOver={(e) => canEdit && e.preventDefault()}
+            onDrop={(e) => canEdit && move(e.dataTransfer.getData("id"), col.key)}
           >
             <h2 className="mb-2 font-semibold">
               {col.label} <span className="text-slate-400">{tasks.filter((t) => t.status === col.key).length}</span>
@@ -71,9 +74,9 @@ export default function Board({ projectId, tasks }: { projectId: string; tasks: 
                   return (
                     <div
                       key={t.id}
-                      draggable
+                      draggable={canEdit}
                       onDragStart={(e) => e.dataTransfer.setData("id", t.id)}
-                      className="cursor-grab rounded border bg-white p-3 shadow-sm"
+                      className={`rounded border bg-white p-3 shadow-sm ${canEdit ? "cursor-grab" : ""}`}
                     >
                       <div className="font-medium">{t.title}</div>
                       <div className="mt-1 flex flex-wrap gap-2 text-xs">

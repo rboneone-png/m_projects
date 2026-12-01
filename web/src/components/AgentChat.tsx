@@ -7,7 +7,7 @@ type Proposal = { id: string; summary: string; state?: "approved" | "rejected" }
 
 const SUGGESTIONS = ["幫我摘要這個專案的進度", "有哪些逾期或有風險的任務？", "新增任務：寫 API 文件，指派給 Ben，下週五截止"];
 
-export default function AgentChat({ projectId }: { projectId: string }) {
+export default function AgentChat({ projectId, canEdit }: { projectId: string; canEdit: boolean }) {
   const router = useRouter();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [proposals, setProposals] = useState<Proposal[]>([]);
@@ -46,7 +46,7 @@ export default function AgentChat({ projectId }: { projectId: string }) {
       <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
         {messages.length === 0 && (
           <div className="space-y-2">
-            {SUGGESTIONS.map((s) => (
+            {(canEdit ? SUGGESTIONS : SUGGESTIONS.slice(0, 2)).map((s) => (
               <button key={s} onClick={() => send(s)} className="block w-full rounded border px-3 py-2 text-left hover:bg-slate-50">
                 {s}
               </button>

@@ -16,26 +16,54 @@ npm run db:setup       # 建表 + 範例資料
 npm run dev            # http://localhost:3000
 ```
 
+已有舊資料庫（例如從前一版升級）時，改跑 `npm run db:reset`（會清空資料重建）。
+
+### 範例帳號（密碼皆為 `password123`）
+| 帳號 | 「官網改版」角色 |
+|---|---|
+| amy@example.com | 擁有者（另有一個私人專案） |
+| ben@example.com | 編輯者 |
+| carol@example.com | 檢視者 |
+
 ## 結構
 ```
 web/
-  prisma/schema.prisma        資料模型：Member / Project / Task / PendingAction
+  prisma/schema.prisma        資料模型：User / Session / Project / ProjectMember / Task / PendingAction
   prisma/seed.ts              範例資料
   src/app/page.tsx            專案列表
   src/app/projects/[id]/      看板 + AI 助理側欄
   src/app/api/                REST API（projects、tasks、agent、actions）
+  src/middleware.ts           未登入導向 /login
+  src/lib/auth.ts             Session（httpOnly cookie，DB 只存 token 雜湊）
+  src/lib/password.ts         密碼雜湊（scrypt）
+  src/lib/permissions.ts      專案角色檢查
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
 ```
 
+## 登入與權限
+| 角色 | 查看 | 改任務 | 管理成員 / 刪專案 |
+|---|---|---|---|
+| 擁有者 owner | ✓ | ✓ | ✓ |
+| 編輯者 editor | ✓ | ✓ | |
+| 檢視者 viewer | ✓ | | |
+
+- 建立專案的人自動成為擁有者；擁有者用 Email 加入已註冊的成員
+- 非成員存取專案一律回 404（不透露專案是否存在）
+- 每個 API 都在伺服器端檢查權限，middleware 只負責導向
+
 ## AI Agent 設計
+- 以**目前登入者的權限**執行：只看得到自己的專案，檢視者無法提出修改
+- AI 提出的動作只有提出者本人能確認，確認時會**再檢查一次權限**（避免提出後被降級）
 - **讀取工具**（直接執行）：`list_projects`、`list_members`、`list_tasks`
 - **寫入工具**（只提出，需確認）：`propose_create_task`、`propose_update_task`
   → 存成 `PendingAction`，側欄顯示「確認 / 拒絕」按鈕
 - 新增能力：在 `agent.ts` 加一個 `betaZodTool` 即可
 
 ## 待辦
-- [ ] 登入與權限（例如 NextAuth / Supabase Auth）
+- [x] 登入與權限
+- [ ] 忘記密碼 / Email 驗證 / Google 登入
+- [ ] 登入嘗試次數限制（防暴力破解）
 - [ ] 任務詳情、留言、活動紀錄
 - [ ] AI 回覆串流（streaming）
 - [ ] 排程 Agent（每日風險報告）

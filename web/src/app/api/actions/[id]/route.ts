@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
-import { executeAction } from "@/lib/agent/actions";
+import { readJson, withUser } from "@/lib/api";
+import { executeAction, rejectAction } from "@/lib/agent/actions";
+
+type Ctx = { params: Promise<{ id: string }> };
 
 // body: { decision: "approve" | "reject" }
-export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withUser<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
-  const { decision } = await req.json();
-  try {
-    if (decision === "approve") return NextResponse.json(await executeAction(id));
-    return NextResponse.json(
-      await db.pendingAction.update({ where: { id, status: "pending" }, data: { status: "rejected" } }),
-    );
-  } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
-  }
-}
+  const { decision } = await readJson(req);
+  if (decision === "approve") return NextResponse.json(await executeAction(id, user.id));
+  if (decision === "reject") return NextResponse.json(await rejectAction(id, user.id));
+  return NextResponse.json({ error: "decision 不正確" }, { status: 400 });
+});

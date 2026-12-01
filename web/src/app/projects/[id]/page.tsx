@@ -1,15 +1,27 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { canEdit, canManage, getRole, ROLE_LABEL } from "@/lib/permissions";
 import Board from "@/components/Board";
 import AgentChat from "@/components/AgentChat";
+import Members from "@/components/Members";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
   const { id } = await params;
+
+  const role = await getRole(user.id, id);
+  if (!role) notFound(); // 非成員看不到
+
   const project = await db.project.findUnique({
     where: { id },
-    include: { tasks: { include: { assignee: true }, orderBy: { createdAt: "asc" } } },
+    include: {
+      tasks: { include: { assignee: true }, orderBy: { createdAt: "asc" } },
+      members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
+    },
   });
   if (!project) notFound();
 
@@ -21,18 +33,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     assignee: t.assignee?.name ?? null,
     dueDate: t.dueDate?.toISOString() ?? null,
   }));
+  const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
       <section className="min-w-0 flex-1 space-y-4">
         <div>
           <h1 className="text-2xl font-bold">{project.name}</h1>
-          <p className="text-slate-500">{project.description}</p>
+          <p className="text-slate-500">
+            {project.description} · 我的角色：{ROLE_LABEL[role]}
+          </p>
         </div>
-        <Board projectId={project.id} tasks={tasks} />
+        <Board projectId={project.id} tasks={tasks} canEdit={canEdit(role)} />
+        <Members projectId={project.id} members={members} canManage={canManage(role)} currentUserId={user.id} />
       </section>
       <aside className="w-full lg:w-96">
-        <AgentChat projectId={project.id} />
+        <AgentChat projectId={project.id} canEdit={canEdit(role)} />
       </aside>
     </div>
   );
