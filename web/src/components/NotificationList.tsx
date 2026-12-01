@@ -6,7 +6,7 @@ import LocalTime from "./LocalTime";
 
 type Item = { id: string; type: string; message: string; link: string; read: boolean; createdAt: string };
 
-const ICON: Record<string, string> = { assigned: "👤", status: "🔄", comment: "💬", member_added: "➕", role_changed: "🔑" };
+const ICON: Record<string, string> = { assigned: "👤", status: "🔄", comment: "💬", member_added: "➕", role_changed: "🔑", mention: "📣" };
 
 export default function NotificationList({ items: initial, unread: initialUnread }: { items: Item[]; unread: number }) {
   const router = useRouter();

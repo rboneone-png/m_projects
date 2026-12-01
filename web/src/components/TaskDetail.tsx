@@ -5,6 +5,8 @@ import { useState, type KeyboardEvent } from "react";
 import { isOverdue } from "@/lib/dates";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
+import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
+import { decodeMentions, encodeMentions } from "@/lib/mentions";
 
 type Task = {
   id: string;
@@ -62,8 +64,10 @@ export default function TaskDetail(props: {
   const [title, setTitle] = useState(task.title);
   const [editingDesc, setEditingDesc] = useState(false);
   const [desc, setDesc] = useState(task.description);
-  const [newComment, setNewComment] = useState("");
-  const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
+  const [newComment, setNewComment] = useState<Draft>(emptyDraft);
+  const [editing, setEditing] = useState<({ id: string } & Draft) | null>(null);
+  // 可以 @提及的對象：自己以外的專案成員
+  const mentionable = members.filter((m) => m.id !== currentUserId);
   const [busy, setBusy] = useState(false);
 
   /** 呼叫 API；成功後重新載入頁面資料（含活動紀錄） */
@@ -88,8 +92,9 @@ export default function TaskDetail(props: {
   };
 
   const addComment = async () => {
-    if (!newComment.trim() || busy) return;
-    if (await call(`/api/tasks/${task.id}/comments`, "POST", { body: newComment })) setNewComment("");
+    if (!newComment.text.trim() || busy) return;
+    const body = encodeMentions(newComment.text, newComment.picked);
+    if (await call(`/api/tasks/${task.id}/comments`, "POST", { body })) setNewComment(emptyDraft);
   };
   const ctrlEnter = (fn: () => void) => (e: KeyboardEvent) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -185,7 +190,7 @@ export default function TaskDetail(props: {
                       {c.edited && <span className="text-xs text-slate-400">（已編輯）</span>}
                       <span className="ml-auto flex gap-2 text-xs">
                         {mine && editing?.id !== c.id && (
-                          <button onClick={() => setEditing({ id: c.id, body: c.body })} className="text-slate-500 hover:text-slate-900">編輯</button>
+                          <button onClick={() => setEditing({ id: c.id, ...decodeMentions(c.body) })} className="text-slate-500 hover:text-slate-900">編輯</button>
                         )}
                         {(mine || isOwner) && (
                           <button
@@ -199,17 +204,20 @@ export default function TaskDetail(props: {
                     </div>
                     {editing?.id === c.id ? (
                       <div className="space-y-2">
-                        <textarea
+                        <MentionTextarea
                           aria-label="編輯留言"
-                          value={editing.body}
+                          value={editing}
+                          members={mentionable}
                           maxLength={LIMITS.comment}
-                          onChange={(e) => setEditing({ id: c.id, body: e.target.value })}
+                          onChange={(d) => setEditing({ id: c.id, ...d })}
                           rows={3}
-                          className="w-full rounded border px-3 py-2 text-sm"
                         />
                         <div className="flex gap-2">
                           <button
-                            onClick={async () => (await call(`/api/comments/${c.id}`, "PATCH", { body: editing.body })) && setEditing(null)}
+                            onClick={async () =>
+                              (await call(`/api/comments/${c.id}`, "PATCH", { body: encodeMentions(editing.text, editing.picked) })) &&
+                              setEditing(null)
+                            }
                             className="rounded bg-slate-900 px-3 py-1 text-sm text-white"
                           >
                             儲存
@@ -219,7 +227,7 @@ export default function TaskDetail(props: {
                       </div>
                     ) : (
                       <div className="rounded bg-slate-50 px-3 py-2">
-                        <Markdown>{c.body}</Markdown>
+                        <Markdown members={members}>{c.body}</Markdown>
                       </div>
                     )}
                   </li>
@@ -228,18 +236,18 @@ export default function TaskDetail(props: {
             </ul>
             {/* 專案成員都能留言（包含檢視者） */}
             <div className="space-y-2 border-t pt-3">
-                <textarea
+                <MentionTextarea
                   aria-label="新增留言"
                   value={newComment}
+                  members={mentionable}
                   maxLength={LIMITS.comment}
-                  onChange={(e) => setNewComment(e.target.value)}
+                  onChange={setNewComment}
                   onKeyDown={ctrlEnter(addComment)}
                   rows={3}
-                  placeholder="寫下留言…（支援 Markdown，Ctrl/⌘ + Enter 送出）"
-                  className="w-full rounded border px-3 py-2 text-sm"
+                  placeholder="寫下留言…（輸入 @ 提及成員，支援 Markdown，Ctrl/⌘ + Enter 送出）"
                 />
                 <button
-                  disabled={busy || !newComment.trim()}
+                  disabled={busy || !newComment.text.trim()}
                   onClick={addComment}
                   className="rounded bg-slate-900 px-4 py-1.5 text-sm text-white disabled:opacity-50"
                 >

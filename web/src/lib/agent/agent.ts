@@ -7,6 +7,7 @@ import type { CurrentUser } from "@/lib/auth";
 import { assertMember, PermissionError, requireRole, requireTaskRole } from "@/lib/permissions";
 import { CreateTaskInput, UpdateTaskInput, proposeAction } from "./actions";
 import { getTaskDetail } from "@/lib/tasks";
+import { mentionsToPlain } from "@/lib/mentions";
 import type { AgentEvent } from "./events";
 
 export type { AgentEvent } from "./events";
@@ -104,7 +105,7 @@ function buildTools(user: CurrentUser, emit: (e: AgentEvent) => void) {
         const t = await getTaskDetail(taskId);
         return json({
           ...t,
-          comments: t.comments.slice(-20).map((c) => ({ author: c.author?.name ?? "已刪除的使用者", body: c.body, createdAt: c.createdAt })),
+          comments: t.comments.slice(-20).map((c) => ({ author: c.author?.name ?? "已刪除的使用者", body: mentionsToPlain(c.body), createdAt: c.createdAt })),
           activities: t.activities.slice(0, 20).map((a) => ({ actor: a.actor?.name, field: a.field, from: a.fromValue, to: a.toValue, viaAi: a.viaAi, at: a.createdAt })),
         });
       }),
