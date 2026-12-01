@@ -1,0 +1,27 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { readJson, str, withUser } from "@/lib/api";
+
+// 只列出自己參與的專案
+export const GET = withUser(async (user) => {
+  const projects = await db.project.findMany({
+    where: { members: { some: { userId: user.id } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return NextResponse.json(projects);
+});
+
+// 建立者自動成為 owner
+export const POST = withUser(async (user, req) => {
+  const body = await readJson(req);
+  const name = str(body.name);
+  if (!name) return NextResponse.json({ error: "name 必填" }, { status: 400 });
+  const project = await db.project.create({
+    data: {
+      name,
+      description: str(body.description),
+      members: { create: { userId: user.id, role: "owner" } },
+    },
+  });
+  return NextResponse.json(project);
+});

@@ -1,0 +1,130 @@
+import "server-only";
+import { z } from "zod/v4";
+import { db, STATUSES } from "@/lib/db";
+import { parseDateOnly, toDateOnly } from "@/lib/dates";
+import { assertMember } from "@/lib/permissions";
+import { notifyAssigned, notifyStatus } from "@/lib/notifications";
+
+export const PRIORITIES = ["low", "medium", "high"] as const;
+export const LIMITS = { title: 200, description: 10_000, comment: 5_000 };
+
+/** 可修改的任務欄位；未提供的欄位不變。assigneeId、dueDate 給 null 代表清除。 */
+export const TaskPatch = z
+  .object({
+    title: z.string().trim().min(1, "標題不能是空的").max(LIMITS.title, `標題最多 ${LIMITS.title} 字`),
+    description: z.string().max(LIMITS.description, `描述最多 ${LIMITS.description} 字`),
+    status: z.enum(STATUSES),
+    priority: z.enum(PRIORITIES),
+    assigneeId: z.string().min(1).nullable(),
+    dueDate: z.string().nullable(), // "YYYY-MM-DD"
+  })
+  .partial()
+  .strict();
+export type TaskPatch = z.infer<typeof TaskPatch>;
+
+/** 觸發者：name 用於通知訊息；viaAi 表示透過 AI 提案執行 */
+type Actor = { userId: string; name: string; viaAi?: boolean };
+
+/** AI 給的截止日可能是完整 ISO 時間，只取日期部分 */
+export const normalizeDue = (s: string | undefined) => (s ? s.slice(0, 10) : undefined);
+
+function parseDue(v: string | null | undefined): Date | null | undefined {
+  if (v === undefined) return undefined;
+  if (v === null || v === "") return null;
+  const d = parseDateOnly(v);
+  if (!d) throw new TaskInputError("截止日格式應為 YYYY-MM-DD");
+  return d;
+}
+
+export class TaskInputError extends Error {}
+
+/** 建立任務並記錄「建立」活動。呼叫前需已確認編輯權限。 */
+export async function createTask(
+  projectId: string,
+  input: { title: string; description?: string; priority?: string; assigneeId?: string | null; dueDate?: string | null },
+  actor: Actor,
+) {
+  const p = TaskPatch.parse({ ...input, description: input.description ?? "" });
+  if (p.assigneeId) await assertMember(projectId, p.assigneeId);
+  const task = await db.task.create({
+    data: {
+      projectId,
+      title: p.title!,
+      description: p.description ?? "",
+      priority: p.priority ?? "medium",
+      assigneeId: p.assigneeId ?? null,
+      dueDate: parseDue(p.dueDate) ?? null,
+      activities: { create: { actorId: actor.userId, field: "created", toValue: p.title, viaAi: !!actor.viaAi } },
+    },
+  });
+  if (task.assigneeId) await notifyAssigned(task.assigneeId, task, { id: actor.userId, name: actor.name }, actor.viaAi);
+  return task;
+}
+
+/** 更新任務，並為每個實際變更的欄位記一筆活動。呼叫前需已確認編輯權限。 */
+export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor) {
+  const task = await db.task.findUniqueOrThrow({ where: { id: taskId }, include: { assignee: { select: { name: true } } } });
+  const data: Record<string, unknown> = {};
+  const changes: { field: string; fromValue: string | null; toValue: string | null }[] = [];
+  const change = (field: string, from: string | null, to: string | null) => changes.push({ field, fromValue: from, toValue: to });
+
+  for (const f of ["title", "description", "status", "priority"] as const) {
+    const v = patch[f];
+    if (v !== undefined && v !== task[f]) {
+      data[f] = v;
+      // 描述可能很長，活動紀錄只記「已修改」
+      change(f, f === "description" ? null : task[f], f === "description" ? null : v);
+    }
+  }
+
+  if (patch.assigneeId !== undefined && patch.assigneeId !== task.assigneeId) {
+    let toName: string | null = null;
+    if (patch.assigneeId) {
+      await assertMember(task.projectId, patch.assigneeId);
+      toName = (await db.user.findUnique({ where: { id: patch.assigneeId }, select: { name: true } }))?.name ?? null;
+    }
+    data.assigneeId = patch.assigneeId;
+    change("assignee", task.assignee?.name ?? null, toName);
+  }
+
+  const due = parseDue(patch.dueDate);
+  if (due !== undefined) {
+    const before = task.dueDate ? toDateOnly(task.dueDate) : null;
+    const after = due ? toDateOnly(due) : null;
+    if (before !== after) {
+      data.dueDate = due;
+      change("dueDate", before, after);
+    }
+  }
+
+  if (!changes.length) return task;
+  const [updated] = await db.$transaction([
+    db.task.update({ where: { id: taskId }, data }),
+    db.taskActivity.createMany({
+      data: changes.map((c) => ({ ...c, taskId, actorId: actor.userId, viaAi: !!actor.viaAi })),
+    }),
+  ]);
+
+  // 通知：新負責人收到「指派」；否則負責人收到「狀態變更」（同時發生時只發指派，避免重複）
+  const who = { id: actor.userId, name: actor.name };
+  const assignedNow = data.assigneeId !== undefined && updated.assigneeId;
+  if (assignedNow) await notifyAssigned(updated.assigneeId!, updated, who, actor.viaAi);
+  else if (data.status !== undefined) await notifyStatus(updated.assigneeId, updated, updated.status, who, actor.viaAi);
+  return updated;
+}
+
+/** 任務詳情（給頁面與 API）：含留言與活動紀錄 */
+export async function getTaskDetail(taskId: string) {
+  return db.task.findUniqueOrThrow({
+    where: { id: taskId },
+    include: {
+      assignee: { select: { id: true, name: true } },
+      comments: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { author: { select: { id: true, name: true } } } },
+      activities: {
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 50,
+        include: { actor: { select: { name: true } } },
+      },
+    },
+  });
+}

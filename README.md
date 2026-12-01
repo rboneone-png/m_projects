@@ -1,2 +1,183 @@
 # m_projects
-專案AI Agent
+
+專案管理平台 + AI Agent。
+
+## 技術
+- Next.js 15（App Router）+ TypeScript + Tailwind
+- Prisma（開發用 SQLite，正式可換 PostgreSQL）
+- Claude API（`@anthropic-ai/sdk` Tool Runner，模型 `claude-opus-5-5`）
+
+## 啟動
+```bash
+cd web
+npm install
+cp .env.example .env   # 填入 ANTHROPIC_API_KEY（正式環境另需 APP_URL、SMTP_URL）
+npm run db:setup       # 建表 + 範例資料
+npm run dev            # http://localhost:3000
+```
+
+已有舊資料庫（例如從前一版升級）時，改跑 `npm run db:reset`（會清空資料重建）。
+
+### 範例帳號（密碼皆為 `password123`）
+| 帳號 | 「官網改版」角色 |
+|---|---|
+| amy@example.com | 擁有者（另有一個私人專案） |
+| ben@example.com | 編輯者 |
+| carol@example.com | 檢視者 |
+
+## 測試
+```bash
+cd web
+npm run build      # E2E 測試使用正式 build
+npm run test:e2e   # 重建測試資料庫並執行全部測試（約 1 分鐘）
+```
+- 使用 Playwright Test，涵蓋 API 與瀏覽器操作（`web/e2e/`）
+- **不需要任何金鑰**：Claude API 由 `e2e/mock-claude.mjs`、Google 登入由 `e2e/mock-google.mjs` 模擬；信件寫進 `MAIL_DEV_OUTBOX` 檔案
+- 測試會自動啟動模擬伺服器與兩個 App 伺服器（測試用低門檻設定，見 `playwright.config.ts`），使用獨立的 `e2e/.tmp/test.db`，不影響開發資料庫
+- 只跑一個檔案：`npx playwright test e2e/permissions.spec.ts`；除錯可加 `--trace on`、`--headed`
+- CI（`.github/workflows/ci.yml`）：每次 push 到 main 與每個 PR 自動執行 lint、型別檢查、build、E2E；失敗時上傳測試報告
+
+## 結構
+```
+web/
+  prisma/schema.prisma        資料模型：User / Session / Project / ProjectMember / Task / PendingAction / Conversation / Message
+  prisma/seed.ts              範例資料
+  src/app/page.tsx            專案列表
+  src/app/projects/[id]/      看板 + AI 助理側欄
+  src/app/api/                REST API（projects、tasks、agent、actions）
+  src/middleware.ts           未登入導向 /login
+  src/lib/auth.ts             Session（httpOnly cookie，DB 只存 token 雜湊）
+  src/lib/password.ts         密碼雜湊（scrypt）
+  src/lib/permissions.ts      專案角色檢查
+  src/lib/rateLimit.ts        登入/註冊失敗次數限制
+  src/lib/emailTokens.ts      註冊驗證、重設密碼的一次性連結
+  src/lib/mail.ts             寄信（SMTP 或開發時印在終端機）
+  src/lib/account.ts          敏感操作前確認目前密碼（含次數限制）
+  src/lib/google.ts           Google 登入（OIDC + PKCE）
+  src/lib/tasks.ts            任務建立／更新（欄位驗證＋活動紀錄）
+  src/lib/dates.ts            截止日與逾期判斷（前後端共用）
+  src/lib/notifications.ts    通知觸發（站內＋Email）
+  src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
+  src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
+  src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
+  src/lib/conversations.ts    對話紀錄存取與權限
+  src/lib/agent/summary.ts    長對話自動摘要
+  e2e/                        E2E 測試、模擬 Claude API、測試資料庫建立腳本
+  playwright.config.ts        測試伺服器與測試用環境變數
+  src/lib/ndjson.ts           前端讀取 NDJSON 串流
+  src/components/Markdown.tsx AI 回覆的 Markdown 排版
+```
+
+## 登入與權限
+| 角色 | 查看 | 改任務 | 管理成員 / 刪專案 |
+|---|---|---|---|
+| 擁有者 owner | ✓ | ✓ | ✓ |
+| 編輯者 editor | ✓ | ✓ | |
+| 檢視者 viewer | ✓（可留言） | | |
+
+- 建立專案的人自動成為擁有者；擁有者用 Email 加入已註冊的成員
+- 非成員存取專案一律回 404（不透露專案是否存在）
+- 每個 API 都在伺服器端檢查權限，middleware 只負責導向
+
+### 註冊驗證與忘記密碼
+- **註冊兩步驟**：填姓名＋Email → 收驗證信 → 點連結設定密碼後才建立帳號。密碼只有收得到信的人能設定，別人無法先用你的 Email 搶註
+- 已註冊的 Email 再申請註冊，會改寄「你已經有帳號」＋重設密碼連結；畫面上一律顯示相同訊息
+- **忘記密碼**：寄出 1 小時有效、只能用一次的連結；重設後登出所有裝置，並解除登入鎖定
+- 連結 token 在資料庫只存 SHA-256；同類型的新連結會讓舊連結失效；設定密碼頁不送 Referer
+- 信中網址一律用 `APP_URL`（正式環境必填），不採用請求的 Host 標頭，避免重設連結被導到假網站
+- 同一個 Email 每小時最多收 3 封（`MAIL_MAX_PER_HOUR`）
+- 寄信：設定 `SMTP_URL` 用 SMTP；開發環境沒設定時，信件內容（含連結）印在執行 `npm run dev` 的終端機
+
+### Google 登入
+- 設定 `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET` 後，登入／註冊頁出現「使用 Google 登入」；重新導向 URI 為 `{APP_URL}/api/auth/google/callback`
+- OpenID Connect 授權碼流程＋PKCE；`state` 防 CSRF、`nonce` 防重放；檢查 id_token 的 iss、aud、exp、nonce、email_verified
+- 以 Google 帳號 ID（sub）對應，不依賴 Email
+- 第一次登入且 Email 沒人用 → 建立帳號（沒有密碼）；**Email 已有帳號 → 不自動合併**，需先用密碼登入，再到帳號設定連結 Google（避免控制同 Email 的 Google 帳號就能接管既有帳號）
+- 只用 Google 登入的人可用「忘記密碼」設定密碼；沒有密碼時不能取消連結
+- 連結時寄通知信給帳號 Email
+
+### 帳號設定（`/settings`，點右上角名字進入）
+- **改姓名**
+- **改密碼**：需輸入目前密碼；猜錯會計次鎖定。改完登出其他裝置、作廢未用的重設連結，並寄通知信
+- **改 Email**：需輸入目前密碼；確認信寄到新信箱，需在確認頁**按按鈕**才生效（避免郵件掃描程式自動點連結）
+  - 不論新 Email 是否已被使用，回應與寄到舊信箱的通知都相同，不洩漏他人是否註冊
+  - 生效後通知舊信箱，並作廢寄到舊信箱的重設密碼連結
+- 重設密碼連結綁定帳號 ID：改過 Email 後，就算舊 Email 被別人註冊，舊連結也不能套用到新帳號
+
+### 登入失敗次數限制
+| 對象 | 預設規則 | 環境變數 |
+|---|---|---|
+| 同一帳號 | 15 分鐘內失敗 5 次 → 鎖 15 分鐘 | `LOGIN_MAX_ATTEMPTS`、`LOGIN_WINDOW_MINUTES`、`LOGIN_LOCK_MINUTES` |
+| 同一 IP 登入 | 失敗 20 次 → 鎖 15 分鐘 | `LOGIN_IP_MAX_ATTEMPTS` |
+| 同一 IP 註冊 | 每小時 10 次 | `REGISTER_IP_MAX_PER_HOUR` |
+
+- 鎖定期間回 `429` 與 `Retry-After`，連正確密碼也拒絕
+- 不存在的帳號同樣計次、同樣鎖定，並執行一次假的密碼驗證，不洩漏帳號是否存在
+- 計數存在資料庫（`RateLimit` 表），重啟或多台伺服器都有效
+- **IP 限制需設定 `TRUSTED_IP_HEADER`**（例如 `x-forwarded-for`），且只在會覆寫該標頭的反向代理後面設定；沒設定時不做 IP 限制，避免攻擊者偽造 IP 鎖住別人
+- 已知取捨：攻擊者可以故意輸錯讓某個帳號暫時被鎖（最多 15 分鐘）
+
+## 任務詳情與留言
+- 看板上點任務標題進入詳情頁（`/projects/{id}/tasks/{taskId}`）：標題、描述（Markdown）、狀態、優先級、負責人、截止日
+- **留言**：支援 Markdown；**所有成員都能留言（包含檢視者）**；只能編輯、刪除自己的留言，擁有者可刪除任何留言
+- **活動紀錄**：每個實際變更的欄位記一筆（誰、何時、從什麼改成什麼；負責人存名字），透過 AI 提案執行的標示「透過 AI」
+- 截止日只存日期；**今天到期不算逾期**
+- 負責人必須是專案成員；不允許修改的欄位（例如 projectId）會被拒絕
+
+## 通知
+- 右上角 🔔 顯示未讀數（每分鐘、切回視窗、換頁時更新）；`/notifications` 列出最近 50 則，可單則或全部標為已讀
+- 觸發時機（**自己做的動作不會通知自己**）：
+  - 任務被指派給你
+  - 你負責的任務被別人改狀態（指派同時改狀態只發一則）
+  - 你負責、或你留過言的任務有新留言
+  - 你被加入專案、角色被變更
+  - 透過 AI 提案確認的變更也會通知，並標示「透過 AI」
+- Email 通知：帳號設定可開關，**預設關閉**
+- 只通知目前的專案成員；被移出專案後，該專案的通知會隱藏；任務或專案刪除時通知一併刪除
+- 通知失敗只記 log，不影響原本的操作
+- 尚未支援：截止日提醒（需要排程）、留言 @提及
+
+## AI Agent 設計
+- 以**目前登入者的權限**執行：只看得到自己的專案，檢視者無法提出修改
+- AI 提出的動作只有提出者本人能確認，確認時會**再檢查一次權限**（避免提出後被降級）
+
+### 串流回覆
+- `POST /api/agent` 回傳 NDJSON（`application/x-ndjson`），每行一個事件：
+  `turn`（新一輪）、`text`（文字片段）、`tool`（正在呼叫的工具）、`proposal`（AI 提案）、`retry`、`error`、`done`
+- 權限與參數錯誤在串流開始前檢查，照常回 4xx
+- 連線中斷會自動重試該輪（最多連續 2 次，已完成的工具不會重跑）；前端可按「停止」，後端隨即中止 Claude 請求
+- 未使用 Message Threads（`thread: false`）：每次請求都送完整對話，重試較單純，也不受 Threads 不支援 ZDR 的限制
+
+### 對話紀錄
+- 每段對話屬於「一位使用者＋一個專案」，只有本人看得到；被移出專案後就讀不到
+- 前端只送新訊息（`{ projectId, conversationId?, message }`），歷史由伺服器從資料庫讀取，避免偽造 AI 回覆
+- 單則訊息上限 4000 字
+- **長對話自動摘要**：尚未摘要的訊息超過 30 則或 6 萬字時，把較舊的部分（連同舊摘要）濃縮成新摘要，只保留最近 10 則原文
+  - 回覆送出後才在背景執行（Next.js `after()`），使用者不用多等；用 low effort 降低成本
+  - 摘要以資料區塊放在對話開頭，**不放進 system prompt**，避免使用者內容取得系統指令權限
+  - 原始訊息全部保留在資料庫，畫面上標示「以上 N 則已自動摘要」並可展開查看
+  - 摘要失敗不影響聊天，下次再試；另有 40 則的保底上限
+- AI 提案綁在對應的回覆上，重新整理後確認按鈕與狀態都還在；回覆被停止或出錯時也會保存已產生的部分
+
+### Markdown
+- `react-markdown` + `remark-gfm`（表格、清單、刪除線）；不渲染原始 HTML、會過濾 `javascript:` 連結，AI 輸出無法注入腳本
+- **讀取工具**（直接執行）：`list_projects`、`list_members`、`list_tasks`、`get_task`（描述、留言、活動紀錄）
+- **寫入工具**（只提出，需確認）：`propose_create_task`、`propose_update_task`
+  → 存成 `PendingAction`，側欄顯示「確認 / 拒絕」按鈕
+- 新增能力：在 `agent.ts` 加一個 `betaZodTool` 即可
+
+## 待辦
+- [x] 登入與權限
+- [x] 忘記密碼 / Email 驗證
+- [x] Google 登入
+- [x] 已登入時修改密碼、修改 Email
+- [x] 登入嘗試次數限制（防暴力破解）
+- [x] 任務詳情、留言、活動紀錄
+- [x] 站內通知與 Email 通知
+- [ ] 截止日提醒、留言 @提及
+- [x] AI 回覆串流（streaming）
+- [x] AI 回覆的 Markdown 排版
+- [x] 對話紀錄
+- [x] 長對話自動摘要
+- [ ] 排程 Agent（每日風險報告）
+- [ ] 包成 MCP server
