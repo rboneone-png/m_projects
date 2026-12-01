@@ -5,8 +5,9 @@ import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import type { CurrentUser } from "@/lib/auth";
 import { assertMember, PermissionError, requireRole, requireTaskRole } from "@/lib/permissions";
-import { CreateTaskInput, UpdateTaskInput, proposeAction } from "./actions";
+import { AddChecklistInput, CreateTaskInput, UpdateTaskInput, proposeAction } from "./actions";
 import { getTaskDetail } from "@/lib/tasks";
+import { mentionsToPlain } from "@/lib/mentions";
 import type { AgentEvent } from "./events";
 
 export type { AgentEvent } from "./events";
@@ -19,6 +20,7 @@ const SYSTEM = `你是專案管理平台的 AI 助理，一律用繁體中文回
 - 需要資料時先用 list_* 工具查詢，不要猜 ID；要看任務描述或留言時用 get_task。
 - 你只能看到、操作目前使用者有權限的專案。工具回傳「權限不足」時，直接告訴使用者，不要嘗試繞過。
 - 新增或修改任務只能用 propose_* 工具「提出」，使用者確認後才會生效；提出後告訴使用者請按確認。
+- 使用者要把任務拆成步驟時，用 propose_add_checklist（既有任務）或在 propose_create_task 附上 checklist（新任務）。
 - 做摘要或風險分析時，特別指出逾期、高優先未開始、工作量過重的成員。`;
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -97,14 +99,17 @@ function buildTools(user: CurrentUser, emit: (e: AgentEvent) => void) {
     betaZodTool({
       ...common,
       name: "get_task",
-      description: "查看單一任務的詳情：描述、負責人、截止日、最近的留言與活動紀錄",
+      description: "查看單一任務的詳情：描述、負責人、截止日、檢查清單、最近的留言與活動紀錄",
       inputSchema: z.object({ taskId: z.string() }),
       run: guard(async ({ taskId }) => {
         await requireTaskRole(user.id, taskId, "viewer");
         const t = await getTaskDetail(taskId);
         return json({
           ...t,
-          comments: t.comments.slice(-20).map((c) => ({ author: c.author?.name ?? "已刪除的使用者", body: c.body, createdAt: c.createdAt })),
+          checklist: t.checklist.map((c) => ({ text: c.text, done: c.done })),
+          // AI 只看到附件清單，不讀檔案內容
+          attachments: t.attachments.map((a) => ({ filename: a.filename, size: a.size, uploader: a.uploader?.name })),
+          comments: t.comments.slice(-20).map((c) => ({ author: c.author?.name ?? "已刪除的使用者", body: mentionsToPlain(c.body), createdAt: c.createdAt })),
           activities: t.activities.slice(0, 20).map((a) => ({ actor: a.actor?.name, field: a.field, from: a.fromValue, to: a.toValue, viaAi: a.viaAi, at: a.createdAt })),
         });
       }),
@@ -112,13 +117,19 @@ function buildTools(user: CurrentUser, emit: (e: AgentEvent) => void) {
     betaZodTool({
       ...common,
       name: "propose_create_task",
-      description: "提出新增任務（需使用者確認後才會建立；需要編輯權限）",
+      description: "提出新增任務，可附檢查清單（需使用者確認後才會建立；需要編輯權限）",
       inputSchema: CreateTaskInput,
       run: guard(async (input) => {
         await requireRole(user.id, input.projectId, "editor");
         if (input.assigneeId) await assertMember(input.projectId, input.assigneeId);
         return onProposal(
-          await proposeAction(user.id, input.projectId, "create_task", input, `新增任務「${input.title}」`),
+          await proposeAction(
+            user.id,
+            input.projectId,
+            "create_task",
+            input,
+            `新增任務「${input.title}」${input.checklist ? `（含 ${input.checklist.length} 個檢查項目）` : ""}`,
+          ),
         );
       }),
     }),
@@ -133,6 +144,19 @@ function buildTools(user: CurrentUser, emit: (e: AgentEvent) => void) {
         const changes = Object.fromEntries(Object.entries(input).filter(([k]) => k !== "taskId"));
         return onProposal(
           await proposeAction(user.id, task.projectId, "update_task", input, `修改任務「${task.title}」：${json(changes)}`),
+        );
+      }),
+    }),
+    betaZodTool({
+      ...common,
+      name: "propose_add_checklist",
+      description: "提出在既有任務加上檢查清單項目（例如把任務拆成步驟），需使用者確認；需要編輯權限",
+      inputSchema: AddChecklistInput,
+      run: guard(async (input) => {
+        const task = await requireTaskRole(user.id, input.taskId, "editor");
+        const list = input.items.map((x) => `・${x}`).join("\n");
+        return onProposal(
+          await proposeAction(user.id, task.projectId, "add_checklist", input, `在任務「${task.title}」加上 ${input.items.length} 個檢查項目：\n${list}`),
         );
       }),
     }),

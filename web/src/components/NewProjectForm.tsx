@@ -17,12 +17,12 @@ export default function NewProjectForm() {
       }}
     >
       <input
-        className="flex-1 rounded border px-3 py-2"
+        className="min-w-0 flex-1 rounded border px-3 py-2"
         placeholder="新專案名稱"
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      <button className="rounded bg-slate-900 px-4 py-2 text-white">建立</button>
+      <button className="shrink-0 whitespace-nowrap rounded bg-slate-900 px-4 py-2 text-white">建立</button>
     </form>
   );
 }

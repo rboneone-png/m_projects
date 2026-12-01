@@ -1,8 +1,9 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { isOverdue } from "@/lib/dates";
+import { filterToParams, isFilterActive, matchTask, parseFilter, type TaskFilter } from "@/lib/taskFilter";
 
 type Task = {
   id: string;
@@ -10,8 +11,11 @@ type Task = {
   status: string;
   priority: string;
   assignee: string | null;
+  assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
   commentCount: number;
+  attachmentCount: number;
+  checklist: { done: number; total: number };
 };
 
 const COLUMNS = [
@@ -19,15 +23,41 @@ const COLUMNS = [
   { key: "in_progress", label: "進行中" },
   { key: "done", label: "完成" },
 ];
+const PRIORITY_LABEL: Record<string, string> = { high: "高", medium: "中", low: "低" };
 const PRIORITY: Record<string, string> = {
   high: "bg-red-100 text-red-700",
   medium: "bg-amber-100 text-amber-700",
   low: "bg-slate-100 text-slate-600",
 };
 
-export default function Board({ projectId, tasks, canEdit }: { projectId: string; tasks: Task[]; canEdit: boolean }) {
+export default function Board({
+  projectId,
+  tasks: allTasks,
+  canEdit,
+  members,
+  currentUserId,
+}: {
+  projectId: string;
+  tasks: Task[];
+  canEdit: boolean;
+  members: { id: string; name: string }[];
+  currentUserId: string;
+}) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [title, setTitle] = useState("");
+
+  // 篩選條件存在網址；關鍵字另外用本地狀態，打字時不會卡
+  const filter = parseFilter(new URLSearchParams(searchParams.toString()));
+  const [q, setQ] = useState(filter.q);
+  const setFilter = (patch: Partial<TaskFilter>) => {
+    const qs = filterToParams({ ...filter, q, ...patch }).toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+  const active = isFilterActive({ ...filter, q });
+  const tasks = allTasks.filter((t) => matchTask(t, { ...filter, q: q.trim() }, currentUserId));
+  const select = "rounded border bg-white px-2 py-1.5 text-sm";
 
   const move = async (id: string, status: string) => {
     await fetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
@@ -48,15 +78,65 @@ export default function Board({ projectId, tasks, canEdit }: { projectId: string
         }}
       >
         <input
-          className="flex-1 rounded border bg-white px-3 py-2"
+          className="min-w-0 flex-1 rounded border bg-white px-3 py-2"
           placeholder="新增任務"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <button className="rounded bg-slate-900 px-4 py-2 text-white">新增</button>
+        <button className="shrink-0 whitespace-nowrap rounded bg-slate-900 px-4 py-2 text-white">新增</button>
       </form>
       )}
       {!canEdit && <p className="text-sm text-slate-500">你是檢視者，只能查看。</p>}
+
+      <div className="flex flex-wrap items-center gap-2" role="search">
+        <input
+          type="search"
+          aria-label="搜尋任務"
+          placeholder="🔍 搜尋任務標題"
+          value={q}
+          maxLength={100}
+          onChange={(e) => setQ(e.target.value)}
+          onBlur={() => q.trim() !== filter.q && setFilter({ q: q.trim() })}
+          onKeyDown={(e) => e.key === "Enter" && setFilter({ q: q.trim() })}
+          className="min-w-40 flex-1 rounded border bg-white px-3 py-1.5 text-sm"
+        />
+        <select aria-label="負責人" value={filter.who} onChange={(e) => setFilter({ who: e.target.value })} className={select}>
+          <option value="">所有負責人</option>
+          <option value="me">我負責的</option>
+          <option value="none">未指派</option>
+          {members
+            .filter((m) => m.id !== currentUserId)
+            .map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+        </select>
+        <select aria-label="優先級" value={filter.prio} onChange={(e) => setFilter({ prio: e.target.value })} className={select}>
+          <option value="">所有優先級</option>
+          {Object.entries(PRIORITY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select aria-label="截止日" value={filter.due} onChange={(e) => setFilter({ due: e.target.value })} className={select}>
+          <option value="">所有截止日</option>
+          <option value="overdue">已逾期</option>
+          <option value="week">7 天內到期</option>
+          <option value="none">沒有截止日</option>
+        </select>
+        {active && (
+          <>
+            <span className="text-sm text-slate-500" data-testid="filter-count">
+              符合 {tasks.length} / {allTasks.length} 個任務
+            </span>
+            <button
+              onClick={() => {
+                setQ("");
+                router.replace(pathname, { scroll: false });
+              }}
+              className="text-sm text-slate-500 hover:text-slate-900"
+            >
+              清除篩選
+            </button>
+          </>
+        )}
+      </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         {COLUMNS.map((col) => (
@@ -89,9 +169,19 @@ export default function Board({ projectId, tasks, canEdit }: { projectId: string
                         {t.title}
                       </Link>
                       <div className="mt-1 flex flex-wrap gap-2 text-xs">
-                        <span className={`rounded px-1.5 ${PRIORITY[t.priority]}`}>{t.priority}</span>
+                        <span className={`rounded px-1.5 ${PRIORITY[t.priority]}`}>優先 {PRIORITY_LABEL[t.priority] ?? t.priority}</span>
                         {t.assignee && <span className="text-slate-500">@{t.assignee}</span>}
                         {t.commentCount > 0 && <span className="text-slate-500" title="留言數">💬 {t.commentCount}</span>}
+                        {t.attachmentCount > 0 && <span className="text-slate-500" title="附件數">📎 {t.attachmentCount}</span>}
+                        {t.checklist.total > 0 && (
+                          <span
+                            className={t.checklist.done === t.checklist.total ? "text-green-600" : "text-slate-500"}
+                            title="檢查清單"
+                            data-testid="card-checklist"
+                          >
+                            ☑ {t.checklist.done}/{t.checklist.total}
+                          </span>
+                        )}
                         {t.dueDate && (
                           <span className={overdue ? "text-red-600" : "text-slate-500"}>
                             {t.dueDate}

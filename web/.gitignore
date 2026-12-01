@@ -48,3 +48,6 @@ prisma/*.db*
 /e2e/.tmp/
 /test-results/
 /playwright-report/
+
+# 上傳的附件（本機儲存）
+/uploads

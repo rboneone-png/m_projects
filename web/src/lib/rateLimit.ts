@@ -32,6 +32,8 @@ export const RULES = {
   forgotIp: { max: num(process.env.REGISTER_IP_MAX_PER_HOUR, 10), windowMs: 60 * MIN, lockMs: 60 * MIN },
   // 同一 Email 收信（註冊驗證、重設密碼）：每小時 3 封，避免被拿來寄信騷擾
   mailPerEmail: { max: num(process.env.MAIL_MAX_PER_HOUR, 3), windowMs: 60 * MIN, lockMs: 60 * MIN },
+  // 同一專案產生 AI 週報：每小時 10 次（每次都要呼叫 Claude，避免成本失控）
+  reportProject: { max: num(process.env.REPORT_MAX_PER_HOUR, 10), windowMs: 60 * MIN, lockMs: 60 * MIN },
 } satisfies Record<string, Rule>;
 
 /**

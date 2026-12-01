@@ -9,6 +9,7 @@
 //   SLOW      → 每段間隔 1 秒（測試中途停止）
 //   BREAK     → 第一次在串流途中斷線（測試自動重試）
 //   FAILSUM   → 摘要請求回 500（測試摘要失敗）
+// 週報請求（內容含 <project_data>）：回固定格式的週報；專案名稱含 FAILREPORT → 500、REFUSE → 拒答
 import http from "node:http";
 import fs from "node:fs";
 
@@ -47,6 +48,41 @@ function handleSummary(p, res) {
       stop_sequence: null,
       usage: { input_tokens: 10, output_tokens: 10 },
       content: [{ type: "text", text: `- 摘要第 ${hadPrev ? 2 : 1} 版：涵蓋 ${n} 則訊息\n- 使用者想追蹤「建立登入頁」` }],
+    }),
+  );
+}
+
+function handleReport(p, res) {
+  const input = p.messages[0].content;
+  const json = input.slice(input.indexOf("<project_data>") + 14, input.lastIndexOf("</project_data>"));
+  const data = JSON.parse(json);
+  log({
+    reportReq: true,
+    stats: data.stats,
+    overdueTitles: data.overdue.map((t) => t.title),
+    closeTags: (input.match(/<\/project_data>/g) || []).length,
+    effort: p.output_config?.effort,
+    fallbacks: p.fallbacks,
+  });
+  const name = data.project.name;
+  if (name.includes("FAILREPORT")) {
+    res.writeHead(500, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ type: "error", error: { type: "api_error", message: "mock failure" } }));
+  }
+  const refused = name.includes("REFUSE");
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(
+    JSON.stringify({
+      id: "msg_report",
+      type: "message",
+      role: "assistant",
+      model: p.model,
+      stop_reason: refused ? "refusal" : "end_turn",
+      stop_sequence: null,
+      usage: { input_tokens: 10, output_tokens: 10 },
+      content: refused
+        ? []
+        : [{ type: "text", text: `## 本週重點\n- 完成 ${data.stats.completedThisWeek} 個任務\n\n## 風險與阻礙\n- 逾期 ${data.stats.overdue} 個\n\n<script>alert(1)</script>` }],
     }),
   );
 }
@@ -127,6 +163,7 @@ http
     let body = "";
     for await (const c of req) body += c;
     const p = JSON.parse(body);
+    if (!p.stream && JSON.stringify(p.messages).includes("<project_data>")) return handleReport(p, res);
     if (!p.stream) return handleSummary(p, res);
     return handleStream(p, res);
   })

@@ -120,6 +120,11 @@ export async function getTaskDetail(taskId: string) {
     include: {
       assignee: { select: { id: true, name: true } },
       comments: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { author: { select: { id: true, name: true } } } },
+      checklist: { orderBy: [{ position: "asc" }, { id: "asc" }] },
+      attachments: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { id: true, filename: true, mimeType: true, size: true, createdAt: true, uploader: { select: { id: true, name: true } } },
+      },
       activities: {
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 50,

@@ -13,17 +13,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="zh-Hant">
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <header className="flex items-center justify-between border-b bg-white px-6 py-3">
-          <Link href="/" className="font-semibold">M Projects</Link>
+        <header className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:px-6">
+          <Link href="/" className="shrink-0 font-semibold">M Projects</Link>
           {user && (
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+              <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">我的任務</Link>
               <NotificationBell initial={await countUnread(user.id)} />
-              <Link href="/settings" className="text-sm hover:underline" title="帳號設定">{user.name}</Link>
+              <Link href="/settings" className="max-w-24 truncate text-sm hover:underline sm:max-w-none" title="帳號設定">{user.name}</Link>
               <LogoutButton />
             </div>
           )}
         </header>
-        <main className="p-6">{children}</main>
+        <main className="px-4 py-6 sm:p-6">{children}</main>
       </body>
     </html>
   );

@@ -5,6 +5,10 @@ import { useState, type KeyboardEvent } from "react";
 import { isOverdue } from "@/lib/dates";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
+import Checklist, { type ChecklistItem } from "./Checklist";
+import Attachments, { type AttachmentItem } from "./Attachments";
+import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
+import { decodeMentions, encodeMentions } from "@/lib/mentions";
 
 type Task = {
   id: string;
@@ -39,6 +43,10 @@ function describe(a: Activity) {
       return `把優先級從 ${PRIORITY[a.from ?? ""] ?? a.from} 改成 ${PRIORITY[a.to ?? ""] ?? a.to}`;
     case "assignee":
       return a.to ? (a.from ? `把負責人從 ${a.from} 改成 ${a.to}` : `指派給 ${a.to}`) : `取消指派 ${a.from ?? ""}`;
+    case "checklist":
+      return a.to ?? "修改了檢查清單";
+    case "attachment":
+      return a.to ?? "修改了附件";
     case "dueDate":
       return a.to ? (a.from ? `把截止日從 ${a.from} 改成 ${a.to}` : `設定截止日為 ${a.to}`) : "移除了截止日";
     default:
@@ -50,20 +58,24 @@ export default function TaskDetail(props: {
   project: { id: string; name: string };
   task: Task;
   members: { id: string; name: string }[];
+  checklist: ChecklistItem[];
+  attachments: AttachmentItem[];
   comments: Comment[];
   activities: Activity[];
   canEdit: boolean;
   isOwner: boolean;
   currentUserId: string;
 }) {
-  const { project, task, members, comments, activities, canEdit, isOwner, currentUserId } = props;
+  const { project, task, members, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
   const router = useRouter();
   const [error, setError] = useState("");
   const [title, setTitle] = useState(task.title);
   const [editingDesc, setEditingDesc] = useState(false);
   const [desc, setDesc] = useState(task.description);
-  const [newComment, setNewComment] = useState("");
-  const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
+  const [newComment, setNewComment] = useState<Draft>(emptyDraft);
+  const [editing, setEditing] = useState<({ id: string } & Draft) | null>(null);
+  // 可以 @提及的對象：自己以外的專案成員
+  const mentionable = members.filter((m) => m.id !== currentUserId);
   const [busy, setBusy] = useState(false);
 
   /** 呼叫 API；成功後重新載入頁面資料（含活動紀錄） */
@@ -88,8 +100,9 @@ export default function TaskDetail(props: {
   };
 
   const addComment = async () => {
-    if (!newComment.trim() || busy) return;
-    if (await call(`/api/tasks/${task.id}/comments`, "POST", { body: newComment })) setNewComment("");
+    if (!newComment.text.trim() || busy) return;
+    const body = encodeMentions(newComment.text, newComment.picked);
+    if (await call(`/api/tasks/${task.id}/comments`, "POST", { body })) setNewComment(emptyDraft);
   };
   const ctrlEnter = (fn: () => void) => (e: KeyboardEvent) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -110,23 +123,31 @@ export default function TaskDetail(props: {
       {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
 
       <div className="flex flex-col gap-6 lg:flex-row">
-        {/* 左：標題、描述、留言 */}
-        <div className="min-w-0 flex-1 space-y-6">
+        {/* 桌機：左欄（標題、描述、清單、附件、留言）＋右欄（欄位、活動紀錄）。
+            手機：兩欄用 display: contents 拆開，依 order 排成 標題 → 欄位 → 描述 → … → 活動紀錄 */}
+        <div className="contents min-w-0 flex-1 lg:block lg:space-y-6">
           {canEdit ? (
-            <input
+            // 用 textarea：長標題在手機上會換行而不是被截掉；高度隨內容（field-sizing），Enter 直接儲存
+            <textarea
               aria-label="任務標題"
               value={title}
+              rows={1}
               maxLength={LIMITS.title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
               onBlur={saveTitle}
-              onKeyDown={(e) => e.key === "Enter" && (e.currentTarget as HTMLInputElement).blur()}
-              className="w-full rounded border border-transparent bg-transparent px-1 text-2xl font-bold hover:border-slate-300 focus:border-slate-400 focus:bg-white"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+              }}
+              className="order-1 field-sizing-content w-full resize-none rounded border border-transparent bg-transparent px-1 text-2xl font-bold break-words hover:border-slate-300 focus:border-slate-400 focus:bg-white"
             />
           ) : (
-            <h1 className="px-1 text-2xl font-bold">{task.title}</h1>
+            <h1 className="order-1 px-1 text-2xl font-bold break-words">{task.title}</h1>
           )}
 
-          <section className="space-y-2 rounded-lg border bg-white p-4">
+          <section className="order-3 space-y-2 rounded-lg border bg-white p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">描述</h2>
               {canEdit && !editingDesc && (
@@ -171,7 +192,11 @@ export default function TaskDetail(props: {
             )}
           </section>
 
-          <section className="space-y-3 rounded-lg border bg-white p-4">
+          <div className="order-4"><Checklist taskId={task.id} items={checklist} canEdit={canEdit} /></div>
+
+          <div className="order-5"><Attachments taskId={task.id} items={attachments} currentUserId={currentUserId} isOwner={isOwner} /></div>
+
+          <section className="order-6 space-y-3 rounded-lg border bg-white p-4">
             <h2 className="font-semibold">留言 <span className="text-slate-400">{comments.length}</span></h2>
             {comments.length === 0 && <p className="text-sm text-slate-400">還沒有留言</p>}
             <ul className="space-y-4">
@@ -185,7 +210,7 @@ export default function TaskDetail(props: {
                       {c.edited && <span className="text-xs text-slate-400">（已編輯）</span>}
                       <span className="ml-auto flex gap-2 text-xs">
                         {mine && editing?.id !== c.id && (
-                          <button onClick={() => setEditing({ id: c.id, body: c.body })} className="text-slate-500 hover:text-slate-900">編輯</button>
+                          <button onClick={() => setEditing({ id: c.id, ...decodeMentions(c.body) })} className="text-slate-500 hover:text-slate-900">編輯</button>
                         )}
                         {(mine || isOwner) && (
                           <button
@@ -199,17 +224,20 @@ export default function TaskDetail(props: {
                     </div>
                     {editing?.id === c.id ? (
                       <div className="space-y-2">
-                        <textarea
+                        <MentionTextarea
                           aria-label="編輯留言"
-                          value={editing.body}
+                          value={editing}
+                          members={mentionable}
                           maxLength={LIMITS.comment}
-                          onChange={(e) => setEditing({ id: c.id, body: e.target.value })}
+                          onChange={(d) => setEditing({ id: c.id, ...d })}
                           rows={3}
-                          className="w-full rounded border px-3 py-2 text-sm"
                         />
                         <div className="flex gap-2">
                           <button
-                            onClick={async () => (await call(`/api/comments/${c.id}`, "PATCH", { body: editing.body })) && setEditing(null)}
+                            onClick={async () =>
+                              (await call(`/api/comments/${c.id}`, "PATCH", { body: encodeMentions(editing.text, editing.picked) })) &&
+                              setEditing(null)
+                            }
                             className="rounded bg-slate-900 px-3 py-1 text-sm text-white"
                           >
                             儲存
@@ -219,7 +247,7 @@ export default function TaskDetail(props: {
                       </div>
                     ) : (
                       <div className="rounded bg-slate-50 px-3 py-2">
-                        <Markdown>{c.body}</Markdown>
+                        <Markdown members={members}>{c.body}</Markdown>
                       </div>
                     )}
                   </li>
@@ -228,18 +256,18 @@ export default function TaskDetail(props: {
             </ul>
             {/* 專案成員都能留言（包含檢視者） */}
             <div className="space-y-2 border-t pt-3">
-                <textarea
+                <MentionTextarea
                   aria-label="新增留言"
                   value={newComment}
+                  members={mentionable}
                   maxLength={LIMITS.comment}
-                  onChange={(e) => setNewComment(e.target.value)}
+                  onChange={setNewComment}
                   onKeyDown={ctrlEnter(addComment)}
                   rows={3}
-                  placeholder="寫下留言…（支援 Markdown，Ctrl/⌘ + Enter 送出）"
-                  className="w-full rounded border px-3 py-2 text-sm"
+                  placeholder="寫下留言…（輸入 @ 提及成員，支援 Markdown，Ctrl/⌘ + Enter 送出）"
                 />
                 <button
-                  disabled={busy || !newComment.trim()}
+                  disabled={busy || !newComment.text.trim()}
                   onClick={addComment}
                   className="rounded bg-slate-900 px-4 py-1.5 text-sm text-white disabled:opacity-50"
                 >
@@ -250,8 +278,8 @@ export default function TaskDetail(props: {
         </div>
 
         {/* 右：欄位與活動紀錄 */}
-        <aside className="w-full space-y-4 lg:w-72">
-          <section className="space-y-3 rounded-lg border bg-white p-4 text-sm">
+        <aside className="contents lg:block lg:w-72 lg:shrink-0 lg:space-y-4">
+          <section className="order-2 space-y-3 rounded-lg border bg-white p-4 text-sm">
             <label className="block space-y-1">
               <span className="text-slate-500">狀態</span>
               <select disabled={!canEdit || busy} value={task.status} onChange={(e) => patch({ status: e.target.value })} className={field}>
@@ -299,7 +327,7 @@ export default function TaskDetail(props: {
             )}
           </section>
 
-          <section className="space-y-2 rounded-lg border bg-white p-4">
+          <section className="order-7 space-y-2 rounded-lg border bg-white p-4">
             <h2 className="font-semibold">活動紀錄</h2>
             <ul className="space-y-2 text-sm" data-testid="activity">
               {activities.map((a) => (

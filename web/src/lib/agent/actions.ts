@@ -3,8 +3,15 @@ import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { PermissionError, requireRole, requireTaskRole } from "@/lib/permissions";
 import { createTask, normalizeDue, TaskPatch, updateTask } from "@/lib/tasks";
+import { addItems, CHECKLIST_LIMITS } from "@/lib/checklist";
 
 // AI 只能「提出」寫入動作；使用者按確認後才由這裡真正執行。
+const ChecklistTexts = z
+  .array(z.string().trim().min(1).max(CHECKLIST_LIMITS.text))
+  .min(1)
+  .max(CHECKLIST_LIMITS.perRequest)
+  .describe(`檢查清單項目（每項一個具體步驟，最多 ${CHECKLIST_LIMITS.perRequest} 項）`);
+
 export const CreateTaskInput = z.object({
   projectId: z.string().describe("專案 ID"),
   title: z.string().min(1).describe("任務標題"),
@@ -12,6 +19,12 @@ export const CreateTaskInput = z.object({
   priority: z.enum(["low", "medium", "high"]).optional(),
   assigneeId: z.string().optional().describe("負責成員的使用者 ID（需為專案成員）"),
   dueDate: z.string().optional().describe("截止日，格式 YYYY-MM-DD，例如 2027-01-15"),
+  checklist: ChecklistTexts.optional(),
+});
+
+export const AddChecklistInput = z.object({
+  taskId: z.string().describe("任務 ID"),
+  items: ChecklistTexts,
 });
 
 export const UpdateTaskInput = z.object({
@@ -24,7 +37,7 @@ export const UpdateTaskInput = z.object({
   dueDate: z.string().optional().describe("截止日，格式 YYYY-MM-DD"),
 });
 
-export type ActionType = "create_task" | "update_task";
+export type ActionType = "create_task" | "update_task" | "add_checklist";
 
 export async function proposeAction(
   userId: string,
@@ -55,13 +68,18 @@ export async function executeAction(id: string, userId: string) {
   const me = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
   const actor = { userId, name: me.name, viaAi: true };
   if (action.type === "create_task") {
-    const { projectId, dueDate, ...p } = CreateTaskInput.parse(raw);
+    const { projectId, dueDate, checklist, ...p } = CreateTaskInput.parse(raw);
     await requireRole(userId, projectId, "editor");
-    await createTask(projectId, { ...p, dueDate: normalizeDue(dueDate) }, actor);
+    const task = await createTask(projectId, { ...p, dueDate: normalizeDue(dueDate) }, actor);
+    if (checklist) await addItems(task.id, checklist, actor);
   } else if (action.type === "update_task") {
     const { taskId, dueDate, ...rest } = UpdateTaskInput.parse(raw);
     await requireTaskRole(userId, taskId, "editor");
     await updateTask(taskId, TaskPatch.parse({ ...rest, dueDate: normalizeDue(dueDate) }), actor);
+  } else if (action.type === "add_checklist") {
+    const { taskId, items } = AddChecklistInput.parse(raw);
+    await requireTaskRole(userId, taskId, "editor");
+    await addItems(taskId, items, actor);
   } else {
     throw new PermissionError(`未知動作類型：${action.type}`, 403);
   }

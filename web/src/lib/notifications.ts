@@ -1,8 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { appUrl, sendMailInBackground } from "@/lib/mail";
+import { mentionIds, mentionsToPlain } from "@/lib/mentions";
 
-export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed";
+export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed" | "mention" | "due_soon" | "overdue" | "report";
 
 type Input = {
   type: NotificationType;
@@ -91,14 +92,33 @@ export const notifyStatus = (assigneeId: string | null, task: TaskRef, status: s
     link: taskLink(task.projectId, task.id),
   });
 
+const excerptOf = (body: string) => {
+  const plain = mentionsToPlain(body).replace(/\s+/g, " ").trim();
+  return plain.slice(0, 60) + (plain.length > 60 ? "…" : "");
+};
+
+/** 被 @提及的人：收到「提到你」通知 */
+export const notifyMentions = (ids: string[], task: TaskRef, body: string, actor: Actor) =>
+  notify(ids, {
+    type: "mention",
+    actor,
+    projectId: task.projectId,
+    taskId: task.id,
+    message: `${actor.name} 在任務「${task.title}」提到你：${excerptOf(body)}`,
+    link: taskLink(task.projectId, task.id),
+  });
+
+/** 新留言：被提及的人收「提到你」，其他關注者收一般留言通知（每人只收一則） */
 export async function notifyComment(task: TaskRef, body: string, actor: Actor) {
-  const excerpt = body.replace(/\s+/g, " ").slice(0, 60) + (body.length > 60 ? "…" : "");
-  return notify(await taskWatchers(task.id), {
+  const mentioned = mentionIds(body);
+  const watchers = (await taskWatchers(task.id)).filter((id) => !id || !mentioned.includes(id));
+  await notifyMentions(mentioned, task, body, actor);
+  return notify(watchers, {
     type: "comment",
     actor,
     projectId: task.projectId,
     taskId: task.id,
-    message: `${actor.name} 在任務「${task.title}」留言：${excerpt}`,
+    message: `${actor.name} 在任務「${task.title}」留言：${excerptOf(body)}`,
     link: taskLink(task.projectId, task.id),
   });
 }

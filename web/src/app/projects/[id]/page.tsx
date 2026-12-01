@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { toDateOnly } from "@/lib/dates";
@@ -20,7 +21,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const project = await db.project.findUnique({
     where: { id },
     include: {
-      tasks: { include: { assignee: true, _count: { select: { comments: true } } }, orderBy: { createdAt: "asc" } },
+      tasks: {
+        include: { assignee: true, checklist: { select: { done: true } }, _count: { select: { comments: true, attachments: true } } },
+        orderBy: { createdAt: "asc" },
+      },
       members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
     },
   });
@@ -32,8 +36,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     status: t.status,
     priority: t.priority,
     assignee: t.assignee?.name ?? null,
+    assigneeId: t.assigneeId,
     dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
     commentCount: t._count.comments,
+    attachmentCount: t._count.attachments,
+    checklist: { done: t.checklist.filter((c) => c.done).length, total: t.checklist.length },
   }));
   const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 
@@ -41,12 +48,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     <div className="flex flex-col gap-6 lg:flex-row">
       <section className="min-w-0 flex-1 space-y-4">
         <div>
-          <h1 className="text-2xl font-bold">{project.name}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold">{project.name}</h1>
+            <Link href={`/projects/${project.id}/dashboard`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📈 儀表板</Link>
+            <Link href={`/projects/${project.id}/reports`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📊 週報</Link>
+          </div>
           <p className="text-slate-500">
             {project.description} · 我的角色：{ROLE_LABEL[role]}
           </p>
         </div>
-        <Board projectId={project.id} tasks={tasks} canEdit={canEdit(role)} />
+        <Board
+          projectId={project.id}
+          tasks={tasks}
+          canEdit={canEdit(role)}
+          members={members.map((m) => ({ id: m.id, name: m.name }))}
+          currentUserId={user.id}
+        />
         <Members projectId={project.id} members={members} canManage={canManage(role)} currentUserId={user.id} />
       </section>
       <aside className="w-full lg:w-96">
