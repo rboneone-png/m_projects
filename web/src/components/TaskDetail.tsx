@@ -42,6 +42,7 @@ export default function TaskDetail(props: {
   blockers: { id: string; title: string; status: string }[];
   blocking: { id: string; title: string; status: string }[];
   projectTasks: { id: string; title: string; status: string }[];
+  watching: boolean;
   checklist: ChecklistItem[];
   attachments: AttachmentItem[];
   comments: Comment[];
@@ -50,7 +51,7 @@ export default function TaskDetail(props: {
   isOwner: boolean;
   currentUserId: string;
 }) {
-  const { project, task, members, labels, labelIds, blockers, blocking, projectTasks, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
+  const { project, task, members, labels, labelIds, blockers, blocking, projectTasks, watching, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
   const router = useRouter();
   const [error, setError] = useState("");
   const [title, setTitle] = useState(task.title);
@@ -302,6 +303,15 @@ export default function TaskDetail(props: {
                 className={field}
               />
             </label>
+            <button
+              type="button"
+              disabled={busy}
+              aria-pressed={watching}
+              onClick={() => call(`/api/tasks/${task.id}/watch`, watching ? "DELETE" : "PUT")}
+              className={`w-full rounded border px-2 py-1.5 text-sm ${watching ? "border-blue-300 bg-blue-50 text-blue-800" : "bg-white hover:bg-slate-50"}`}
+            >
+              {watching ? "👁 已關注（點一下取消）" : "👁 關注這個任務"}
+            </button>
             <label className="block space-y-1">
               <span className="text-slate-500">重複</span>
               <select disabled={!canEdit || busy} value={task.repeat} onChange={(e) => patch({ repeat: e.target.value })} className={field}>

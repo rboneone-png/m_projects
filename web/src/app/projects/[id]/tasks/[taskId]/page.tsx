@@ -19,7 +19,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const exists = await db.task.findFirst({ where: { id: taskId, projectId: id }, select: { id: true } });
   if (!role || !exists) notFound();
 
-  const [task, project, members, labels, taskLabels, deps, projectTasks] = await Promise.all([
+  const [task, project, members, labels, taskLabels, deps, projectTasks, watching] = await Promise.all([
     getTaskDetail(taskId),
     db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true } }),
     db.projectMember.findMany({
@@ -34,6 +34,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       select: { taskId: true, blockerId: true, task: { select: { id: true, title: true, status: true } }, blocker: { select: { id: true, title: true, status: true } } },
     }),
     db.task.findMany({ where: { projectId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, title: true, status: true } }),
+    db.taskWatch.findUnique({ where: { taskId_userId: { taskId, userId: user.id } }, select: { userId: true } }),
   ]);
 
   return (
@@ -48,6 +49,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       blockers={deps.filter((d) => d.taskId === taskId).map((d) => d.blocker)}
       blocking={deps.filter((d) => d.blockerId === taskId).map((d) => d.task)}
       projectTasks={projectTasks}
+      watching={!!watching}
       task={{
         id: task.id,
         title: task.title,
