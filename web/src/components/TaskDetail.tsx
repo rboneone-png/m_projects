@@ -5,6 +5,7 @@ import { useState, type KeyboardEvent } from "react";
 import { isOverdue } from "@/lib/dates";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
+import TaskDependencies from "./TaskDependencies";
 import TaskLabels from "./TaskLabels";
 import type { LabelInfo } from "@/lib/labelColors";
 import Checklist, { type ChecklistItem } from "./Checklist";
@@ -38,6 +39,9 @@ export default function TaskDetail(props: {
   members: { id: string; name: string }[];
   labels: LabelInfo[];
   labelIds: string[];
+  blockers: { id: string; title: string; status: string }[];
+  blocking: { id: string; title: string; status: string }[];
+  projectTasks: { id: string; title: string; status: string }[];
   checklist: ChecklistItem[];
   attachments: AttachmentItem[];
   comments: Comment[];
@@ -46,7 +50,7 @@ export default function TaskDetail(props: {
   isOwner: boolean;
   currentUserId: string;
 }) {
-  const { project, task, members, labels, labelIds, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
+  const { project, task, members, labels, labelIds, blockers, blocking, projectTasks, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
   const router = useRouter();
   const [error, setError] = useState("");
   const [title, setTitle] = useState(task.title);
@@ -173,6 +177,8 @@ export default function TaskDetail(props: {
           </section>
 
           <div className="order-3"><TaskLabels projectId={project.id} taskId={task.id} all={labels} selected={labelIds} canEdit={canEdit} /></div>
+
+          <div className="order-3"><TaskDependencies projectId={project.id} taskId={task.id} blockers={blockers} blocking={blocking} candidates={projectTasks} canEdit={canEdit} /></div>
 
           <div className="order-4"><Checklist taskId={task.id} items={checklist} canEdit={canEdit} /></div>
 

@@ -101,6 +101,9 @@ model Task {
   checklist     ChecklistItem[]
   attachments   Attachment[]
   labels        TaskLabel[]
+  // 要先完成哪些任務才能開始這個任務／這個任務擋住了哪些任務
+  blockedBy     TaskDependency[] @relation("blocked")
+  blocking      TaskDependency[] @relation("blocker")
 }
 
 model Comment {
@@ -373,4 +376,15 @@ model TaskLabel {
 
   @@id([taskId, labelId])
   @@index([labelId])
+}
+
+/// 任務相依：taskId 要等 blockerId 完成才能開始（同一專案內，不能繞成圈）
+model TaskDependency {
+  taskId    String
+  blockerId String
+  task      Task   @relation("blocked", fields: [taskId], references: [id], onDelete: Cascade)
+  blocker   Task   @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, blockerId])
+  @@index([blockerId])
 }

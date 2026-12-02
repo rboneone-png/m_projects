@@ -28,6 +28,8 @@ export function describeActivity(a: ActivityLike) {
       return a.to ?? "修改了檢查清單";
     case "labels":
       return a.to ? `把標籤設為 ${a.to}` : `移除了所有標籤（原本：${a.from}）`;
+    case "blockers":
+      return a.to ? `把前置任務設為 ${a.to}` : `移除了所有前置任務（原本：${a.from}）`;
     case "attachment":
       return a.to ?? "修改了附件";
     case "dueDate":

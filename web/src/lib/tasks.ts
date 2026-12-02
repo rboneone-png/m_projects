@@ -5,10 +5,11 @@ import { db, STATUSES } from "@/lib/db";
 import { parseDateOnly, toDateOnly } from "@/lib/dates";
 import { assertMember } from "@/lib/permissions";
 import { MAX_LABELS_PER_TASK } from "@/lib/labels";
+import { MAX_BLOCKERS, wouldCycle } from "@/lib/dependencies";
 import { nextDueDate, REPEATS } from "@/lib/recurrence";
 import { reminderTimeZone } from "@/lib/reminders";
 import { todayIn } from "@/lib/dates";
-import { notifyAssigned, notifyStatus } from "@/lib/notifications";
+import { notifyAssigned, notifyStatus, notifyUnblocked } from "@/lib/notifications";
 
 export const PRIORITIES = ["low", "medium", "high"] as const;
 export const LIMITS = { title: 200, description: 10_000, comment: 5_000 };
@@ -23,6 +24,7 @@ export const TaskPatch = z
     priority: z.enum(PRIORITIES),
     assigneeId: z.string().min(1).nullable(),
     dueDate: z.string().nullable(), // "YYYY-MM-DD"
+    blockerIds: z.array(z.string().min(1)).max(MAX_BLOCKERS, `最多 ${MAX_BLOCKERS} 個前置任務`),
     labelIds: z.array(z.string().min(1)).max(MAX_LABELS_PER_TASK, `每個任務最多 ${MAX_LABELS_PER_TASK} 個標籤`),
   })
   .partial()
@@ -120,6 +122,23 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
     }
   }
 
+  if (patch.blockerIds !== undefined) {
+    const ids = [...new Set(patch.blockerIds)];
+    if (ids.includes(taskId)) throw new TaskInputError("任務不能等自己");
+    const found = await db.task.findMany({ where: { id: { in: ids }, projectId: task.projectId }, select: { id: true, title: true } });
+    if (found.length !== ids.length) throw new TaskInputError("前置任務不存在或不屬於這個專案");
+    const current = await db.taskDependency.findMany({ where: { taskId }, include: { blocker: { select: { title: true } } } });
+    if (!(current.length === ids.length && current.every((c) => ids.includes(c.blockerId)))) {
+      const all = await db.taskDependency.findMany({ where: { task: { projectId: task.projectId }, taskId: { not: taskId } }, select: { taskId: true, blockerId: true } });
+      const edges = new Map<string, string[]>();
+      for (const e of all) edges.set(e.taskId, [...(edges.get(e.taskId) ?? []), e.blockerId]);
+      if (wouldCycle(edges, taskId, ids)) throw new TaskInputError("這樣會變成互相等待（A 等 B、B 又等 A），請換一個");
+      const titles = (xs: { title: string }[]) => (xs.length ? xs.map((x) => x.title).join("、") : null);
+      change("blockers", titles(current.map((c) => c.blocker)), titles(found));
+      extra.push(db.taskDependency.deleteMany({ where: { taskId } }), db.taskDependency.createMany({ data: ids.map((blockerId) => ({ taskId, blockerId })) }));
+    }
+  }
+
   if (!changes.length) return task;
   const [updated] = await db.$transaction([
     db.task.update({ where: { id: taskId }, data }),
@@ -130,6 +149,7 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
   ]);
 
   if (data.status === "done" && updated.repeat !== "none") await spawnNextRepeat(updated, actor);
+  if (data.status === "done") await notifyUnblocked(updated.id, { id: actor.userId, name: actor.name });
 
   // 通知：新負責人收到「指派」；否則負責人收到「狀態變更」（同時發生時只發指派，避免重複）
   const who = { id: actor.userId, name: actor.name };
