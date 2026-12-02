@@ -18,11 +18,12 @@ export const metadata = { title: "帳號設定" };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/settings");
-  const [row, google, tokens, channels] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true, icsToken: true } }),
+  const [row, google, tokens, channels, feed] = await Promise.all([
+    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true } }),
     db.oAuthAccount.findFirst({ where: { userId: user.id, provider: "google" }, select: { email: true } }),
     listApiTokens(user.id),
     listChannels(user.id),
+    db.calendarFeed.findUnique({ where: { userId: user.id }, select: { token: true } }),
   ]);
   let endpoint: string;
   try {
@@ -54,7 +55,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <NotifyChannels initial={channels.map((c) => ({ ...c, lastOkAt: c.lastOkAt?.toISOString() ?? null }))} />
       </div>
       <div className="mx-auto mt-6 max-w-lg">
-        <CalendarFeed initialPath={row.icsToken ? `/api/calendar/${row.icsToken}.ics` : null} />
+        <CalendarFeed initialPath={feed ? `/api/calendar/${feed.token}.ics` : null} />
       </div>
       <div className="mx-auto mt-6 max-w-lg">
         <ApiTokens

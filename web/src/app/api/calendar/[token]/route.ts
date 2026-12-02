@@ -13,8 +13,9 @@ export async function GET(_req: Request, { params }: Ctx) {
   const token = (await params).token.replace(/\.ics$/, "");
   const notFound = () => new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return notFound();
-  const user = await db.user.findUnique({ where: { icsToken: token }, select: { id: true, name: true } });
-  if (!user) return notFound();
+  const feed = await db.calendarFeed.findUnique({ where: { token }, select: { userId: true } });
+  if (!feed) return notFound();
+  const user = { id: feed.userId };
 
   const tasks = await db.task.findMany({
     where: { assigneeId: user.id, status: { not: "done" }, dueDate: { not: null }, project: { members: { some: { userId: user.id } } } },

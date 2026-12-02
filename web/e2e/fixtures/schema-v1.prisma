@@ -1,0 +1,324 @@
+// 開發用 SQLite；正式環境把 provider 改成 "postgresql" 並換 DATABASE_URL
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String          @id @default(cuid())
+  name               String
+  email              String          @unique
+  passwordHash       String? // 只用 Google 登入的帳號沒有密碼
+  createdAt          DateTime        @default(now())
+  sessions           Session[]
+  memberships        ProjectMember[]
+  tasks              Task[]
+  actions            PendingAction[]
+  conversations      Conversation[]
+  emailTokens        EmailToken[]
+  oauthAccounts      OAuthAccount[]
+  comments           Comment[]
+  activities         TaskActivity[]
+  notifications      Notification[]  @relation("recipient")
+  reports            ProjectReport[]
+  attachments        Attachment[]
+  // AI 使用權限（管理者設定）：default 依全站預設｜allowed 開放｜blocked 禁用
+  aiAccess           String          @default("default")
+  // 每天可用 AI 的次數：null 依全站預設；0 不限
+  aiDailyLimit       Int?
+  aiUsage            AiUsage[]
+  apiTokens          ApiToken[]
+  // 是否也用 Email 收到通知（預設關閉，避免信太多）
+  emailNotifications Boolean         @default(false)
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique // 只存 token 的 SHA-256，資料庫外洩也無法直接冒用
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Project {
+  id            String          @id @default(cuid())
+  name          String
+  description   String          @default("")
+  createdAt     DateTime        @default(now())
+  tasks         Task[]
+  members       ProjectMember[]
+  conversations Conversation[]
+  notifications Notification[]
+  reports       ProjectReport[]
+  // 每週自動產生週報並通知成員（擁有者設定）
+  weeklyReport  Boolean         @default(false)
+  // 每天檢查風險（逾期、快到期還沒開始、沒人負責的高優先），有風險才產生提醒並通知擁有者與編輯者
+  dailyRisk     Boolean         @default(false)
+}
+
+// 專案角色：owner（管理成員）> editor（改任務）> viewer（唯讀）
+model ProjectMember {
+  projectId String
+  userId    String
+  role      String   @default("editor")
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+}
+
+model Task {
+  id            String         @id @default(cuid())
+  title         String
+  description   String         @default("")
+  status        String         @default("todo") // todo | in_progress | done
+  priority      String         @default("medium") // low | medium | high
+  dueDate       DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assigneeId    String?
+  assignee      User?          @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  comments      Comment[]
+  activities    TaskActivity[]
+  notifications Notification[]
+  dueReminders  DueReminder[]
+  checklist     ChecklistItem[]
+  attachments   Attachment[]
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  taskId    String
+  task      Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+// 任務活動紀錄：誰在什麼時候把哪個欄位從什麼改成什麼
+model TaskActivity {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  field     String // created | title | description | status | priority | assignee | dueDate
+  fromValue String? // 顯示用文字（例如負責人名字），不是 ID
+  toValue   String?
+  viaAi     Boolean  @default(false) // 透過 AI 提案、使用者確認後執行
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+// AI 提出、等待使用者確認的寫入動作
+model PendingAction {
+  id        String   @id @default(cuid())
+  type      String // create_task | update_task
+  payload   String // JSON
+  summary   String
+  status    String   @default("pending") // pending | approved | rejected
+  projectId String
+  userId    String // 提出時的使用者，只有本人能確認
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String? // 提出此動作的 AI 回覆，重新載入對話時用來顯示確認按鈕
+  message   Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+}
+
+// AI 對話紀錄：每段對話屬於一位使用者 + 一個專案，只有本人看得到
+model Conversation {
+  id              String    @id @default(cuid())
+  title           String
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId       String
+  project         Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages        Message[]
+  // 長對話自動摘要：依時間排序的前 summarizedCount 則訊息已濃縮進 summary，不再逐則送給模型
+  summary         String?
+  summarizedCount Int       @default(0)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId, projectId, updatedAt])
+}
+
+model Message {
+  id             String          @id @default(cuid())
+  conversationId String
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // user | assistant
+  content        String
+  actions        PendingAction[]
+  createdAt      DateTime        @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// 失敗次數限制（登入、註冊）。key 例如 "login:email:a@b.com"、"login:ip:1.2.3.4"
+model RateLimit {
+  key         String    @id
+  count       Int       @default(0)
+  windowStart DateTime  @default(now())
+  lockedUntil DateTime?
+}
+
+// Email 連結用的一次性 token（註冊驗證、重設密碼、變更 Email）。只存雜湊。
+model EmailToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  type      String // signup | reset | change_email
+  email     String // signup/reset：收信 Email；change_email：要改成的新 Email
+  name      String? // 註冊時填的姓名，完成註冊才建立帳號
+  userId    String? // reset/change_email 綁定帳號，避免 Email 變更後被套用到別人
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([email, type])
+}
+
+// 外部登入（Google）。以提供者的帳號 ID（sub）對應，不依賴 Email
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  provider          String // google
+  providerAccountId String // Google 的 sub
+  email             String // 連結時 Google 回報的 Email（僅供顯示）
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@unique([provider, userId]) // 每個帳號最多連結一個 Google 帳號
+}
+
+// 站內通知。message 是組好的一句話、link 是站內路徑
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String // 收件人
+  user      User      @relation("recipient", fields: [userId], references: [id], onDelete: Cascade)
+  type      String // assigned | status | comment | mention | member_added | role_changed | due_soon | overdue
+  actorName String // 觸發的人（存名字，帳號刪除後仍可顯示）
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  taskId    String?
+  task      Task?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  message   String
+  link      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+/// 已寄出的截止日提醒：同一任務、同一種提醒、同一個截止日、同一位負責人只提醒一次（唯一索引擋住重複執行）
+model DueReminder {
+  id      String   @id @default(cuid())
+  taskId  String
+  task    Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId  String
+  kind    String // due_soon | overdue
+  dueDate DateTime
+  sentAt  DateTime @default(now())
+
+  @@unique([taskId, kind, dueDate, userId])
+}
+
+/// 任務的檢查清單（子項目）
+model ChecklistItem {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  text      String
+  done      Boolean  @default(false)
+  position  Int
+  createdAt DateTime @default(now())
+
+  @@index([taskId, position])
+}
+
+/// AI 產生的專案週報：數字由程式計算（stats，JSON），文字由 AI 撰寫（content，Markdown）
+model ProjectReport {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  periodStart DateTime
+  periodEnd   DateTime
+  stats       String
+  content     String
+  auto        Boolean  @default(false) // 排程自動產生
+  kind        String   @default("weekly") // weekly 週報｜risk 每日風險提醒
+  createdAt   DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+/// 任務附件：檔案本體存在 storage（預設本機磁碟），這裡只存中繼資料
+model Attachment {
+  id         String   @id @default(cuid())
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  uploaderId String?
+  uploader   User?    @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  filename   String // 原始檔名（只用來顯示與下載，不用來組路徑）
+  mimeType   String
+  size       Int
+  storageKey String   @unique // 隨機產生的儲存位置
+  createdAt  DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+/// 排程工作的執行紀錄：用唯一的 key 佔位，避免同一份工作被重複執行（例如多台伺服器同時跑）
+model JobRun {
+  key       String   @id
+  createdAt DateTime @default(now())
+}
+
+/// 每人每天使用 AI 的次數（AI 助理提問、手動產生週報各算 1 次；系統自動執行的摘要與週報不算）
+model AiUsage {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    String // YYYY-MM-DD（依 REMINDER_TZ）
+  count  Int    @default(0)
+
+  @@unique([userId, day])
+}
+
+/// 全站設定（key/value）：ai.defaultAccess、ai.defaultDailyLimit
+model Setting {
+  key   String @id
+  value String
+}
+
+/// 個人存取金鑰（給 MCP 等外部 AI 工具用）：只存雜湊；金鑰只在建立時顯示一次
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  prefix     String // 顯示用：金鑰的前幾碼，讓使用者認得是哪一把
+  scope      String // read 唯讀｜write 可修改（仍受使用者在各專案的角色限制）
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
+}
