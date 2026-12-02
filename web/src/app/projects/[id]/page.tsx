@@ -23,7 +23,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     include: {
       tasks: {
         include: { assignee: true, checklist: { select: { done: true } }, _count: { select: { comments: true, attachments: true } } },
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       },
       members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
     },
@@ -50,6 +50,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{project.name}</h1>
+            <Link href={`/projects/${project.id}/calendar`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">🗓️ 行事曆</Link>
             <Link href={`/projects/${project.id}/dashboard`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📈 儀表板</Link>
             <Link href={`/projects/${project.id}/reports`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📊 週報</Link>
             <a href={`/api/projects/${project.id}/export?format=csv`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">⬇️ 匯出 CSV</a>

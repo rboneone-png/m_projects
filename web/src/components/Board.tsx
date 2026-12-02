@@ -59,8 +59,10 @@ export default function Board({
   const tasks = allTasks.filter((t) => matchTask(t, { ...filter, q: q.trim() }, currentUserId));
   const select = "rounded border bg-white px-2 py-1.5 text-sm";
 
-  const move = async (id: string, status: string) => {
-    await fetch(`/api/tasks/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+  /** 移到某一欄，放在 beforeId 這張卡片前面（沒給＝最下面） */
+  const move = async (id: string, status: string, beforeId: string | null = null) => {
+    if (!id || id === beforeId) return;
+    await fetch(`/api/tasks/${id}/move`, { method: "POST", body: JSON.stringify({ status, beforeId }) });
     router.refresh();
   };
 
@@ -152,22 +154,37 @@ export default function Board({
             <div className="space-y-2">
               {tasks
                 .filter((t) => t.status === col.key)
-                .map((t) => {
+                .map((t, i, colTasks) => {
                   const overdue = isOverdue(t.dueDate, t.status);
                   return (
                     <div
                       key={t.id}
                       draggable={canEdit}
+                      data-testid="card"
                       onDragStart={(e) => e.dataTransfer.setData("id", t.id)}
+                      onDragOver={(e) => canEdit && e.preventDefault()}
+                      onDrop={(e) => {
+                        if (!canEdit) return;
+                        e.stopPropagation(); // 放在卡片上＝插到這張前面；放在欄位空白處才是放最下面
+                        move(e.dataTransfer.getData("id"), col.key, t.id);
+                      }}
                       className={`rounded border bg-white p-3 shadow-sm ${canEdit ? "cursor-grab" : ""}`}
                     >
-                      <Link
-                        href={`/projects/${projectId}/tasks/${t.id}`}
-                        draggable={false}
-                        className="font-medium hover:underline"
-                      >
-                        {t.title}
-                      </Link>
+                      <div className="flex items-start justify-between gap-1">
+                        <Link
+                          href={`/projects/${projectId}/tasks/${t.id}`}
+                          draggable={false}
+                          className="font-medium hover:underline"
+                        >
+                          {t.title}
+                        </Link>
+                        {canEdit && (
+                          <span className="flex shrink-0 text-xs text-slate-400">
+                            <button aria-label={`上移「${t.title}」`} disabled={i === 0} onClick={() => move(t.id, col.key, colTasks[i - 1].id)} className="px-1 hover:text-slate-900 disabled:opacity-30">▲</button>
+                            <button aria-label={`下移「${t.title}」`} disabled={i === colTasks.length - 1} onClick={() => move(t.id, col.key, colTasks[i + 2]?.id ?? null)} className="px-1 hover:text-slate-900 disabled:opacity-30">▼</button>
+                          </span>
+                        )}
+                      </div>
                       <div className="mt-1 flex flex-wrap gap-2 text-xs">
                         <span className={`rounded px-1.5 ${PRIORITY[t.priority]}`}>優先 {PRIORITY_LABEL[t.priority] ?? t.priority}</span>
                         {t.assignee && <span className="text-slate-500">@{t.assignee}</span>}
