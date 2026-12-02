@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db } from "@/lib/db";
 
 export { hashPassword, verifyPassword } from "@/lib/password";
@@ -16,7 +16,8 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000);
-  await db.session.create({ data: { tokenHash: sha256(token), userId, expiresAt } });
+  const userAgent = (await headers()).get("user-agent")?.slice(0, 300) ?? null;
+  await db.session.create({ data: { tokenHash: sha256(token), userId, expiresAt, userAgent } });
   (await cookies()).set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -39,6 +40,13 @@ export async function destroyOtherSessions(userId: string) {
   await db.session.deleteMany({
     where: { userId, ...(token ? { NOT: { tokenHash: sha256(token) } } : {}) },
   });
+}
+
+/** 目前這個瀏覽器的 session id（沒登入是 null） */
+export async function currentSessionId() {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  return (await db.session.findUnique({ where: { tokenHash: sha256(token) }, select: { id: true } }))?.id ?? null;
 }
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {

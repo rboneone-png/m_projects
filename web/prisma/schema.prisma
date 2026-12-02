@@ -50,6 +50,8 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  // 登入時的瀏覽器資訊（User-Agent，截斷），用來在帳號設定辨認是哪個裝置；舊的 session 是 null
+  userAgent String?
 }
 
 model Project {
