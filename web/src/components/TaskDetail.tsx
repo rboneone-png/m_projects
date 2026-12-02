@@ -311,6 +311,23 @@ export default function TaskDetail(props: {
             </label>
             {canEdit && (
               <button
+                disabled={busy}
+                onClick={async () => {
+                  setError("");
+                  setBusy(true);
+                  const res = await fetch(`/api/tasks/${task.id}/duplicate`, { method: "POST" });
+                  const json = await res.json().catch(() => ({}));
+                  setBusy(false);
+                  if (!res.ok) return setError(json.error ?? "複製失敗");
+                  router.push(`/projects/${project.id}/tasks/${json.id}`);
+                }}
+                className="block text-xs text-slate-500 hover:text-slate-900 disabled:opacity-50"
+              >
+                複製任務
+              </button>
+            )}
+            {canEdit && (
+              <button
                 onClick={async () => {
                   if (!confirm("刪除這個任務？留言與紀錄也會一併刪除。")) return;
                   if (await call(`/api/tasks/${task.id}`, "DELETE")) router.push(`/projects/${project.id}`);
