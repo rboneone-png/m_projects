@@ -1,0 +1,3 @@
+沒有產生連結，請看上面的錯誤訊息：
+ - 如果寫著 service "app" is not running：請先雙擊 start.bat 啟動網站，再執行一次 create-link.bat
+ - 其他錯誤：請把整個畫面截圖
