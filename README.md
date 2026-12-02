@@ -54,7 +54,9 @@ web/
   prisma/schema.prisma        資料模型：User / Session / Project / ProjectMember / Task / PendingAction / Conversation / Message
   prisma/seed.ts              範例資料
   src/app/page.tsx            專案列表
-  src/app/projects/[id]/      看板 + AI 助理側欄
+  src/app/projects/[id]/      看板 + AI 助理側欄；另有 dashboard、reports、calendar、activity、import、settings
+  src/app/share/[token]/      公開唯讀看板（免登入）
+  src/app/admin/              管理者：使用者與邀請、AI 使用、系統狀態
   src/app/api/                REST API（projects、tasks、agent、actions）
   src/middleware.ts           未登入導向 /login
   src/lib/auth.ts             Session（httpOnly cookie，DB 只存 token 雜湊）
@@ -82,6 +84,14 @@ web/
   src/lib/dashboard.ts        儀表板統計
   src/lib/attachments.ts      任務附件（驗證、下載標頭）
   src/lib/storage.ts          檔案儲存（目前是本機磁碟）
+  src/lib/export.ts           匯出 CSV／JSON 備份；csv.ts + importTasks.ts 是 CSV 匯入
+  src/lib/labels.ts           專案標籤；dependencies.ts 任務相依；recurrence.ts 重複任務
+  src/lib/bulk.ts             批次修改／刪除任務；duplicate.ts 複製任務與專案
+  src/lib/channels.ts         外部通知（Discord／Slack／LINE／Webhook）；netGuard.ts 擋內網網址
+  src/lib/search.ts           全站搜尋；projectActivity.ts + activityText.ts 專案動態
+  src/lib/ics.ts              iCal 行事曆訂閱；calendar.ts 月曆格子計算
+  src/lib/systemStatus.ts     管理者系統狀態；heartbeat.ts 排程心跳
+  src/lib/shortcuts.ts        鍵盤快速鍵
   src/lib/agent/agent.ts      AI Agent：系統提示 + 工具定義
   src/lib/agent/actions.ts    AI 提出的動作，使用者確認後才執行
   src/lib/agent/events.ts     串流事件型別＋組合回覆文字（前後端共用）
@@ -471,3 +481,11 @@ AI 助理與週報的費用都記在你的 Claude API 帳號，所以「誰能�
 - [x] 長對話自動摘要
 - [x] 排程 Agent（每日風險提醒）、專案設定（改名、描述、刪除）
 - [x] 包成 MCP server（個人存取金鑰、唯讀／可修改）
+- [x] 匯出（CSV／JSON 備份）與匯入（CSV 預覽後匯入）
+- [x] 看板拖曳排序與批次操作、專案行事曆、iCal 行事曆訂閱
+- [x] 外部通知（Discord／Slack／LINE／Webhook）
+- [x] 重複任務、標籤、任務相依（前置任務）、關注任務
+- [x] 專案動態、全站搜尋、首頁專案總覽、鍵盤快速鍵
+- [x] 複製任務與專案範本、公開唯讀分享連結
+- [x] 管理者系統狀態頁（排程心跳、寄信測試）、`reset.bat` 全部重來
+- [x] 升級安全：用第一版資料庫驗證 `prisma db push` 不需要 `--accept-data-loss`
