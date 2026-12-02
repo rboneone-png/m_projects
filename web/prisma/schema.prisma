@@ -66,6 +66,7 @@ model Project {
   shareLink     ShareLink?
   savedViews    SavedView[]
   stars         ProjectStar[]
+  templates     TaskTemplate[]
   // 封存時間（null＝使用中）。封存的專案從首頁主清單與「我的任務」收起來，自動提醒、週報、風險提醒也都停止；資料完整保留，隨時可以取消封存
   archivedAt    DateTime?
   // 每週自動產生週報並通知成員（擁有者設定）
@@ -491,4 +492,20 @@ model ProjectStar {
 
   @@id([userId, projectId])
   @@index([projectId])
+}
+
+/// 專案的任務範本：把常用的任務（標題、描述、優先級、檢查清單）存起來，之後一鍵建立。
+/// checklist 是 JSON 字串陣列。名稱在同一專案不重複（新資料表，所以可用唯一限制）
+model TaskTemplate {
+  id          String   @id @default(cuid())
+  projectId   String
+  name        String
+  title       String
+  description String   @default("")
+  priority    String   @default("medium")
+  checklist   String   @default("[]")
+  createdAt   DateTime @default(now())
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, name])
 }

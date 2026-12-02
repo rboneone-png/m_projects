@@ -7,6 +7,7 @@ import { canEdit, canManage, getRole, ROLE_LABEL } from "@/lib/permissions";
 import { isBlocked } from "@/lib/dependencies";
 import { listLabels } from "@/lib/labels";
 import { listViews } from "@/lib/savedViews";
+import { listTemplates } from "@/lib/templates";
 import Board from "@/components/Board";
 import StarButton from "@/components/StarButton";
 import AgentChat from "@/components/AgentChat";
@@ -53,6 +54,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   }));
   const labels = await listLabels(id);
   const views = await listViews(user.id, id);
+  const templates = await listTemplates(id);
   const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 
   return (
@@ -83,6 +85,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           tasks={tasks}
           labels={labels}
           views={views}
+          templates={templates}
           canEdit={canEdit(role)}
           members={members.map((m) => ({ id: m.id, name: m.name }))}
           currentUserId={user.id}

@@ -57,6 +57,7 @@ export default function TaskDetail(props: {
   const { project, task, members, labels, labelIds, blockers, blocking, projectTasks, watching, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
   const router = useRouter();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [title, setTitle] = useState(task.title);
   const [editingDesc, setEditingDesc] = useState(false);
   const [desc, setDesc] = useState(task.description);
@@ -109,6 +110,7 @@ export default function TaskDetail(props: {
       </nav>
 
       {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
+      {notice && <div role="status" className="rounded bg-green-50 px-3 py-2 text-sm text-green-800">✓ {notice}</div>}
 
       <div className="flex flex-col gap-6 lg:flex-row">
         {/* 桌機：左欄（標題、描述、清單、附件、留言）＋右欄（欄位、活動紀錄）。
@@ -412,6 +414,25 @@ export default function TaskDetail(props: {
                 className="block text-xs text-slate-500 hover:text-slate-900 disabled:opacity-50"
               >
                 複製任務
+              </button>
+            )}
+            {canEdit && (
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  const name = prompt("範本名稱（同名會覆蓋）", task.title.slice(0, 40));
+                  if (!name?.trim()) return;
+                  setError("");
+                  setBusy(true);
+                  const res = await fetch(`/api/projects/${project.id}/templates`, { method: "POST", body: JSON.stringify({ taskId: task.id, name }) });
+                  const json = await res.json().catch(() => ({}));
+                  setBusy(false);
+                  if (!res.ok) return setError(json.error ?? "儲存範本失敗");
+                  setNotice(`已存成範本「${json.name}」，回看板就能用它新增任務`);
+                }}
+                className="block text-xs text-slate-500 hover:text-slate-900 disabled:opacity-50"
+              >
+                另存為範本
               </button>
             )}
             {canEdit && (
