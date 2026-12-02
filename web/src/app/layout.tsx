@@ -21,6 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {(await isAdmin(user)) && (
                 <Link href="/admin/users" className="hidden whitespace-nowrap text-sm hover:underline sm:inline">管理</Link>
               )}
+              <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍</Link>
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">我的任務</Link>
               <NotificationBell initial={await countUnread(user.id)} />
               <Link href="/settings" className="max-w-24 truncate text-sm hover:underline sm:max-w-none" title="帳號設定">{user.name}</Link>
