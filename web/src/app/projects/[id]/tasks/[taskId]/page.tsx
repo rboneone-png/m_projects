@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { toDateOnly } from "@/lib/dates";
 import { canEdit, getRole } from "@/lib/permissions";
 import { getTaskDetail } from "@/lib/tasks";
+import { listLabels } from "@/lib/labels";
 import TaskDetail from "@/components/TaskDetail";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const exists = await db.task.findFirst({ where: { id: taskId, projectId: id }, select: { id: true } });
   if (!role || !exists) notFound();
 
-  const [task, project, members] = await Promise.all([
+  const [task, project, members, labels, taskLabels] = await Promise.all([
     getTaskDetail(taskId),
     db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true } }),
     db.projectMember.findMany({
@@ -26,6 +27,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       include: { user: { select: { id: true, name: true } } },
       orderBy: { createdAt: "asc" },
     }),
+    listLabels(id),
+    db.taskLabel.findMany({ where: { taskId }, select: { labelId: true } }),
   ]);
 
   return (
@@ -35,6 +38,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       canEdit={canEdit(role)}
       isOwner={role === "owner"}
       members={members.map((m) => m.user)}
+      labels={labels}
+      labelIds={taskLabels.map((l) => l.labelId)}
       task={{
         id: task.id,
         title: task.title,

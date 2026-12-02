@@ -5,6 +5,8 @@ import { useState, type KeyboardEvent } from "react";
 import { isOverdue } from "@/lib/dates";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
+import TaskLabels from "./TaskLabels";
+import type { LabelInfo } from "@/lib/labelColors";
 import Checklist, { type ChecklistItem } from "./Checklist";
 import Attachments, { type AttachmentItem } from "./Attachments";
 import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
@@ -49,6 +51,8 @@ function describe(a: Activity) {
       return a.to ? (a.from ? `把負責人從 ${a.from} 改成 ${a.to}` : `指派給 ${a.to}`) : `取消指派 ${a.from ?? ""}`;
     case "checklist":
       return a.to ?? "修改了檢查清單";
+    case "labels":
+      return a.to ? `把標籤設為 ${a.to}` : `移除了所有標籤（原本：${a.from}）`;
     case "attachment":
       return a.to ?? "修改了附件";
     case "dueDate":
@@ -62,6 +66,8 @@ export default function TaskDetail(props: {
   project: { id: string; name: string };
   task: Task;
   members: { id: string; name: string }[];
+  labels: LabelInfo[];
+  labelIds: string[];
   checklist: ChecklistItem[];
   attachments: AttachmentItem[];
   comments: Comment[];
@@ -70,7 +76,7 @@ export default function TaskDetail(props: {
   isOwner: boolean;
   currentUserId: string;
 }) {
-  const { project, task, members, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
+  const { project, task, members, labels, labelIds, checklist, attachments, comments, activities, canEdit, isOwner, currentUserId } = props;
   const router = useRouter();
   const [error, setError] = useState("");
   const [title, setTitle] = useState(task.title);
@@ -195,6 +201,8 @@ export default function TaskDetail(props: {
               <p className="text-sm text-slate-400">沒有描述</p>
             )}
           </section>
+
+          <div className="order-3"><TaskLabels projectId={project.id} taskId={task.id} all={labels} selected={labelIds} canEdit={canEdit} /></div>
 
           <div className="order-4"><Checklist taskId={task.id} items={checklist} canEdit={canEdit} /></div>
 

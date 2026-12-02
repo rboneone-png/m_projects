@@ -25,6 +25,7 @@ export async function loadProjectForExport(projectId: string) {
         orderBy: { createdAt: "asc" },
         include: {
           assignee: { select: { name: true } },
+          labels: { select: { label: { select: { name: true } } } },
           checklist: { orderBy: { position: "asc" } },
           comments: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true } } } },
           attachments: { select: { filename: true, size: true } },
@@ -36,7 +37,7 @@ export async function loadProjectForExport(projectId: string) {
 type Loaded = Awaited<ReturnType<typeof loadProjectForExport>>;
 
 export function tasksCsv(p: Loaded) {
-  const rows: (string | number | null)[][] = [["標題", "狀態", "優先級", "負責人", "截止日", "檢查清單", "留言數", "附件數", "建立時間", "描述"]];
+  const rows: (string | number | null)[][] = [["標題", "狀態", "優先級", "負責人", "截止日", "標籤", "檢查清單", "留言數", "附件數", "建立時間", "描述"]];
   for (const t of p.tasks) {
     rows.push([
       t.title,
@@ -44,6 +45,7 @@ export function tasksCsv(p: Loaded) {
       PRIORITY[t.priority] ?? t.priority,
       t.assignee?.name ?? "",
       t.dueDate ? toDateOnly(t.dueDate) : "",
+      t.labels.map((l) => l.label.name).sort().join("、"),
       t.checklist.length ? `${t.checklist.filter((c) => c.done).length}/${t.checklist.length}` : "",
       t.comments.length,
       t.attachments.length,
@@ -69,6 +71,7 @@ export function projectJson(p: Loaded) {
         status: t.status,
         priority: t.priority,
         repeat: t.repeat,
+        labels: t.labels.map((l) => l.label.name).sort(),
         assignee: t.assignee?.name ?? null,
         dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
         createdAt: iso(t.createdAt),

@@ -6,9 +6,10 @@ export type TaskFilter = {
   who: string; // "" 全部 | "me" 我負責的 | "none" 未指派 | 使用者 ID
   prio: string; // "" | high | medium | low
   due: string; // "" | overdue 已逾期 | week 7 天內到期 | none 沒有截止日
+  label: string; // "" 全部 | 標籤 ID
 };
 
-export type FilterableTask = { title: string; status: string; priority: string; assigneeId: string | null; dueDate: string | null };
+export type FilterableTask = { title: string; status: string; priority: string; assigneeId: string | null; dueDate: string | null; labelIds?: string[] };
 
 const PRIOS = ["high", "medium", "low"];
 const DUES = ["overdue", "week", "none"];
@@ -21,6 +22,7 @@ export function parseFilter(params: URLSearchParams): TaskFilter {
     who: get("who").slice(0, 64),
     prio: PRIOS.includes(get("prio")) ? get("prio") : "",
     due: DUES.includes(get("due")) ? get("due") : "",
+    label: get("label").slice(0, 64),
   };
 }
 
@@ -31,7 +33,7 @@ export function filterToParams(f: TaskFilter) {
   return p;
 }
 
-export const isFilterActive = (f: TaskFilter) => !!(f.q || f.who || f.prio || f.due);
+export const isFilterActive = (f: TaskFilter) => !!(f.q || f.who || f.prio || f.due || f.label);
 
 export function matchTask(t: FilterableTask, f: TaskFilter, currentUserId: string, today = todayLocal()) {
   if (f.q && !t.title.toLowerCase().includes(f.q.toLowerCase())) return false;
@@ -43,5 +45,6 @@ export function matchTask(t: FilterableTask, f: TaskFilter, currentUserId: strin
   // 7 天內到期：今天～6 天後，未完成（已逾期的不算，另有「已逾期」可選）
   if (f.due === "week" && (!t.dueDate || t.status === "done" || t.dueDate < today || t.dueDate > addDays(today, 6))) return false;
   if (f.due === "none" && t.dueDate) return false;
+  if (f.label && !(t.labelIds ?? []).includes(f.label)) return false;
   return true;
 }
