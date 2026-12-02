@@ -38,6 +38,8 @@ model User {
   calendarFeed       CalendarFeed?
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
+  savedViews    SavedView[]
+  notifyMutes   NotificationMute[]
 }
 
 model Session {
@@ -61,6 +63,7 @@ model Project {
   reports       ProjectReport[]
   labels        Label[]
   shareLink     ShareLink?
+  savedViews    SavedView[]
   // 封存時間（null＝使用中）。封存的專案從首頁主清單與「我的任務」收起來，自動提醒、週報、風險提醒也都停止；資料完整保留，隨時可以取消封存
   archivedAt    DateTime?
   // 每週自動產生週報並通知成員（擁有者設定）
@@ -448,4 +451,30 @@ model CommentReaction {
 
   @@id([commentId, userId, emoji])
   @@index([userId])
+}
+
+/// 個人儲存的看板篩選檢視（只有自己看得到）：query 是篩選網址參數（如 who=me&prio=high）。
+/// 同一個人在同一專案的名稱不重複（新資料表，所以可以用唯一限制）
+model SavedView {
+  id        String   @id @default(cuid())
+  userId    String
+  projectId String
+  name      String
+  query     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId, name])
+  @@index([projectId])
+}
+
+/// 不想收到的通知類型（有這筆資料＝靜音）：站內通知、Email、外部管道都不發。
+/// 沒有資料＝全部都收（預設）。被指派、被提到、加入專案、角色變更這幾種不能靜音
+model NotificationMute {
+  userId String
+  type   String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
 }

@@ -4,6 +4,17 @@ import { appUrl, sendMailInBackground } from "@/lib/mail";
 import { forwardToChannels } from "@/lib/channels";
 import { mentionIds, mentionsToPlain } from "@/lib/mentions";
 
+/** 可以靜音的通知類型（其餘與「我」直接相關的不能關） */
+export const MUTABLE_TYPES: Record<string, string> = {
+  comment: "任務有新留言",
+  status: "任務狀態變更",
+  unblocked: "前置任務完成、任務可以開始",
+  due_soon: "任務快到期提醒",
+  overdue: "任務逾期提醒",
+  report: "每週專案週報",
+  risk: "每日風險提醒",
+};
+
 export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed" | "mention" | "due_soon" | "overdue" | "report" | "risk" | "unblocked";
 
 type Input = {
@@ -28,10 +39,13 @@ export async function notify(recipientIds: (string | null | undefined)[], n: Inp
       where: { projectId: n.projectId, userId: { in: ids } },
       include: { user: { select: { id: true, email: true, emailNotifications: true } } },
     });
-    if (!members.length) return;
+    // 靜音這種通知的人不發
+    const muted = new Set((await db.notificationMute.findMany({ where: { type: n.type, userId: { in: ids } }, select: { userId: true } })).map((x) => x.userId));
+    const targets = members.filter((m) => !muted.has(m.userId));
+    if (!targets.length) return;
 
     await db.notification.createMany({
-      data: members.map((m) => ({
+      data: targets.map((m) => ({
         userId: m.userId,
         type: n.type,
         actorName: n.actor.name,
@@ -43,9 +57,9 @@ export async function notify(recipientIds: (string | null | undefined)[], n: Inp
     });
 
     // 轉發到使用者設定的 Discord／Slack／LINE／Webhook（背景進行，不拖慢主要操作）
-    void forwardToChannels(members.map((m) => m.userId), { type: n.type, message: n.message, link: n.link, actor: n.actor.name, at: new Date().toISOString() });
+    void forwardToChannels(targets.map((m) => m.userId), { type: n.type, message: n.message, link: n.link, actor: n.actor.name, at: new Date().toISOString() });
 
-    for (const m of members) {
+    for (const m of targets) {
       if (!m.user.emailNotifications) continue;
       sendMailInBackground({
         to: m.user.email,

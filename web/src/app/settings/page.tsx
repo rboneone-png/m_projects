@@ -11,6 +11,8 @@ import CalendarFeed from "@/components/CalendarFeed";
 import NotifyChannels from "@/components/NotifyChannels";
 import { listChannels } from "@/lib/channels";
 import { appUrl } from "@/lib/mail";
+import NotifyPrefs from "@/components/NotifyPrefs";
+import { MUTABLE_TYPES } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "帳號設定" };
@@ -18,12 +20,13 @@ export const metadata = { title: "帳號設定" };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/settings");
-  const [row, google, tokens, channels, feed] = await Promise.all([
+  const [row, google, tokens, channels, feed, mutes] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true } }),
     db.oAuthAccount.findFirst({ where: { userId: user.id, provider: "google" }, select: { email: true } }),
     listApiTokens(user.id),
     listChannels(user.id),
     db.calendarFeed.findUnique({ where: { userId: user.id }, select: { token: true } }),
+    db.notificationMute.findMany({ where: { userId: user.id }, select: { type: true } }),
   ]);
   let endpoint: string;
   try {
@@ -51,6 +54,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         googleEnabled={isGoogleEnabled()}
         googleStatus={(await searchParams).google ?? null}
       />
+      <div className="mx-auto mt-6 max-w-lg">
+        <NotifyPrefs types={MUTABLE_TYPES} initialMuted={mutes.map((m) => m.type)} />
+      </div>
       <div className="mx-auto mt-6 max-w-lg">
         <NotifyChannels initial={channels.map((c) => ({ ...c, lastOkAt: c.lastOkAt?.toISOString() ?? null }))} />
       </div>
