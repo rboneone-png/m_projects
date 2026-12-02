@@ -39,7 +39,7 @@ test("任務列解析：欄位別名、預設值、錯誤與警告、公式單�
   );
   const r = parseTaskRows(rows, members);
   expect(r.tasks.map((t) => t.title)).toEqual(["完整的", "只有標題", "email 指派", "找不到人", "=SUM(A1)", "標籤太多"]);
-  expect(r.tasks[0]).toEqual({ title: "完整的", description: "說明", status: "in_progress", priority: "high", assigneeId: "u1", dueDate: "2027-03-05", labels: ["前端", "緊急"] });
+  expect(r.tasks[0]).toEqual({ title: "完整的", description: "說明", status: "in_progress", priority: "high", assigneeId: "u1", dueDate: "2027-03-05", labels: ["前端", "緊急"], estimateHours: null });
   expect(r.tasks[1]).toMatchObject({ status: "todo", priority: "medium", assigneeId: null, dueDate: null, labels: [] });
   expect(r.tasks[2]).toMatchObject({ status: "done", priority: "low", assigneeId: "u2" });
   expect(r.tasks[3].assigneeId).toBeNull();

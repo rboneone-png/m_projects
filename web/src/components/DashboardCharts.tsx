@@ -78,6 +78,7 @@ export function StatTiles({ d }: { d: DashboardData }) {
     { label: "最近 7 天完成", value: d.completedThisWeek },
     { label: "已逾期", value: d.overdue, warn: d.overdue > 0 },
     { label: "完成率", value: `${rate}%`, sub: `${d.done} / ${d.total}` },
+    ...(d.openHours > 0 ? [{ label: "未完成預估工時", value: `${d.openHours}h` }] : []),
   ];
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -281,7 +282,7 @@ export function WorkloadChart({ d }: { d: DashboardData }) {
               <div key={w.name} className="flex items-center gap-2 text-sm" data-testid="workload-row">
                 <span className="w-20 shrink-0 truncate text-slate-600" title={w.name}>{w.name}</span>
                 {/* 軌道寬度固定（右邊留給數字），長條長度＝數量／最大值，才會等比例 */}
-                <div className="relative min-w-0 flex-1 pr-24">
+                <div className="relative min-w-0 flex-1 pr-32">
                   <div className="flex h-4 gap-0.5" style={{ width: `${(total / max) * 100}%` }} data-testid="workload-bar">
                     {w.onTrack > 0 && (
                       <div
@@ -300,11 +301,12 @@ export function WorkloadChart({ d }: { d: DashboardData }) {
                   </div>
                   <span
                     className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap pl-2 text-xs tabular-nums"
-                    style={{ left: `calc((100% - 6rem) * ${total / max})` }}
+                    style={{ left: `calc((100% - 8rem) * ${total / max})` }}
                     data-testid="workload-value"
                   >
                     {total}
                     {w.overdue > 0 && <span className="text-slate-500">（逾期 {w.overdue}）</span>}
+                    {w.hours > 0 && <span className="text-slate-500"> · 預估 {w.hours}h</span>}
                   </span>
                 </div>
               </div>

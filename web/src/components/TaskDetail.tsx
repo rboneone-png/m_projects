@@ -24,6 +24,7 @@ type Task = {
   assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
   repeat: string;
+  estimateHours: number | null;
   createdAt: string;
 };
 type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean };
@@ -312,6 +313,26 @@ export default function TaskDetail(props: {
             >
               {watching ? "👁 已關注（點一下取消）" : "👁 關注這個任務"}
             </button>
+            <label className="block space-y-1">
+              <span className="text-slate-500">預估工時（小時）</span>
+              <input
+                type="number"
+                min="0.25"
+                max="1000"
+                step="0.25"
+                inputMode="decimal"
+                placeholder="例如 2.5"
+                disabled={!canEdit || busy}
+                defaultValue={task.estimateHours ?? ""}
+                key={task.estimateHours ?? "none"}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  const n = v === "" ? null : Number(v);
+                  if (n !== task.estimateHours) patch({ estimateHours: n });
+                }}
+                className={field}
+              />
+            </label>
             <label className="block space-y-1">
               <span className="text-slate-500">重複</span>
               <select disabled={!canEdit || busy} value={task.repeat} onChange={(e) => patch({ repeat: e.target.value })} className={field}>

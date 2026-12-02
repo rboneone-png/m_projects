@@ -21,6 +21,7 @@ export const TaskPatch = z
     description: z.string().max(LIMITS.description, `描述最多 ${LIMITS.description} 字`),
     status: z.enum(STATUSES),
     repeat: z.enum(REPEATS),
+    estimateHours: z.number().positive("預估工時要大於 0").max(1000, "預估工時最多 1000 小時").nullable(),
     priority: z.enum(PRIORITIES),
     assigneeId: z.string().min(1).nullable(),
     dueDate: z.string().nullable(), // "YYYY-MM-DD"
@@ -85,6 +86,14 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
       if (f === "status") data.position = Date.now(); // 換欄就放到新欄最下面
       // 描述可能很長，活動紀錄只記「已修改」
       change(f, f === "description" ? null : task[f], f === "description" ? null : v);
+    }
+  }
+
+  if (patch.estimateHours !== undefined) {
+    const next = patch.estimateHours === null ? null : Math.round(patch.estimateHours * 100) / 100; // 最多兩位小數
+    if (next !== task.estimateHours) {
+      data.estimateHours = next;
+      change("estimate", task.estimateHours === null ? null : String(task.estimateHours), next === null ? null : String(next));
     }
   }
 
@@ -208,7 +217,7 @@ export async function moveTask(taskId: string, to: { status: (typeof STATUSES)[n
 }
 
 /** 重複任務完成 → 建立下一次（複製標題、描述、優先級、負責人、重複設定與檢查清單；截止日往後推）。同一個任務只會產生一次。 */
-async function spawnNextRepeat(done: { id: string; projectId: string; title: string; description: string; priority: string; assigneeId: string | null; dueDate: Date | null; repeat: string }, actor: Actor) {
+async function spawnNextRepeat(done: { id: string; projectId: string; title: string; description: string; priority: string; assigneeId: string | null; dueDate: Date | null; repeat: string; estimateHours: number | null }, actor: Actor) {
   try {
     if (await db.taskRepeat.findUnique({ where: { sourceId: done.id }, select: { nextId: true } })) return;
     const today = todayIn(reminderTimeZone());
@@ -224,6 +233,7 @@ async function spawnNextRepeat(done: { id: string; projectId: string; title: str
         assigneeId: done.assigneeId,
         dueDate: parseDateOnly(due),
         repeat: done.repeat,
+        estimateHours: done.estimateHours,
         position: Date.now(),
         checklist: { create: items.map((c, i) => ({ text: c.text, position: i })) },
         activities: { create: { actorId: actor.userId, field: "created", fromValue: "repeat", toValue: done.title, viaAi: !!actor.viaAi } },

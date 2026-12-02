@@ -36,6 +36,7 @@ export async function importTasks(projectId: string, actorId: string, csv: strin
           status: t.status,
           priority: t.priority,
           assigneeId: t.assigneeId,
+          estimateHours: t.estimateHours,
           dueDate: t.dueDate ? parseDateOnly(t.dueDate) : null,
           position: base + i,
           labels: { create: t.labels.map((n) => ({ labelId: ids.get(n)! })) },

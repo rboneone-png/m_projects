@@ -26,6 +26,8 @@ export function describeActivity(a: ActivityLike) {
       return a.to ? (a.from ? `把負責人從 ${a.from} 改成 ${a.to}` : `指派給 ${a.to}`) : `取消指派 ${a.from ?? ""}`;
     case "checklist":
       return a.to ?? "修改了檢查清單";
+    case "estimate":
+      return a.to ? (a.from ? `把預估工時從 ${a.from} 小時改成 ${a.to} 小時` : `設定預估工時為 ${a.to} 小時`) : "移除了預估工時";
     case "labels":
       return a.to ? `把標籤設為 ${a.to}` : `移除了所有標籤（原本：${a.from}）`;
     case "blockers":
