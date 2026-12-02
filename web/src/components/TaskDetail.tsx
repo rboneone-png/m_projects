@@ -11,6 +11,7 @@ import Checklist, { type ChecklistItem } from "./Checklist";
 import Attachments, { type AttachmentItem } from "./Attachments";
 import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
 import { REPEATS, REPEAT_LABEL } from "@/lib/recurrence";
+import { describeActivity as describe } from "@/lib/activityText";
 import { decodeMentions, encodeMentions } from "@/lib/mentions";
 
 type Task = {
@@ -30,37 +31,6 @@ type Activity = { id: string; actor: string; field: string; from: string | null;
 const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成" };
 const PRIORITY: Record<string, string> = { low: "低", medium: "中", high: "高" };
 const LIMITS = { title: 200, description: 10_000, comment: 5_000 };
-
-/** 活動紀錄轉成一句話 */
-function describe(a: Activity) {
-  const q = (v: string | null) => `「${v ?? ""}」`;
-  switch (a.field) {
-    case "created":
-      return a.from === "repeat" ? "完成上一次後自動建立了這個重複任務" : "建立了任務";
-    case "repeat":
-      return `把重複設定從「${REPEAT_LABEL[(a.from ?? "none") as keyof typeof REPEAT_LABEL] ?? a.from}」改成「${REPEAT_LABEL[(a.to ?? "none") as keyof typeof REPEAT_LABEL] ?? a.to}」`;
-    case "title":
-      return `把標題從${q(a.from)}改成${q(a.to)}`;
-    case "description":
-      return "修改了描述";
-    case "status":
-      return `把狀態從 ${STATUS[a.from ?? ""] ?? a.from} 改成 ${STATUS[a.to ?? ""] ?? a.to}`;
-    case "priority":
-      return `把優先級從 ${PRIORITY[a.from ?? ""] ?? a.from} 改成 ${PRIORITY[a.to ?? ""] ?? a.to}`;
-    case "assignee":
-      return a.to ? (a.from ? `把負責人從 ${a.from} 改成 ${a.to}` : `指派給 ${a.to}`) : `取消指派 ${a.from ?? ""}`;
-    case "checklist":
-      return a.to ?? "修改了檢查清單";
-    case "labels":
-      return a.to ? `把標籤設為 ${a.to}` : `移除了所有標籤（原本：${a.from}）`;
-    case "attachment":
-      return a.to ?? "修改了附件";
-    case "dueDate":
-      return a.to ? (a.from ? `把截止日從 ${a.from} 改成 ${a.to}` : `設定截止日為 ${a.to}`) : "移除了截止日";
-    default:
-      return `修改了 ${a.field}`;
-  }
-}
 
 export default function TaskDetail(props: {
   project: { id: string; name: string };
