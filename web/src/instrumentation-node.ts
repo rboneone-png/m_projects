@@ -6,6 +6,7 @@
 import { runDueReminders } from "@/lib/reminders";
 import { runWeeklyReports } from "@/lib/weeklyReports";
 import { runDailyRisks } from "@/lib/dailyRisks";
+import { markSchedulerRun } from "@/lib/heartbeat";
 
 const minutes = Number(process.env.REMINDER_INTERVAL_MINUTES);
 if (Number.isFinite(minutes) && minutes > 0) {
@@ -24,6 +25,7 @@ if (Number.isFinite(minutes) && minutes > 0) {
       console.error("[scheduler] 執行失敗", e);
     } finally {
       running = false;
+      await markSchedulerRun("builtin");
     }
   };
   const ms = Math.max(minutes * 60_000, 1_000);
