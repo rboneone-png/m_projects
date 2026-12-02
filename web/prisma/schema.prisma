@@ -33,6 +33,8 @@ model User {
   aiUsage            AiUsage[]
   apiTokens          ApiToken[]
   notifyChannels     NotifyChannel[]
+  // 行事曆訂閱（iCal）用的私密代碼；null 表示沒開。知道網址的人就能看到你負責的任務標題與截止日
+  icsToken           String?         @unique
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
 }
