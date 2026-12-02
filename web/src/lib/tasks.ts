@@ -175,7 +175,10 @@ export async function getTaskDetail(taskId: string) {
     where: { id: taskId },
     include: {
       assignee: { select: { id: true, name: true } },
-      comments: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { author: { select: { id: true, name: true } } } },
+      comments: {
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        include: { author: { select: { id: true, name: true } }, reactions: { orderBy: { createdAt: "asc" }, select: { emoji: true, userId: true, user: { select: { name: true } } } } },
+      },
       checklist: { orderBy: [{ position: "asc" }, { id: "asc" }] },
       attachments: {
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
