@@ -38,6 +38,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <Link href="/admin/users" className="font-medium underline">使用者與邀請</Link>
           、
           <Link href="/admin/ai" className="font-medium underline">AI 使用管理</Link>
+          、
+          <Link href="/admin/status" className="font-medium underline">系統狀態</Link>
         </div>
       )}
       <AccountSettings

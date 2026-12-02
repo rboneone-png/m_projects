@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { runDueReminders } from "@/lib/reminders";
 import { runWeeklyReports } from "@/lib/weeklyReports";
 import { runDailyRisks } from "@/lib/dailyRisks";
+import { markSchedulerRun } from "@/lib/heartbeat";
 
 /**
  * 排程呼叫：執行截止日提醒，以及（到了設定時間時）每週自動週報與每日風險提醒。
@@ -27,6 +28,7 @@ async function handle(req: NextRequest) {
     const reminders = await runDueReminders();
     const weeklyReports = await runWeeklyReports();
     const dailyRisks = await runDailyRisks();
+    await markSchedulerRun("cron");
     return NextResponse.json({ ...reminders, weeklyReports, dailyRisks });
   } catch (e) {
     console.error("[due-reminders] 執行失敗", e);
