@@ -190,7 +190,9 @@ test("瀏覽器：管理頁設定權限與次數；使用者看到剩餘次數�
   await page.context().addCookies([{ name: "session", value: s.admin.split("=")[1], url: APP }]);
 
   await page.goto("/");
-  await page.locator("header").getByRole("link", { name: "AI 管理" }).click();
+  await page.locator("header").getByRole("link", { name: "管理", exact: true }).click();
+  await page.waitForURL("**/admin/users");
+  await page.getByRole("navigation", { name: "管理" }).getByRole("link", { name: "AI 使用" }).click();
   await page.waitForURL("**/admin/ai");
   await expect(page.getByRole("heading", { name: "🤖 AI 使用管理" })).toBeVisible();
 
@@ -239,7 +241,7 @@ test("瀏覽器：管理頁設定權限與次數；使用者看到剩餘次數�
   await expect(bp.getByTestId("quota-blocked")).toContainText("管理者尚未開放你使用 AI 功能");
   await expect(bp.getByPlaceholder("問 AI")).toBeDisabled();
   expect((await bp.request.get(`${APP}/admin/ai`)).status()).toBe(404); // 非管理者看不到管理頁
-  await expect(bp.locator("header").getByRole("link", { name: "AI 管理" })).toHaveCount(0);
+  await expect(bp.locator("header").getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
   await bctx.close();
   expect(errors).toEqual([]);
 });

@@ -19,7 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {user && (
             <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               {(await isAdmin(user)) && (
-                <Link href="/admin/ai" className="hidden whitespace-nowrap text-sm hover:underline sm:inline">AI 管理</Link>
+                <Link href="/admin/users" className="hidden whitespace-nowrap text-sm hover:underline sm:inline">管理</Link>
               )}
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">我的任務</Link>
               <NotificationBell initial={await countUnread(user.id)} />

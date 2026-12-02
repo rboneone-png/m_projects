@@ -64,6 +64,7 @@
   - 記錄出現 `not found` 或容器一直 `Restarting`：啟動腳本的換行被 Windows 的 Git 換成 CRLF。更新到最新版（`update.bat`）即可，建置時會自動修正
   - 記錄出現 `port is already allocated`：電腦上有別的程式佔用了 3000 連接埠
 
+- **寄信一直不通（記錄出現 `ECONNREFUSED`，或 PowerShell 的 `Test-NetConnection smtp.gmail.com -Port 587` 顯示 False）**：你的網路擋掉了寄信連接埠，不用寄信也能用：登入後點右上角「管理」→「使用者與邀請」，產生邀請連結或重設連結，用 LINE 傳給對方；並取消勾選「開放任何人自行註冊」
 - **註冊收不到信**：執行 `logs.bat`，找 `[mail]`。看到 `535 ... Username and Password not accepted` 代表 Gmail 帳號或應用程式密碼填錯
 - **外面連不到**：確認電腦沒睡眠、Tailscale 有登入；在 PowerShell 執行 `tailscale funnel status` 應顯示你的網址指向 `http://127.0.0.1:3000`
 - **同一個 Email 每小時最多寄 3 封**（防止被拿來亂寄信），測試時可換 Email

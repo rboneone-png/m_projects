@@ -21,8 +21,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {(await isAdmin(user)) && (
         <div className="mx-auto mb-4 max-w-xl rounded-lg border bg-white p-4 text-sm">
           你是網站管理者：
+          <Link href="/admin/users" className="font-medium underline">使用者與邀請</Link>
+          、
           <Link href="/admin/ai" className="font-medium underline">AI 使用管理</Link>
-          （設定誰可以用 AI、每人每天幾次）
         </div>
       )}
       <AccountSettings
