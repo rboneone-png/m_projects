@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { toDateOnly } from "@/lib/dates";
 import { getCurrentUser } from "@/lib/auth";
 import { canEdit, canManage, getRole, ROLE_LABEL } from "@/lib/permissions";
+import { listLabels } from "@/lib/labels";
 import Board from "@/components/Board";
 import AgentChat from "@/components/AgentChat";
 import Members from "@/components/Members";
@@ -22,7 +23,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       tasks: {
-        include: { assignee: true, checklist: { select: { done: true } }, _count: { select: { comments: true, attachments: true } } },
+        include: { assignee: true, labels: { select: { label: { select: { id: true, name: true, color: true } } } }, checklist: { select: { done: true } }, _count: { select: { comments: true, attachments: true } } },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       },
       members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
@@ -39,10 +40,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     assigneeId: t.assigneeId,
     dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
     repeat: t.repeat,
+    labels: t.labels.map((l) => l.label).sort((a, b) => a.name.localeCompare(b.name)),
     commentCount: t._count.comments,
     attachmentCount: t._count.attachments,
     checklist: { done: t.checklist.filter((c) => c.done).length, total: t.checklist.length },
   }));
+  const labels = await listLabels(id);
   const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 
   return (
@@ -67,6 +70,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <Board
           projectId={project.id}
           tasks={tasks}
+          labels={labels}
           canEdit={canEdit(role)}
           members={members.map((m) => ({ id: m.id, name: m.name }))}
           currentUserId={user.id}

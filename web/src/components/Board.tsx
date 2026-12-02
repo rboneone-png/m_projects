@@ -3,6 +3,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import { isOverdue } from "@/lib/dates";
+import { labelStyle, type LabelInfo } from "@/lib/labelColors";
 import { filterToParams, isFilterActive, matchTask, parseFilter, type TaskFilter } from "@/lib/taskFilter";
 
 type Task = {
@@ -14,6 +15,7 @@ type Task = {
   assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
   repeat: string;
+  labels: LabelInfo[];
   commentCount: number;
   attachmentCount: number;
   checklist: { done: number; total: number };
@@ -34,12 +36,14 @@ const PRIORITY: Record<string, string> = {
 export default function Board({
   projectId,
   tasks: allTasks,
+  labels,
   canEdit,
   members,
   currentUserId,
 }: {
   projectId: string;
   tasks: Task[];
+  labels: LabelInfo[];
   canEdit: boolean;
   members: { id: string; name: string }[];
   currentUserId: string;
@@ -57,7 +61,7 @@ export default function Board({
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
   const active = isFilterActive({ ...filter, q });
-  const tasks = allTasks.filter((t) => matchTask(t, { ...filter, q: q.trim() }, currentUserId));
+  const tasks = allTasks.filter((t) => matchTask({ ...t, labelIds: t.labels.map((l) => l.id) }, { ...filter, q: q.trim() }, currentUserId));
   const select = "rounded border bg-white px-2 py-1.5 text-sm";
 
   /** 移到某一欄，放在 beforeId 這張卡片前面（沒給＝最下面） */
@@ -123,6 +127,12 @@ export default function Board({
           <option value="week">7 天內到期</option>
           <option value="none">沒有截止日</option>
         </select>
+        {labels.length > 0 && (
+          <select aria-label="標籤" value={filter.label} onChange={(e) => setFilter({ label: e.target.value })} className={select}>
+            <option value="">所有標籤</option>
+            {labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        )}
         {active && (
           <>
             <span className="text-sm text-slate-500" data-testid="filter-count">
@@ -186,6 +196,11 @@ export default function Board({
                           </span>
                         )}
                       </div>
+                      {t.labels.length > 0 && (
+                        <ul className="mt-1 flex flex-wrap gap-1" aria-label="標籤">
+                          {t.labels.map((l) => <li key={l.id} className={`rounded px-1.5 text-xs ${labelStyle(l.color)}`}>{l.name}</li>)}
+                        </ul>
+                      )}
                       <div className="mt-1 flex flex-wrap gap-2 text-xs">
                         <span className={`rounded px-1.5 ${PRIORITY[t.priority]}`}>優先 {PRIORITY_LABEL[t.priority] ?? t.priority}</span>
                         {t.assignee && <span className="text-slate-500">@{t.assignee}</span>}

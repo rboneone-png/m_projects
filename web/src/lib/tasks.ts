@@ -1,8 +1,10 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { z } from "zod/v4";
 import { db, STATUSES } from "@/lib/db";
 import { parseDateOnly, toDateOnly } from "@/lib/dates";
 import { assertMember } from "@/lib/permissions";
+import { MAX_LABELS_PER_TASK } from "@/lib/labels";
 import { nextDueDate, REPEATS } from "@/lib/recurrence";
 import { reminderTimeZone } from "@/lib/reminders";
 import { todayIn } from "@/lib/dates";
@@ -21,6 +23,7 @@ export const TaskPatch = z
     priority: z.enum(PRIORITIES),
     assigneeId: z.string().min(1).nullable(),
     dueDate: z.string().nullable(), // "YYYY-MM-DD"
+    labelIds: z.array(z.string().min(1)).max(MAX_LABELS_PER_TASK, `每個任務最多 ${MAX_LABELS_PER_TASK} 個標籤`),
   })
   .partial()
   .strict();
@@ -103,9 +106,24 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
     }
   }
 
+  const extra: Prisma.PrismaPromise<unknown>[] = [];
+  if (patch.labelIds !== undefined) {
+    const ids = [...new Set(patch.labelIds)];
+    const wanted = await db.label.findMany({ where: { id: { in: ids }, projectId: task.projectId }, select: { id: true, name: true } });
+    if (wanted.length !== ids.length) throw new TaskInputError("標籤不存在或不屬於這個專案");
+    const current = await db.taskLabel.findMany({ where: { taskId }, include: { label: { select: { name: true } } } });
+    const same = current.length === ids.length && current.every((c) => ids.includes(c.labelId));
+    if (!same) {
+      const names = (xs: { name: string }[]) => (xs.length ? xs.map((x) => x.name).sort().join("、") : null);
+      change("labels", names(current.map((c) => c.label)), names(wanted));
+      extra.push(db.taskLabel.deleteMany({ where: { taskId } }), db.taskLabel.createMany({ data: ids.map((labelId) => ({ taskId, labelId })) }));
+    }
+  }
+
   if (!changes.length) return task;
   const [updated] = await db.$transaction([
     db.task.update({ where: { id: taskId }, data }),
+    ...extra,
     db.taskActivity.createMany({
       data: changes.map((c) => ({ ...c, taskId, actorId: actor.userId, viaAi: !!actor.viaAi })),
     }),

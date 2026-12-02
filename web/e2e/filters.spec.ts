@@ -10,8 +10,8 @@ test.describe("篩選條件（純函式）", () => {
   const f = (s: string) => parseFilter(new URLSearchParams(s));
 
   test("網址參數解析：不認得的值忽略", () => {
-    expect(f("q=%20login%20&who=me&prio=high&due=week")).toEqual({ q: "login", who: "me", prio: "high", due: "week" });
-    expect(f("prio=urgent&due=yesterday")).toEqual({ q: "", who: "", prio: "", due: "" });
+    expect(f("q=%20login%20&who=me&prio=high&due=week")).toEqual({ q: "login", who: "me", prio: "high", due: "week", label: "" });
+    expect(f("prio=urgent&due=yesterday")).toEqual({ q: "", who: "", prio: "", due: "", label: "" });
     expect(filterToParams(f("q=a&prio=low")).toString()).toBe("q=a&prio=low");
   });
 
