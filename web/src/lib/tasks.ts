@@ -210,11 +210,12 @@ export async function moveTask(taskId: string, to: { status: (typeof STATUSES)[n
 /** 重複任務完成 → 建立下一次（複製標題、描述、優先級、負責人、重複設定與檢查清單；截止日往後推）。同一個任務只會產生一次。 */
 async function spawnNextRepeat(done: { id: string; projectId: string; title: string; description: string; priority: string; assigneeId: string | null; dueDate: Date | null; repeat: string }, actor: Actor) {
   try {
-    if (await db.task.findUnique({ where: { repeatFromId: done.id }, select: { id: true } })) return;
+    if (await db.taskRepeat.findUnique({ where: { sourceId: done.id }, select: { nextId: true } })) return;
     const today = todayIn(reminderTimeZone());
     const due = nextDueDate(done.dueDate ? toDateOnly(done.dueDate) : today, done.repeat as "daily" | "weekly" | "monthly", today);
     const items = await db.checklistItem.findMany({ where: { taskId: done.id }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { text: true } });
-    await db.task.create({
+    await db.$transaction(async (tx) => {
+    const next = await tx.task.create({
       data: {
         projectId: done.projectId,
         title: done.title,
@@ -223,14 +224,16 @@ async function spawnNextRepeat(done: { id: string; projectId: string; title: str
         assigneeId: done.assigneeId,
         dueDate: parseDateOnly(due),
         repeat: done.repeat,
-        repeatFromId: done.id,
         position: Date.now(),
         checklist: { create: items.map((c, i) => ({ text: c.text, position: i })) },
         activities: { create: { actorId: actor.userId, field: "created", fromValue: "repeat", toValue: done.title, viaAi: !!actor.viaAi } },
       },
     });
+    // 同一個任務只會產生一次：sourceId 是主鍵，同時完成兩次時後到的這筆會失敗並整筆還原
+    await tx.taskRepeat.create({ data: { sourceId: done.id, nextId: next.id } });
+    });
   } catch (e) {
-    // 建立下一次失敗不能讓「標成完成」失敗（可能是 repeatFromId 同時被另一個請求搶先建立）
+    // 建立下一次失敗不能讓「標成完成」失敗（可能是另一個請求同時搶先建立了）
     console.error("[repeat] 建立下一次失敗", e);
   }
 }

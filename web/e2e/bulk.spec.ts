@@ -29,7 +29,7 @@ test.describe("批次 API", () => {
     expect(r.body).toEqual({ count: 2 });
     expect((await db.task.findMany({ where: { id: { in: [s.a, s.b] } } })).map((t) => t.status)).toEqual(["done", "done"]);
     expect(await db.taskActivity.count({ where: { taskId: { in: [s.a, s.b] }, field: "status", toValue: "done" } })).toBe(2);
-    expect(await db.task.count({ where: { repeatFromId: s.a } })).toBe(1); // 重複任務照常產生下一次
+    expect(await db.task.count({ where: { repeatedFrom: { sourceId: s.a } } })).toBe(1); // 重複任務照常產生下一次
     expect(await db.notification.count({ where: { userId: s.worker.id, type: "unblocked" } })).toBe(0); // 阿工自己做的，不通知自己
     expect((await db.task.findUniqueOrThrow({ where: { id: s.c } })).status).toBe("todo"); // 沒被選到的不動
   });

@@ -34,8 +34,7 @@ model User {
   apiTokens          ApiToken[]
   notifyChannels     NotifyChannel[]
   watching           TaskWatch[]
-  // 行事曆訂閱（iCal）用的私密代碼；null 表示沒開。知道網址的人就能看到你負責的任務標題與截止日
-  icsToken           String?         @unique
+  calendarFeed       CalendarFeed?
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
 }
@@ -91,8 +90,7 @@ model Task {
   position      Float          @default(0)
   // 重複：none｜daily｜weekly｜monthly。標成完成時自動建立下一次（截止日往後推）
   repeat        String         @default("none")
-  // 這個任務是由哪個重複任務完成後產生的（防止重新開啟再完成時重複產生）
-  repeatFromId  String?        @unique
+  repeatedFrom  TaskRepeat?
   projectId     String
   project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assigneeId    String?
@@ -403,4 +401,21 @@ model TaskWatch {
 
   @@id([taskId, userId])
   @@index([userId])
+}
+
+/// 行事曆訂閱（iCal）的私密代碼；沒有這筆資料就是沒開。知道網址的人就能看到你負責的任務標題與截止日。
+/// 放在獨立資料表（而不是 User 的唯一欄位），升級時 prisma db push 才不會因為「在既有資料表加唯一限制」而要求 --accept-data-loss
+model CalendarFeed {
+  userId    String   @id
+  token     String   @unique
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// 重複任務的「已產生下一次」紀錄：sourceId 是完成的那個任務，nextId 是自動建立的下一次。
+/// sourceId 是主鍵，所以同一個任務不會產生兩次（同樣放獨立資料表，理由同上）
+model TaskRepeat {
+  sourceId String @id
+  nextId   String @unique
+  next     Task   @relation(fields: [nextId], references: [id], onDelete: Cascade)
 }

@@ -37,7 +37,7 @@ test.describe("重複任務 API", () => {
     await db.comment.create({ data: { taskId: t.id, authorId: s.owner.id, body: "舊留言" } });
 
     expect((await patch(s.o, t.id, { status: "done" })).status).toBe(200);
-    const next = await db.task.findFirstOrThrow({ where: { repeatFromId: t.id }, include: { checklist: { orderBy: { position: "asc" } }, comments: true, activities: true } });
+    const next = await db.task.findFirstOrThrow({ where: { repeatedFrom: { sourceId: t.id } }, include: { checklist: { orderBy: { position: "asc" } }, comments: true, activities: true } });
     expect(next).toMatchObject({ title: "每週例會", description: "議程", priority: "high", assigneeId: s.owner.id, status: "todo", repeat: "weekly", projectId: s.P });
     expect(toDateOnly(next.dueDate!)).toBe(addDays(due, 7));
     expect(next.checklist.map((c) => [c.text, c.done])).toEqual([["訂會議室", false], ["寄議程", false]]);
@@ -52,25 +52,25 @@ test.describe("重複任務 API", () => {
     await patch(s.o, t.id, { status: "done" });
     await patch(s.o, t.id, { status: "todo" });
     await patch(s.o, t.id, { status: "done" });
-    expect(await db.task.count({ where: { repeatFromId: t.id } })).toBe(1);
+    expect(await db.task.count({ where: { repeatedFrom: { sourceId: t.id } } })).toBe(1);
 
     const once = await db.task.create({ data: { projectId: s.P, title: "一次性" } });
     await patch(s.o, once.id, { status: "done" });
-    expect(await db.task.count({ where: { repeatFromId: once.id } })).toBe(0);
+    expect(await db.task.count({ where: { repeatedFrom: { sourceId: once.id } } })).toBe(0);
     const off = await db.task.create({ data: { projectId: s.P, title: "取消重複", repeat: "daily" } });
     await patch(s.o, off.id, { repeat: "none", status: "done" });
-    expect(await db.task.count({ where: { repeatFromId: off.id } })).toBe(0);
+    expect(await db.task.count({ where: { repeatedFrom: { sourceId: off.id } } })).toBe(0);
   });
 
   test("沒有截止日：從今天算起；每月月底不漂移；很晚才完成會跳過錯過的週期", async () => {
     const s = await setup();
     const a = await db.task.create({ data: { projectId: s.P, title: "無截止日", repeat: "daily" } });
     await patch(s.o, a.id, { status: "done" });
-    expect(toDateOnly((await db.task.findFirstOrThrow({ where: { repeatFromId: a.id } })).dueDate!)).toBe(addDays(today(), 1));
+    expect(toDateOnly((await db.task.findFirstOrThrow({ where: { repeatedFrom: { sourceId: a.id } } })).dueDate!)).toBe(addDays(today(), 1));
 
     const late = await db.task.create({ data: { projectId: s.P, title: "逾期很久", repeat: "weekly", dueDate: parseDateOnly(addDays(today(), -20))! } });
     await patch(s.o, late.id, { status: "done" });
-    const d = toDateOnly((await db.task.findFirstOrThrow({ where: { repeatFromId: late.id } })).dueDate!);
+    const d = toDateOnly((await db.task.findFirstOrThrow({ where: { repeatedFrom: { sourceId: late.id } } })).dueDate!);
     expect(d >= today()).toBe(true);
     expect(d <= addDays(today(), 7)).toBe(true);
   });
@@ -85,7 +85,7 @@ test.describe("重複任務 API", () => {
     expect(await db.taskActivity.findFirst({ where: { taskId: t.id, field: "repeat" } })).toMatchObject({ fromValue: "none", toValue: "monthly" });
 
     await patch(s.o, t.id, { status: "done" });
-    const next = await db.task.findFirstOrThrow({ where: { repeatFromId: t.id } });
+    const next = await db.task.findFirstOrThrow({ where: { repeatedFrom: { sourceId: t.id } } });
     await api("DELETE", `/api/tasks/${t.id}`, { cookie: s.o });
     expect(await db.task.findUnique({ where: { id: next.id } })).not.toBeNull();
   });
