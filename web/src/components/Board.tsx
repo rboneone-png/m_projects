@@ -53,6 +53,11 @@ export default function Board({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [title, setTitle] = useState("");
+  // 批次選取模式
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkError, setBulkError] = useState("");
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // 篩選條件存在網址；關鍵字另外用本地狀態，打字時不會卡
   const filter = parseFilter(new URLSearchParams(searchParams.toString()));
@@ -70,6 +75,27 @@ export default function Board({
     if (!id || id === beforeId) return;
     await fetch(`/api/tasks/${id}/move`, { method: "POST", body: JSON.stringify({ status, beforeId }) });
     router.refresh();
+  };
+
+  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const exitSelect = () => {
+    setSelecting(false);
+    setSelected([]);
+    setBulkError("");
+  };
+  const bulk = async (body: object) => {
+    setBulkError("");
+    setBulkBusy(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/tasks/bulk`, { method: "POST", body: JSON.stringify({ taskIds: selected, ...body }) });
+      if (!res.ok) return setBulkError((await res.json().catch(() => ({}))).error ?? "批次操作失敗");
+      setSelected([]);
+      router.refresh();
+    } catch {
+      setBulkError("網路錯誤，請再試一次");
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   return (
@@ -152,6 +178,45 @@ export default function Board({
         )}
       </div>
 
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <button onClick={() => (selecting ? exitSelect() : setSelecting(true))} aria-pressed={selecting} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">
+            {selecting ? "✕ 結束選取" : "☑ 選取多個"}
+          </button>
+          {selecting && (
+            <>
+              <span data-testid="selected-count">已選 {selected.length} 個</span>
+              <button onClick={() => setSelected(tasks.map((t) => t.id))} className="text-slate-500 hover:text-slate-900">全選目前顯示的</button>
+              {selected.length > 0 && (
+                <>
+                  <select aria-label="批次改狀態" disabled={bulkBusy} value="" onChange={(e) => e.target.value && bulk({ patch: { status: e.target.value } })} className={select}>
+                    <option value="">改狀態…</option>
+                    {COLUMNS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                  </select>
+                  <select aria-label="批次改優先級" disabled={bulkBusy} value="" onChange={(e) => e.target.value && bulk({ patch: { priority: e.target.value } })} className={select}>
+                    <option value="">改優先級…</option>
+                    {Object.entries(PRIORITY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <select aria-label="批次改負責人" disabled={bulkBusy} value="" onChange={(e) => e.target.value && bulk({ patch: { assigneeId: e.target.value === "none" ? null : e.target.value } })} className={select}>
+                    <option value="">改負責人…</option>
+                    <option value="none">（未指派）</option>
+                    {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                  <button
+                    disabled={bulkBusy}
+                    onClick={() => confirm(`刪除選取的 ${selected.length} 個任務？留言與附件也會一併刪除，無法復原。`) && bulk({ delete: true })}
+                    className="rounded border border-red-200 px-2 py-1 text-red-600 hover:bg-red-50"
+                  >
+                    刪除
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          {bulkError && <span role="alert" className="text-red-600">⚠️ {bulkError}</span>}
+        </div>
+      )}
+
       <div className="grid gap-4 md:grid-cols-3">
         {COLUMNS.map((col) => (
           <div
@@ -171,7 +236,7 @@ export default function Board({
                   return (
                     <div
                       key={t.id}
-                      draggable={canEdit}
+                      draggable={canEdit && !selecting}
                       data-testid="card"
                       onDragStart={(e) => e.dataTransfer.setData("id", t.id)}
                       onDragOver={(e) => canEdit && e.preventDefault()}
@@ -180,9 +245,10 @@ export default function Board({
                         e.stopPropagation(); // 放在卡片上＝插到這張前面；放在欄位空白處才是放最下面
                         move(e.dataTransfer.getData("id"), col.key, t.id);
                       }}
-                      className={`rounded border bg-white p-3 shadow-sm ${canEdit ? "cursor-grab" : ""}`}
+                      className={`rounded border bg-white p-3 shadow-sm ${canEdit && !selecting ? "cursor-grab" : ""} ${selected.includes(t.id) ? "ring-2 ring-blue-400" : ""}`}
                     >
                       <div className="flex items-start justify-between gap-1">
+                        {selecting && <input type="checkbox" aria-label={`選取「${t.title}」`} checked={selected.includes(t.id)} onChange={() => toggle(t.id)} className="mt-1 shrink-0" />}
                         <Link
                           href={`/projects/${projectId}/tasks/${t.id}`}
                           draggable={false}
@@ -190,7 +256,7 @@ export default function Board({
                         >
                           {t.title}
                         </Link>
-                        {canEdit && (
+                        {canEdit && !selecting && (
                           <span className="flex shrink-0 text-xs text-slate-400">
                             <button aria-label={`上移「${t.title}」`} disabled={i === 0} onClick={() => move(t.id, col.key, colTasks[i - 1].id)} className="px-1 hover:text-slate-900 disabled:opacity-30">▲</button>
                             <button aria-label={`下移「${t.title}」`} disabled={i === colTasks.length - 1} onClick={() => move(t.id, col.key, colTasks[i + 2]?.id ?? null)} className="px-1 hover:text-slate-900 disabled:opacity-30">▼</button>

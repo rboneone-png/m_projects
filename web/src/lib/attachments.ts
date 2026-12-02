@@ -75,7 +75,7 @@ export async function deleteAttachment(id: string, actor: Actor) {
 }
 
 /** 刪除任務／專案前先取出檔案位置，刪除資料後再清檔案（資料庫用 cascade 刪紀錄） */
-export async function attachmentKeys(where: { taskId: string } | { task: { projectId: string } }) {
+export async function attachmentKeys(where: { taskId: string | { in: string[] } } | { task: { projectId: string } }) {
   return (await db.attachment.findMany({ where, select: { storageKey: true } })).map((a) => a.storageKey);
 }
 
