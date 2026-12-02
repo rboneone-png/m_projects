@@ -38,6 +38,7 @@ COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY prisma/schema.prisma ./prisma/schema.prisma
 COPY docker-entrypoint.sh ./
+COPY scripts ./scripts
 # Windows 的 Git 預設會把文字檔換成 CRLF，shell 腳本帶 CR 會變成 "not found" 而一直重啟：這裡一律去掉
 RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh
 RUN mkdir -p /data && chown -R node:node /data /app
