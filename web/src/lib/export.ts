@@ -1,0 +1,82 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { toDateOnly } from "@/lib/dates";
+
+const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成" };
+const PRIORITY: Record<string, string> = { low: "低", medium: "中", high: "高" };
+
+/** CSV 儲存格：加引號跳脫；開頭是 = + - @ 時加單引號，避免在 Excel 被當成公式執行 */
+export function csvCell(v: string | number | null | undefined): string {
+  let s = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export const toCsv = (rows: (string | number | null)[][]) => "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+
+const iso = (d: Date) => d.toISOString();
+
+export async function loadProjectForExport(projectId: string) {
+  return db.project.findUniqueOrThrow({
+    where: { id: projectId },
+    include: {
+      members: { include: { user: { select: { name: true, email: true } } }, orderBy: { createdAt: "asc" } },
+      tasks: {
+        orderBy: { createdAt: "asc" },
+        include: {
+          assignee: { select: { name: true } },
+          checklist: { orderBy: { position: "asc" } },
+          comments: { orderBy: { createdAt: "asc" }, include: { author: { select: { name: true } } } },
+          attachments: { select: { filename: true, size: true } },
+        },
+      },
+    },
+  });
+}
+type Loaded = Awaited<ReturnType<typeof loadProjectForExport>>;
+
+export function tasksCsv(p: Loaded) {
+  const rows: (string | number | null)[][] = [["標題", "狀態", "優先級", "負責人", "截止日", "檢查清單", "留言數", "附件數", "建立時間", "描述"]];
+  for (const t of p.tasks) {
+    rows.push([
+      t.title,
+      STATUS[t.status] ?? t.status,
+      PRIORITY[t.priority] ?? t.priority,
+      t.assignee?.name ?? "",
+      t.dueDate ? toDateOnly(t.dueDate) : "",
+      t.checklist.length ? `${t.checklist.filter((c) => c.done).length}/${t.checklist.length}` : "",
+      t.comments.length,
+      t.attachments.length,
+      iso(t.createdAt),
+      t.description,
+    ]);
+  }
+  return toCsv(rows);
+}
+
+/** 專案備份：任務、留言、檢查清單、成員（不含附件檔案與 Email 以外的帳號資料） */
+export function projectJson(p: Loaded) {
+  return JSON.stringify(
+    {
+      format: "m-projects-export",
+      version: 1,
+      exportedAt: iso(new Date()),
+      project: { name: p.name, description: p.description, createdAt: iso(p.createdAt) },
+      members: p.members.map((m) => ({ name: m.user.name, email: m.user.email, role: m.role })),
+      tasks: p.tasks.map((t) => ({
+        title: t.title,
+        description: t.description,
+        status: t.status,
+        priority: t.priority,
+        assignee: t.assignee?.name ?? null,
+        dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
+        createdAt: iso(t.createdAt),
+        checklist: t.checklist.map((c) => ({ text: c.text, done: c.done })),
+        comments: t.comments.map((c) => ({ author: c.author?.name ?? null, body: c.body, createdAt: iso(c.createdAt) })),
+        attachments: t.attachments.map((a) => ({ filename: a.filename, size: a.size })),
+      })),
+    },
+    null,
+    2,
+  );
+}
