@@ -43,6 +43,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         priority: task.priority,
         assigneeId: task.assigneeId,
         dueDate: task.dueDate ? toDateOnly(task.dueDate) : null,
+        repeat: task.repeat,
         createdAt: task.createdAt.toISOString(),
       }}
       attachments={task.attachments.map((a) => ({

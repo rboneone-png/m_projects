@@ -68,6 +68,7 @@ export function projectJson(p: Loaded) {
         description: t.description,
         status: t.status,
         priority: t.priority,
+        repeat: t.repeat,
         assignee: t.assignee?.name ?? null,
         dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
         createdAt: iso(t.createdAt),

@@ -38,6 +38,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     assignee: t.assignee?.name ?? null,
     assigneeId: t.assigneeId,
     dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
+    repeat: t.repeat,
     commentCount: t._count.comments,
     attachmentCount: t._count.attachments,
     checklist: { done: t.checklist.filter((c) => c.done).length, total: t.checklist.length },
