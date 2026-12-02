@@ -7,16 +7,16 @@ export type TokenType = "signup" | "reset" | "change_email";
 const TTL_MS: Record<TokenType, number> = { signup: 24 * 3600_000, reset: 3600_000, change_email: 24 * 3600_000 };
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-type IssueOpts = { email: string; name?: string; userId?: string };
+type IssueOpts = { email: string; name?: string; userId?: string; ttlMs?: number };
 
 /** 發新 token，並作廢同類型的舊 token（change_email 以帳號為單位，其他以 Email 為單位） */
-async function issue(type: TokenType, { email, name, userId }: IssueOpts) {
+async function issue(type: TokenType, { email, name, userId, ttlMs }: IssueOpts) {
   const token = randomBytes(32).toString("base64url");
   const old = type === "change_email" ? { userId, type, usedAt: null } : { email, type, usedAt: null };
   await db.$transaction([
     db.emailToken.deleteMany({ where: old }),
     db.emailToken.create({
-      data: { tokenHash: sha256(token), type, email, name, userId, expiresAt: new Date(Date.now() + TTL_MS[type]) },
+      data: { tokenHash: sha256(token), type, email, name, userId, expiresAt: new Date(Date.now() + (ttlMs ?? TTL_MS[type])) },
     }),
   ]);
   return token;
@@ -24,6 +24,25 @@ async function issue(type: TokenType, { email, name, userId }: IssueOpts) {
 
 const setPasswordLink = (token: string) => appUrl(`/set-password?token=${encodeURIComponent(token)}`);
 const NOT_YOU = "如果不是你本人操作，請立即用「忘記密碼」重設密碼。";
+
+/**
+ * 管理者產生連結（寄信不通時，管理者自己把連結傳給對方）：
+ * - 邀請：建立新帳號的設定密碼連結，3 天內有效；同一 Email 重新產生會讓舊連結失效
+ * - 重設：幫既有使用者重設密碼，24 小時內有效；連結綁定帳號 ID（和寄信的重設連結同一套檢查）
+ * 都只能使用一次，且資料庫只存雜湊。
+ */
+export const INVITE_TTL_MS = 3 * 24 * 3600_000;
+export const ADMIN_RESET_TTL_MS = 24 * 3600_000;
+
+export async function createInviteLink(email: string, name: string) {
+  const token = await issue("signup", { email, name, ttlMs: INVITE_TTL_MS });
+  return { link: setPasswordLink(token), expiresAt: new Date(Date.now() + INVITE_TTL_MS) };
+}
+
+export async function createAdminResetLink(user: { id: string; email: string }) {
+  const token = await issue("reset", { email: user.email, userId: user.id, ttlMs: ADMIN_RESET_TTL_MS });
+  return { link: setPasswordLink(token), expiresAt: new Date(Date.now() + ADMIN_RESET_TTL_MS) };
+}
 
 export async function sendSignupEmail(email: string, name: string) {
   const token = await issue("signup", { email, name });

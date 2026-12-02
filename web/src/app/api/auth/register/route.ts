@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { readJson, str } from "@/lib/api";
 import { sendResetEmail, sendSignupEmail } from "@/lib/emailTokens";
 import { allowAttempt, clientIp, RULES, waitMessage } from "@/lib/rateLimit";
+import { isRegistrationOpen, REGISTRATION_CLOSED_MESSAGE } from "@/lib/registration";
 
 const tooMany = (s: number) =>
   NextResponse.json({ error: waitMessage(s) }, { status: 429, headers: { "Retry-After": String(s) } });
@@ -12,6 +13,7 @@ const tooMany = (s: number) =>
  * 不論 Email 是否已註冊都回同一個訊息，不洩漏帳號是否存在。
  */
 export async function POST(req: Request) {
+  if (!(await isRegistrationOpen())) return NextResponse.json({ error: REGISTRATION_CLOSED_MESSAGE }, { status: 403 });
   const ip = clientIp(req);
   if (ip) {
     const wait = await allowAttempt(`register:ip:${ip}`, RULES.registerIp);

@@ -99,6 +99,27 @@ test.describe("Google 登入", () => {
     expect(last.nonce.length).toBeGreaterThan(10);
   });
 
+  test("不開放自行註冊：Google 不能建立新帳號；已連結的人照常登入；重新開放後可以", async () => {
+    const known = googleUser();
+    const first = await googleFlow(known);
+    expect(first.session).toBeTruthy();
+
+    await db.setting.upsert({ where: { key: "auth.registration" }, create: { key: "auth.registration", value: "closed" }, update: { value: "closed" } });
+    try {
+      const stranger = googleUser();
+      const r = await googleFlow(stranger);
+      expect(r.session).toBeUndefined();
+      expect(r.location.pathname + r.location.search).toBe("/login?error=google_registration_closed");
+      expect(await db.user.count({ where: { email: stranger.email } })).toBe(0);
+
+      const again = await googleFlow(known); // 已連結的帳號不受影響
+      expect((await me(again.session!)).email).toBe(known.email);
+    } finally {
+      await db.setting.delete({ where: { key: "auth.registration" } });
+    }
+    expect((await googleFlow(googleUser())).session).toBeTruthy();
+  });
+
   test("Email 已有密碼帳號 → 不自動合併", async () => {
     const existing = await createUser();
     const r = await googleFlow(googleUser({ email: existing.email }));

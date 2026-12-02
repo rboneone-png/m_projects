@@ -9,15 +9,19 @@ const GOOGLE_ERRORS: Record<string, string> = {
   google_unverified: "這個 Google 帳號的 Email 尚未驗證。",
   google_email_exists: "這個 Email 已經有帳號。請先用密碼登入，再到「帳號設定」連結 Google。",
   google_not_configured: "尚未設定 Google 登入。",
+  google_registration_closed: "目前不開放自行註冊，請聯絡網站管理者取得邀請連結。",
 };
 
 /** 登入／註冊（第一步：寄驗證信）／忘記密碼 共用表單 */
 export default function AuthForm({
   mode,
   googleEnabled = false,
+  canRegister = true,
 }: {
   mode: "login" | "register" | "forgot";
   googleEnabled?: boolean;
+  /** 不開放自行註冊時，登入頁不顯示「註冊新帳號」 */
+  canRegister?: boolean;
 }) {
   const router = useRouter();
   const search = useSearchParams();
@@ -78,7 +82,9 @@ export default function AuthForm({
         <input name="password" type="password" required placeholder="密碼" autoComplete="current-password" className="w-full rounded border px-3 py-2" />
       )}
       {mode === "register" && <p className="text-xs text-slate-500">我們會寄一封驗證信，點連結後再設定密碼。</p>}
-      {mode === "forgot" && <p className="text-xs text-slate-500">輸入註冊的 Email，我們會寄出重設密碼的連結。</p>}
+      {mode === "forgot" && (
+        <p className="text-xs text-slate-500">輸入註冊的 Email，我們會寄出重設密碼的連結。收不到信的話，請聯絡網站管理者幫你產生重設連結。</p>
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <button disabled={loading} className="w-full rounded bg-slate-900 py-2 text-white disabled:opacity-50">
         {{ login: "登入", register: "寄出驗證信", forgot: "寄出重設連結" }[mode]}
@@ -87,7 +93,7 @@ export default function AuthForm({
         {mode === "login" ? (
           <>
             <Link href="/forgot" className="underline">忘記密碼？</Link>
-            <Link href="/register" className="underline">註冊新帳號</Link>
+            {canRegister ? <Link href="/register" className="underline">註冊新帳號</Link> : <span />}
           </>
         ) : (
           <Link href="/login" className="mx-auto underline">回到登入</Link>

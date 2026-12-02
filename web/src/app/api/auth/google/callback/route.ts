@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { createSession, getCurrentUser } from "@/lib/auth";
 import { appUrl } from "@/lib/mail";
 import { notifyGoogleLinked } from "@/lib/emailTokens";
+import { isRegistrationOpen } from "@/lib/registration";
 import { decodeState, exchangeCode, GoogleError, googleConfig, OAUTH_COOKIE, type OAuthState } from "@/lib/google";
 
 const sameString = (a: string, b: string) => {
@@ -80,6 +81,8 @@ async function login(s: OAuthState, profile: Profile, linked: Linked, fail: Fail
     // 不自動合併既有帳號：避免控制同 Email 的 Google 帳號就能接管密碼帳號。
     // 請使用者先用密碼登入，再到帳號設定連結 Google。
     if (await db.user.findUnique({ where: { email: profile.email }, select: { id: true } })) return fail("email_exists");
+    // 不開放自行註冊時，Google 也不能建立新帳號
+    if (!(await isRegistrationOpen())) return fail("registration_closed");
     try {
       const user = await db.user.create({
         data: {
