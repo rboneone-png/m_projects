@@ -3,6 +3,9 @@ import { z } from "zod/v4";
 import { db, STATUSES } from "@/lib/db";
 import { parseDateOnly, toDateOnly } from "@/lib/dates";
 import { assertMember } from "@/lib/permissions";
+import { nextDueDate, REPEATS } from "@/lib/recurrence";
+import { reminderTimeZone } from "@/lib/reminders";
+import { todayIn } from "@/lib/dates";
 import { notifyAssigned, notifyStatus } from "@/lib/notifications";
 
 export const PRIORITIES = ["low", "medium", "high"] as const;
@@ -14,6 +17,7 @@ export const TaskPatch = z
     title: z.string().trim().min(1, "標題不能是空的").max(LIMITS.title, `標題最多 ${LIMITS.title} 字`),
     description: z.string().max(LIMITS.description, `描述最多 ${LIMITS.description} 字`),
     status: z.enum(STATUSES),
+    repeat: z.enum(REPEATS),
     priority: z.enum(PRIORITIES),
     assigneeId: z.string().min(1).nullable(),
     dueDate: z.string().nullable(), // "YYYY-MM-DD"
@@ -69,7 +73,7 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
   const changes: { field: string; fromValue: string | null; toValue: string | null }[] = [];
   const change = (field: string, from: string | null, to: string | null) => changes.push({ field, fromValue: from, toValue: to });
 
-  for (const f of ["title", "description", "status", "priority"] as const) {
+  for (const f of ["title", "description", "status", "priority", "repeat"] as const) {
     const v = patch[f];
     if (v !== undefined && v !== task[f]) {
       data[f] = v;
@@ -106,6 +110,8 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
       data: changes.map((c) => ({ ...c, taskId, actorId: actor.userId, viaAi: !!actor.viaAi })),
     }),
   ]);
+
+  if (data.status === "done" && updated.repeat !== "none") await spawnNextRepeat(updated, actor);
 
   // 通知：新負責人收到「指派」；否則負責人收到「狀態變更」（同時發生時只發指派，避免重複）
   const who = { id: actor.userId, name: actor.name };
@@ -160,4 +166,32 @@ export async function moveTask(taskId: string, to: { status: (typeof STATUSES)[n
     .map((id, i) => ({ id, position: base + i }))
     .filter((w) => w.id === taskId || current.get(w.id) !== w.position);
   await db.$transaction(writes.map((w) => db.task.update({ where: { id: w.id }, data: { position: w.position }, select: { id: true } })));
+}
+
+/** 重複任務完成 → 建立下一次（複製標題、描述、優先級、負責人、重複設定與檢查清單；截止日往後推）。同一個任務只會產生一次。 */
+async function spawnNextRepeat(done: { id: string; projectId: string; title: string; description: string; priority: string; assigneeId: string | null; dueDate: Date | null; repeat: string }, actor: Actor) {
+  try {
+    if (await db.task.findUnique({ where: { repeatFromId: done.id }, select: { id: true } })) return;
+    const today = todayIn(reminderTimeZone());
+    const due = nextDueDate(done.dueDate ? toDateOnly(done.dueDate) : today, done.repeat as "daily" | "weekly" | "monthly", today);
+    const items = await db.checklistItem.findMany({ where: { taskId: done.id }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { text: true } });
+    await db.task.create({
+      data: {
+        projectId: done.projectId,
+        title: done.title,
+        description: done.description,
+        priority: done.priority,
+        assigneeId: done.assigneeId,
+        dueDate: parseDateOnly(due),
+        repeat: done.repeat,
+        repeatFromId: done.id,
+        position: Date.now(),
+        checklist: { create: items.map((c, i) => ({ text: c.text, position: i })) },
+        activities: { create: { actorId: actor.userId, field: "created", fromValue: "repeat", toValue: done.title, viaAi: !!actor.viaAi } },
+      },
+    });
+  } catch (e) {
+    // 建立下一次失敗不能讓「標成完成」失敗（可能是 repeatFromId 同時被另一個請求搶先建立）
+    console.error("[repeat] 建立下一次失敗", e);
+  }
 }

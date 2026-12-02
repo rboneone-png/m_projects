@@ -13,6 +13,7 @@ type Task = {
   assignee: string | null;
   assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
+  repeat: string;
   commentCount: number;
   attachmentCount: number;
   checklist: { done: number; total: number };
@@ -199,6 +200,7 @@ export default function Board({
                             ☑ {t.checklist.done}/{t.checklist.total}
                           </span>
                         )}
+                        {t.repeat !== "none" && <span className="text-slate-500" title="重複任務" data-testid="card-repeat">🔁</span>}
                         {t.dueDate && (
                           <span className={overdue ? "text-red-600" : "text-slate-500"}>
                             {t.dueDate}

@@ -85,6 +85,10 @@ model Task {
   updatedAt     DateTime       @updatedAt
   // 同一欄裡的排序（小的在上）；新任務與換欄的任務放最下面，拖曳時重新編號
   position      Float          @default(0)
+  // 重複：none｜daily｜weekly｜monthly。標成完成時自動建立下一次（截止日往後推）
+  repeat        String         @default("none")
+  // 這個任務是由哪個重複任務完成後產生的（防止重新開啟再完成時重複產生）
+  repeatFromId  String?        @unique
   projectId     String
   project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assigneeId    String?

@@ -8,6 +8,7 @@ import LocalTime from "./LocalTime";
 import Checklist, { type ChecklistItem } from "./Checklist";
 import Attachments, { type AttachmentItem } from "./Attachments";
 import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
+import { REPEATS, REPEAT_LABEL } from "@/lib/recurrence";
 import { decodeMentions, encodeMentions } from "@/lib/mentions";
 
 type Task = {
@@ -18,6 +19,7 @@ type Task = {
   priority: string;
   assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
+  repeat: string;
   createdAt: string;
 };
 type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean };
@@ -32,7 +34,9 @@ function describe(a: Activity) {
   const q = (v: string | null) => `「${v ?? ""}」`;
   switch (a.field) {
     case "created":
-      return "建立了任務";
+      return a.from === "repeat" ? "完成上一次後自動建立了這個重複任務" : "建立了任務";
+    case "repeat":
+      return `把重複設定從「${REPEAT_LABEL[(a.from ?? "none") as keyof typeof REPEAT_LABEL] ?? a.from}」改成「${REPEAT_LABEL[(a.to ?? "none") as keyof typeof REPEAT_LABEL] ?? a.to}」`;
     case "title":
       return `把標題從${q(a.from)}改成${q(a.to)}`;
     case "description":
@@ -313,6 +317,13 @@ export default function TaskDetail(props: {
                 onChange={(e) => patch({ dueDate: e.target.value || null })}
                 className={field}
               />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-500">重複</span>
+              <select disabled={!canEdit || busy} value={task.repeat} onChange={(e) => patch({ repeat: e.target.value })} className={field}>
+                {REPEATS.map((k) => <option key={k} value={k}>{REPEAT_LABEL[k]}</option>)}
+              </select>
+              {task.repeat !== "none" && <span className="block text-xs text-slate-400">標成「完成」時，會自動建立下一次（截止日往後推）</span>}
             </label>
             {canEdit && (
               <button
