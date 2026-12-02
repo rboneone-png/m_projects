@@ -7,6 +7,7 @@ import { isAdmin } from "@/lib/admin";
 import AccountSettings from "@/components/AccountSettings";
 import ApiTokens from "@/components/ApiTokens";
 import { listApiTokens } from "@/lib/apiTokens";
+import CalendarFeed from "@/components/CalendarFeed";
 import NotifyChannels from "@/components/NotifyChannels";
 import { listChannels } from "@/lib/channels";
 import { appUrl } from "@/lib/mail";
@@ -18,7 +19,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/settings");
   const [row, google, tokens, channels] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true } }),
+    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true, icsToken: true } }),
     db.oAuthAccount.findFirst({ where: { userId: user.id, provider: "google" }, select: { email: true } }),
     listApiTokens(user.id),
     listChannels(user.id),
@@ -49,6 +50,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       />
       <div className="mx-auto mt-6 max-w-lg">
         <NotifyChannels initial={channels.map((c) => ({ ...c, lastOkAt: c.lastOkAt?.toISOString() ?? null }))} />
+      </div>
+      <div className="mx-auto mt-6 max-w-lg">
+        <CalendarFeed initialPath={row.icsToken ? `/api/calendar/${row.icsToken}.ics` : null} />
       </div>
       <div className="mx-auto mt-6 max-w-lg">
         <ApiTokens
