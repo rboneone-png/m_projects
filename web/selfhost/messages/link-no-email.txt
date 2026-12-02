@@ -1,0 +1,1 @@
+沒有輸入 Email。請重新執行 create-link.bat。

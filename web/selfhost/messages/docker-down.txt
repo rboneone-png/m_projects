@@ -1,0 +1,2 @@
+[錯誤] Docker Desktop 沒有在執行。
+請先打開 Docker Desktop，等左下角顯示 Engine running 再試一次。
