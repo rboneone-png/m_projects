@@ -32,6 +32,7 @@ model User {
   aiDailyLimit       Int?
   aiUsage            AiUsage[]
   apiTokens          ApiToken[]
+  notifyChannels     NotifyChannel[]
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
 }
@@ -321,6 +322,26 @@ model ApiToken {
   scope      String // read 唯讀｜write 可修改（仍受使用者在各專案的角色限制）
   createdAt  DateTime  @default(now())
   lastUsedAt DateTime?
+
+  @@index([userId])
+}
+
+/// 外部通知管道：站內通知同時轉發到 Discord／Slack／LINE／自訂 Webhook。
+/// url 與 token 是機密（Webhook 網址本身就等於密碼），只存在伺服器，不會回傳給瀏覽器。
+model NotifyChannel {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String // discord | slack | line | generic
+  name       String
+  url        String // line 不用（固定 LINE API）
+  token      String? // line：Channel access token；generic：選填，以 Bearer 帶上
+  target     String? // line：收件者的 LINE userId
+  enabled    Boolean   @default(true)
+  failCount  Int       @default(0) // 連續失敗次數，達上限自動停用
+  lastOkAt   DateTime?
+  lastError  String?
+  createdAt  DateTime  @default(now())
 
   @@index([userId])
 }

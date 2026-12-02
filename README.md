@@ -188,6 +188,24 @@ web/
 - **看板拖曳排序**：卡片可拖到另一張卡片前面（插入）、或拖到欄位空白處（放最下面）；每張卡片右上角也有 ▲▼ 按鈕（手機沒辦法拖曳時用）。同欄調整順序不記活動，換欄照一般的狀態變更記錄並通知。順序存在 `Task.position`（API：`POST /api/tasks/:id/move`，body `{status, beforeId?}`，需要編輯權限）
 - **🗓️ 行事曆**（`/projects/:id/calendar`）：月曆顯示每天到期的任務（點了進任務詳情，逾期紅字、完成劃線），左右箭頭換月，下方列出「未排期」（沒有截止日、還沒完成）的任務；所有成員都能看
 
+## 外部通知（Discord／Slack／LINE／Webhook）
+
+站內的每一則通知（指派、留言、@提及、到期提醒、週報、風險提醒…）可以同時轉發到外部，Email 寄不出去時很好用。到「帳號設定」→「外部通知」新增管道，按「傳測試訊息」確認有收到：
+
+| 種類 | 要填什麼 |
+|---|---|
+| Discord | 頻道的 Webhook 網址（`https://discord.com/api/webhooks/…`）；訊息不會觸發 @everyone |
+| Slack | Incoming Webhook 網址（`https://hooks.slack.com/services/…`） |
+| LINE | Messaging API 的 Channel access token ＋ 你的 LINE userId（要先加該官方帳號為好友）。LINE Notify 已停止服務，所以用 Messaging API |
+| 自訂 Webhook | 任何 https 網址；我們 POST JSON `{type, message, link, actor, createdAt, text}`，可選填 Bearer 金鑰 |
+
+- 每人最多 5 個管道；網址與金鑰存在伺服器，儲存後**不會再顯示**（Webhook 網址等同密碼）
+- 通知內容（含任務標題）會送到對方的服務，請只填你信任的目標
+- 安全：網址只准公開的 `https`（擋內網、本機、自訂連接埠、帳密；連線前還會檢查解析出來的 IP），不跟隨轉址，5 秒逾時
+- 連續失敗 10 次會自動停用（列表會標示「已停用」與原因），測試成功後自動恢復
+- API：`GET/POST /api/account/channels`、`DELETE /api/account/channels/:id`、`POST /api/account/channels/:id/test`
+- 測試用環境變數：`WEBHOOK_ALLOW_PRIVATE=1`（允許 http 與本機）、`LINE_PUSH_URL`（LINE API 位址）。正式環境不要設
+
 ## 專案設定與每日風險提醒
 
 - **專案設定**（專案頁「⚙️ 設定」，只有擁有者）：改專案名稱（最多 100 字）、描述（最多 1000 字）；刪除專案要輸入專案名稱確認（會一併刪除任務、留言、附件、AI 對話與週報，無法復原）

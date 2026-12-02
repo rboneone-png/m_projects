@@ -7,6 +7,8 @@ import { isAdmin } from "@/lib/admin";
 import AccountSettings from "@/components/AccountSettings";
 import ApiTokens from "@/components/ApiTokens";
 import { listApiTokens } from "@/lib/apiTokens";
+import NotifyChannels from "@/components/NotifyChannels";
+import { listChannels } from "@/lib/channels";
 import { appUrl } from "@/lib/mail";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +17,11 @@ export const metadata = { title: "帳號設定" };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/settings");
-  const [row, google, tokens] = await Promise.all([
+  const [row, google, tokens, channels] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true } }),
     db.oAuthAccount.findFirst({ where: { userId: user.id, provider: "google" }, select: { email: true } }),
     listApiTokens(user.id),
+    listChannels(user.id),
   ]);
   let endpoint: string;
   try {
@@ -44,6 +47,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         googleEnabled={isGoogleEnabled()}
         googleStatus={(await searchParams).google ?? null}
       />
+      <div className="mx-auto mt-6 max-w-lg">
+        <NotifyChannels initial={channels.map((c) => ({ ...c, lastOkAt: c.lastOkAt?.toISOString() ?? null }))} />
+      </div>
       <div className="mx-auto mt-6 max-w-lg">
         <ApiTokens
           initial={tokens.map((t) => ({ ...t, createdAt: t.createdAt.toISOString(), lastUsedAt: t.lastUsedAt?.toISOString() ?? null }))}

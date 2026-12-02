@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { appUrl, sendMailInBackground } from "@/lib/mail";
+import { forwardToChannels } from "@/lib/channels";
 import { mentionIds, mentionsToPlain } from "@/lib/mentions";
 
 export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed" | "mention" | "due_soon" | "overdue" | "report" | "risk";
@@ -40,6 +41,9 @@ export async function notify(recipientIds: (string | null | undefined)[], n: Inp
         link: n.link,
       })),
     });
+
+    // 轉發到使用者設定的 Discord／Slack／LINE／Webhook（背景進行，不拖慢主要操作）
+    void forwardToChannels(members.map((m) => m.userId), { type: n.type, message: n.message, link: n.link, actor: n.actor.name, at: new Date().toISOString() });
 
     for (const m of members) {
       if (!m.user.emailNotifications) continue;
