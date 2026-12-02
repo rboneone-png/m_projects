@@ -52,6 +52,7 @@ export async function createTask(
       title: p.title!,
       description: p.description ?? "",
       priority: p.priority ?? "medium",
+      position: Date.now(),
       assigneeId: p.assigneeId ?? null,
       dueDate: parseDue(p.dueDate) ?? null,
       activities: { create: { actorId: actor.userId, field: "created", toValue: p.title, viaAi: !!actor.viaAi } },
@@ -72,6 +73,7 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
     const v = patch[f];
     if (v !== undefined && v !== task[f]) {
       data[f] = v;
+      if (f === "status") data.position = Date.now(); // 換欄就放到新欄最下面
       // 描述可能很長，活動紀錄只記「已修改」
       change(f, f === "description" ? null : task[f], f === "description" ? null : v);
     }
@@ -132,4 +134,30 @@ export async function getTaskDetail(taskId: string) {
       },
     },
   });
+}
+
+/**
+ * 看板拖曳：把任務移到某一欄，並放在 beforeId 這張卡片的前面（沒給或找不到就放最下面）。
+ * 換欄會照一般的狀態變更記錄活動與通知；同一欄內調整順序不記活動。呼叫前需已確認編輯權限。
+ */
+export async function moveTask(taskId: string, to: { status: (typeof STATUSES)[number]; beforeId?: string | null }, actor: Actor) {
+  const task = await db.task.findUniqueOrThrow({ where: { id: taskId }, select: { id: true, projectId: true, status: true } });
+  if (to.status !== task.status) await updateTask(taskId, { status: to.status }, actor);
+
+  const column = await db.task.findMany({
+    where: { projectId: task.projectId, status: to.status, id: { not: taskId } },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, position: true },
+  });
+  const at = to.beforeId ? column.findIndex((t) => t.id === to.beforeId) : -1;
+  const order = [...column.map((t) => t.id)];
+  order.splice(at === -1 ? order.length : at, 0, taskId);
+
+  // 以現在時間為基準重新編號，之後新增的任務（用當下時間）一定排在後面
+  const base = Date.now() - order.length;
+  const current = new Map(column.map((t) => [t.id, t.position]));
+  const writes = order
+    .map((id, i) => ({ id, position: base + i }))
+    .filter((w) => w.id === taskId || current.get(w.id) !== w.position);
+  await db.$transaction(writes.map((w) => db.task.update({ where: { id: w.id }, data: { position: w.position }, select: { id: true } })));
 }

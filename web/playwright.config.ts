@@ -14,6 +14,7 @@ export const TRUSTED_IP_APP = "http://localhost:3125";
 process.env.DATABASE_URL = `file:${TMP}/test.db`;
 process.env.MAIL_DEV_OUTBOX = `${TMP}/outbox.jsonl`;
 process.env.MOCK_LOG = `${TMP}/mock.log`;
+process.env.MOCK_WEBHOOK_LOG = `${TMP}/webhook.log`;
 
 const appEnv = {
   DATABASE_URL: process.env.DATABASE_URL,
@@ -33,6 +34,9 @@ const appEnv = {
   ADMIN_EMAILS: "admin-e2e@example.com",
   AI_DEFAULT_DAILY_LIMIT: "1000",
   REPORT_MAX_PER_HOUR: "2",
+  // 外部通知：測試時允許連到本機的模擬接收端；LINE 也指向模擬端
+  WEBHOOK_ALLOW_PRIVATE: "1",
+  LINE_PUSH_URL: "http://localhost:4014/line/push",
   UPLOAD_DIR: path.resolve("e2e/.tmp/uploads"),
   UPLOAD_MAX_MB: "1",
   // 自動週報：測試時每天、任何時間都可以產生（由測試呼叫排程端點觸發）
@@ -57,6 +61,12 @@ export default defineConfig({
       command: "node e2e/mock-claude.mjs",
       url: "http://localhost:4010",
       env: { MOCK_PORT: "4010", MOCK_LOG: process.env.MOCK_LOG },
+      stderr,
+    },
+    {
+      command: "node e2e/mock-webhook.mjs",
+      url: "http://localhost:4014/health",
+      env: { MOCK_WEBHOOK_PORT: "4014", MOCK_WEBHOOK_LOG: `${TMP}/webhook.log` },
       stderr,
     },
     {
