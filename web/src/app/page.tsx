@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isRole, ROLE_LABEL } from "@/lib/permissions";
+import { parseDateOnly, todayIn } from "@/lib/dates";
+import { reminderTimeZone } from "@/lib/reminders";
 import NewProjectForm from "@/components/NewProjectForm";
 
 export const dynamic = "force-dynamic";
@@ -13,16 +15,50 @@ export default async function Home() {
 
   const memberships = await db.projectMember.findMany({
     where: { userId: user.id },
-    include: { project: { include: { _count: { select: { tasks: true } } } } },
+    include: { project: true },
     orderBy: { project: { createdAt: "desc" } },
   });
+
+  // 每個專案的進度：任務數、完成數、逾期數、我負責還沒完成的數量
+  const ids = memberships.map((m) => m.projectId);
+  const todayStr = todayIn(reminderTimeZone());
+  const today = parseDateOnly(todayStr)!;
+  const open = { status: { not: "done" } };
+  const [byStatus, overdueBy, mineBy, myOverdue, myToday] = await Promise.all([
+    db.task.groupBy({ by: ["projectId", "status"], where: { projectId: { in: ids } }, _count: { _all: true } }),
+    db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, dueDate: { lt: today } }, _count: { _all: true } }),
+    db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, assigneeId: user.id }, _count: { _all: true } }),
+    db.task.count({ where: { projectId: { in: ids }, ...open, assigneeId: user.id, dueDate: { lt: today } } }),
+    db.task.count({ where: { projectId: { in: ids }, ...open, assigneeId: user.id, dueDate: today } }),
+  ]);
+  const stat = (id: string) => {
+    const rows = byStatus.filter((r) => r.projectId === id);
+    const total = rows.reduce((n, r) => n + r._count._all, 0);
+    const done = rows.find((r) => r.status === "done")?._count._all ?? 0;
+    return {
+      total,
+      done,
+      overdue: overdueBy.find((r) => r.projectId === id)?._count._all ?? 0,
+      mine: mineBy.find((r) => r.projectId === id)?._count._all ?? 0,
+    };
+  };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-2xl font-bold">我的專案</h1>
+      {(myOverdue > 0 || myToday > 0) && (
+        <Link href="/my-tasks" data-testid="today-summary" className="block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 hover:bg-amber-100">
+          你負責的任務：{myOverdue > 0 && <strong className="text-red-700">{myOverdue} 個已逾期</strong>}
+          {myOverdue > 0 && myToday > 0 && "、"}
+          {myToday > 0 && <strong>{myToday} 個今天到期</strong>} → 查看我的任務
+        </Link>
+      )}
       <NewProjectForm />
       <ul className="space-y-2">
-        {memberships.map(({ project: p, role }) => (
+        {memberships.map(({ project: p, role }) => {
+          const st = stat(p.id);
+          const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
+          return (
           <li key={p.id}>
             <Link href={`/projects/${p.id}`} className="block rounded-lg border bg-white p-4 hover:shadow">
               <div className="flex items-center justify-between">
@@ -31,10 +67,28 @@ export default async function Home() {
                   {isRole(role) ? ROLE_LABEL[role] : role}
                 </span>
               </div>
-              <div className="text-sm text-slate-500">{p.description} · {p._count.tasks} 個任務</div>
+              <div className="text-sm text-slate-500">{p.description} · {st.total} 個任務</div>
+              {st.total > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <div
+                    role="progressbar"
+                    aria-label={`${p.name} 完成進度`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                    className="h-2 w-32 overflow-hidden rounded-full bg-slate-200"
+                  >
+                    <div className="h-full bg-green-500" style={{ width: `${pct}%` }} />
+                  </div>
+                  <span>已完成 {st.done}/{st.total}（{pct}%）</span>
+                  {st.overdue > 0 && <span className="font-medium text-red-600">⚠️ {st.overdue} 個逾期</span>}
+                  {st.mine > 0 && <span>我負責 {st.mine} 個未完成</span>}
+                </div>
+              )}
             </Link>
           </li>
-        ))}
+          );
+        })}
         {memberships.length === 0 && <li className="text-slate-500">還沒有專案，先建立一個。</li>}
       </ul>
     </div>
