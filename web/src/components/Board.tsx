@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { isOverdue } from "@/lib/dates";
 import { labelStyle, type LabelInfo } from "@/lib/labelColors";
-import { filterToParams, isFilterActive, matchTask, parseFilter, type TaskFilter } from "@/lib/taskFilter";
+import { filterToParams, isFilterActive, matchTask, parseFilter, parseSort, sortTasks, type TaskFilter } from "@/lib/taskFilter";
 
 type Task = {
   id: string;
@@ -68,8 +68,11 @@ export default function Board({
   // 篩選條件存在網址；關鍵字另外用本地狀態，打字時不會卡
   const filter = parseFilter(new URLSearchParams(searchParams.toString()));
   const [q, setQ] = useState(filter.q);
-  const setFilter = (patch: Partial<TaskFilter>) => {
-    const qs = filterToParams({ ...filter, q, ...patch }).toString();
+  const sort = parseSort(searchParams.get("sort"));
+  const setFilter = (patch: Partial<TaskFilter>, nextSort: string = sort) => {
+    const params = filterToParams({ ...filter, q, ...patch });
+    if (nextSort !== "manual") params.set("sort", nextSort);
+    const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
   const active = isFilterActive({ ...filter, q });
@@ -216,6 +219,11 @@ export default function Board({
             {labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
         )}
+        <select aria-label="排序" value={sort} onChange={(e) => setFilter({}, e.target.value)} className={select}>
+          <option value="manual">手動排序</option>
+          <option value="due">依截止日</option>
+          <option value="priority">依優先級</option>
+        </select>
         {views.length > 0 && (
           <select aria-label="我的檢視" value={currentView?.id ?? ""} onChange={(e) => applyView(e.target.value)} className={select}>
             <option value="" disabled>📌 我的檢視</option>
@@ -315,14 +323,13 @@ export default function Board({
               {col.label} <span className="text-slate-400">{tasks.filter((t) => t.status === col.key).length}</span>
             </h2>
             <div className="space-y-2">
-              {tasks
-                .filter((t) => t.status === col.key)
+              {sortTasks(tasks.filter((t) => t.status === col.key), sort)
                 .map((t, i, colTasks) => {
                   const overdue = isOverdue(t.dueDate, t.status);
                   return (
                     <div
                       key={t.id}
-                      draggable={canEdit && !selecting}
+                      draggable={canEdit && !selecting && sort === "manual"}
                       data-testid="card"
                       onDragStart={(e) => e.dataTransfer.setData("id", t.id)}
                       onDragOver={(e) => canEdit && e.preventDefault()}
@@ -342,7 +349,7 @@ export default function Board({
                         >
                           {t.title}
                         </Link>
-                        {canEdit && !selecting && (
+                        {canEdit && !selecting && sort === "manual" && (
                           <span className="flex shrink-0 text-xs text-slate-400">
                             <button aria-label={`上移「${t.title}」`} disabled={i === 0} onClick={() => move(t.id, col.key, colTasks[i - 1].id)} className="px-1 hover:text-slate-900 disabled:opacity-30">▲</button>
                             <button aria-label={`下移「${t.title}」`} disabled={i === colTasks.length - 1} onClick={() => move(t.id, col.key, colTasks[i + 2]?.id ?? null)} className="px-1 hover:text-slate-900 disabled:opacity-30">▼</button>

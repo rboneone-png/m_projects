@@ -48,3 +48,18 @@ export function matchTask(t: FilterableTask, f: TaskFilter, currentUserId: strin
   if (f.label && !(t.labelIds ?? []).includes(f.label)) return false;
   return true;
 }
+
+/** 看板排序：manual＝手動順序（預設，可拖曳與 ▲▼）；due＝截止日由近到遠（沒有截止日的在最後）；priority＝高到低。其餘維持手動順序（穩定排序） */
+export const SORTS = ["manual", "due", "priority"] as const;
+export type Sort = (typeof SORTS)[number];
+export const parseSort = (v: string | null): Sort => (SORTS as readonly string[]).includes(v ?? "") ? (v as Sort) : "manual";
+
+export function sortTasks<T extends { dueDate: string | null; priority: string }>(tasks: T[], sort: Sort): T[] {
+  if (sort === "manual") return tasks;
+  const rank = (p: string) => PRIOS.indexOf(p);
+  const cmp =
+    sort === "due"
+      ? (a: T, b: T) => (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99")
+      : (a: T, b: T) => rank(a.priority) - rank(b.priority);
+  return tasks.map((t, i) => ({ t, i })).sort((a, b) => cmp(a.t, b.t) || a.i - b.i).map((x) => x.t);
+}
