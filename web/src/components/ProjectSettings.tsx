@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ShareLink from "./ShareLink";
 
 const LIMITS = { name: 100, description: 1000 };
 
@@ -9,9 +10,11 @@ const LIMITS = { name: 100, description: 1000 };
 export default function ProjectSettings({
   project,
   taskCount,
+  sharePath,
 }: {
   project: { id: string; name: string; description: string };
   taskCount: number;
+  sharePath: string | null;
 }) {
   const router = useRouter();
   const [name, setName] = useState(project.name);
@@ -107,6 +110,8 @@ export default function ProjectSettings({
           {notice && <span role="status" className="text-sm text-green-700">✓ {notice}</span>}
         </div>
       </form>
+
+      <ShareLink projectId={project.id} initialPath={sharePath} />
 
       <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="複製專案">
         <h2 className="font-semibold">複製成新專案（當範本用）</h2>
