@@ -57,8 +57,10 @@ function handleReport(p, res) {
   const input = p.messages[0].content;
   const json = input.slice(input.indexOf("<project_data>") + 14, input.lastIndexOf("</project_data>"));
   const data = JSON.parse(json);
+  const risk = input.includes("請撰寫今日風險提醒");
   log({
     reportReq: true,
+    kind: risk ? "risk" : "weekly",
     model: p.model,
     stats: data.stats,
     overdueTitles: data.overdue.map((t) => t.title),
@@ -84,7 +86,9 @@ function handleReport(p, res) {
       usage: { input_tokens: 10, output_tokens: 10 },
       content: refused
         ? []
-        : [{ type: "text", text: `## 本週重點\n- 完成 ${data.stats.completedThisWeek} 個任務\n\n## 風險與阻礙\n- 逾期 ${data.stats.overdue} 個\n\n<script>alert(1)</script>` }],
+        : risk
+          ? [{ type: "text", text: `## 今日風險\n- 逾期 ${data.stats.overdue} 項\n- 需要處理：${data.overdue.map((t) => t.title).join("、")}` }]
+          : [{ type: "text", text: `## 本週重點\n- 完成 ${data.stats.completedThisWeek} 個任務\n\n## 風險與阻礙\n- 逾期 ${data.stats.overdue} 個\n\n<script>alert(1)</script>` }],
     }),
   );
 }

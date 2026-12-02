@@ -2,9 +2,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { runDueReminders } from "@/lib/reminders";
 import { runWeeklyReports } from "@/lib/weeklyReports";
+import { runDailyRisks } from "@/lib/dailyRisks";
 
 /**
- * 排程呼叫：執行截止日提醒，以及（到了設定時間時）每週自動週報。
+ * 排程呼叫：執行截止日提醒，以及（到了設定時間時）每週自動週報與每日風險提醒。
  * 需設定 CRON_SECRET，並帶 `Authorization: Bearer <CRON_SECRET>`（Vercel Cron 會自動帶）。
  * 沒設定 CRON_SECRET 時這個端點不存在（404）。
  */
@@ -25,7 +26,8 @@ async function handle(req: NextRequest) {
   try {
     const reminders = await runDueReminders();
     const weeklyReports = await runWeeklyReports();
-    return NextResponse.json({ ...reminders, weeklyReports });
+    const dailyRisks = await runDailyRisks();
+    return NextResponse.json({ ...reminders, weeklyReports, dailyRisks });
   } catch (e) {
     console.error("[due-reminders] 執行失敗", e);
     return NextResponse.json({ error: "執行失敗" }, { status: 500 });

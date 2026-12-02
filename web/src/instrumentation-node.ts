@@ -5,6 +5,7 @@
  */
 import { runDueReminders } from "@/lib/reminders";
 import { runWeeklyReports } from "@/lib/weeklyReports";
+import { runDailyRisks } from "@/lib/dailyRisks";
 
 const minutes = Number(process.env.REMINDER_INTERVAL_MINUTES);
 if (Number.isFinite(minutes) && minutes > 0) {
@@ -17,6 +18,8 @@ if (Number.isFinite(minutes) && minutes > 0) {
       if (r.sent) console.log(`[due-reminders] 已發出 ${r.sent} 則提醒`);
       const w = await runWeeklyReports();
       if (w.generated || w.failed) console.log(`[weekly-report] 產生 ${w.generated} 份、失敗 ${w.failed} 份`);
+      const d = await runDailyRisks();
+      if (d.alerted || d.failed) console.log(`[daily-risk] 提醒 ${d.alerted} 個專案、失敗 ${d.failed} 個`);
     } catch (e) {
       console.error("[scheduler] 執行失敗", e);
     } finally {

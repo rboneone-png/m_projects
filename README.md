@@ -76,6 +76,7 @@ web/
   src/lib/admin.ts            全站管理者判斷
   src/lib/aiQuota.ts          AI 使用權限與每日次數
   src/lib/weeklyReports.ts    每週自動週報（排程）
+  src/lib/dailyRisks.ts       每日風險提醒（排程）
   src/lib/dashboard.ts        儀表板統計
   src/lib/attachments.ts      任務附件（驗證、下載標頭）
   src/lib/storage.ts          檔案儲存（目前是本機磁碟）
@@ -171,6 +172,15 @@ web/
   - 回應帶 `X-Content-Type-Options: nosniff` 與 sandbox CSP
 - 刪除任務或專案時，附件檔案一併清除
 - ⚠️ 本機磁碟儲存不適用 serverless（例如 Vercel）；正式部署請把 `src/lib/storage.ts` 換成 S3 等物件儲存
+
+## 專案設定與每日風險提醒
+
+- **專案設定**（專案頁「⚙️ 設定」，只有擁有者）：改專案名稱（最多 100 字）、描述（最多 1000 字）；刪除專案要輸入專案名稱確認（會一併刪除任務、留言、附件、AI 對話與週報，無法復原）
+- **每日風險提醒**（排程 Agent；週報頁勾選「每日風險提醒」，只有擁有者）：每天 `RISK_HOUR` 點（預設 9，依 `REMINDER_TZ`；`off` 關閉）之後檢查一次
+  1. 先用程式判斷有沒有風險：逾期的未完成任務、今天或明天到期但還沒開始（待辦）的任務、沒人負責的高優先未完成任務
+  2. **沒有風險就什麼都不做，也不呼叫 AI**；有風險才請 AI 寫一份 300 字內的提醒，存成報告（標示「🚨 風險提醒」），並通知專案的擁有者與編輯者
+  3. 同一專案同一天只檢查一次；AI 失敗下次排程再試；每次排程最多處理 5 個專案
+- 和截止日提醒、每週自動週報共用排程（`/api/cron/due-reminders` 或 `REMINDER_INTERVAL_MINUTES`）；系統自動執行的不計入每人每天的 AI 次數
 
 ## 專案儀表板
 
@@ -313,5 +323,5 @@ AI 助理與週報的費用都記在你的 Claude API 帳號，所以「誰能�
 - [x] AI 回覆的 Markdown 排版
 - [x] 對話紀錄
 - [x] 長對話自動摘要
-- [ ] 排程 Agent（每日風險報告）
+- [x] 排程 Agent（每日風險提醒）、專案設定（改名、描述、刪除）
 - [ ] 包成 MCP server

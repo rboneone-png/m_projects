@@ -26,7 +26,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ id: st
   if (!role) notFound();
 
   const [project, reports] = await Promise.all([
-    db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, weeklyReport: true } }),
+    db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, weeklyReport: true, dailyRisk: true } }),
     db.projectReport.findMany({
       where: { projectId: id },
       orderBy: { createdAt: "desc" },
@@ -48,6 +48,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ id: st
         createdAt: r.createdAt.toISOString(),
         createdBy: r.createdBy?.name ?? null,
         auto: r.auto,
+        kind: r.kind,
       }))}
     />
   );
