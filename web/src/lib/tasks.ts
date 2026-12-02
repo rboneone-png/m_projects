@@ -22,6 +22,7 @@ export const TaskPatch = z
     status: z.enum(STATUSES),
     repeat: z.enum(REPEATS),
     estimateHours: z.number().positive("預估工時要大於 0").max(1000, "預估工時最多 1000 小時").nullable(),
+    actualHours: z.number().positive("實際工時要大於 0").max(1000, "實際工時最多 1000 小時").nullable(),
     priority: z.enum(PRIORITIES),
     assigneeId: z.string().min(1).nullable(),
     dueDate: z.string().nullable(), // "YYYY-MM-DD"
@@ -94,6 +95,14 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
     if (next !== task.estimateHours) {
       data.estimateHours = next;
       change("estimate", task.estimateHours === null ? null : String(task.estimateHours), next === null ? null : String(next));
+    }
+  }
+
+  if (patch.actualHours !== undefined) {
+    const next = patch.actualHours === null ? null : Math.round(patch.actualHours * 100) / 100;
+    if (next !== task.actualHours) {
+      data.actualHours = next;
+      change("actual", task.actualHours === null ? null : String(task.actualHours), next === null ? null : String(next));
     }
   }
 

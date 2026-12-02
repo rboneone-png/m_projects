@@ -96,6 +96,8 @@ model Task {
   repeat        String         @default("none")
   // 預估工時（小時，可以有小數）；沒填就是 null
   estimateHours Float?
+  // 實際花費工時（小時）；沒填就是 null
+  actualHours   Float?
   repeatedFrom  TaskRepeat?
   projectId     String
   project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
