@@ -33,6 +33,7 @@ model User {
   aiUsage            AiUsage[]
   apiTokens          ApiToken[]
   notifyChannels     NotifyChannel[]
+  watching           TaskWatch[]
   // 行事曆訂閱（iCal）用的私密代碼；null 表示沒開。知道網址的人就能看到你負責的任務標題與截止日
   icsToken           String?         @unique
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
@@ -106,6 +107,7 @@ model Task {
   // 要先完成哪些任務才能開始這個任務／這個任務擋住了哪些任務
   blockedBy     TaskDependency[] @relation("blocked")
   blocking      TaskDependency[] @relation("blocker")
+  watchers      TaskWatch[]
 }
 
 model Comment {
@@ -389,4 +391,16 @@ model TaskDependency {
 
   @@id([taskId, blockerId])
   @@index([blockerId])
+}
+
+/// 關注任務：關注的人會收到這個任務的留言與狀態變更通知（負責人與留言過的人本來就會收到）
+model TaskWatch {
+  taskId    String
+  userId    String
+  createdAt DateTime @default(now())
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, userId])
+  @@index([userId])
 }

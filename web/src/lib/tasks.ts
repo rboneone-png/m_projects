@@ -9,7 +9,7 @@ import { MAX_BLOCKERS, wouldCycle } from "@/lib/dependencies";
 import { nextDueDate, REPEATS } from "@/lib/recurrence";
 import { reminderTimeZone } from "@/lib/reminders";
 import { todayIn } from "@/lib/dates";
-import { notifyAssigned, notifyStatus, notifyUnblocked } from "@/lib/notifications";
+import { notifyAssigned, notifyStatus, notifyUnblocked, notifyWatchersStatus } from "@/lib/notifications";
 
 export const PRIORITIES = ["low", "medium", "high"] as const;
 export const LIMITS = { title: 200, description: 10_000, comment: 5_000 };
@@ -156,6 +156,7 @@ export async function updateTask(taskId: string, patch: TaskPatch, actor: Actor)
   const assignedNow = data.assigneeId !== undefined && updated.assigneeId;
   if (assignedNow) await notifyAssigned(updated.assigneeId!, updated, who, actor.viaAi);
   else if (data.status !== undefined) await notifyStatus(updated.assigneeId, updated, updated.status, who, actor.viaAi);
+  if (data.status !== undefined) await notifyWatchersStatus(updated, updated.status, who, actor.viaAi);
   return updated;
 }
 

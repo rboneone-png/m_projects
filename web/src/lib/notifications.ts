@@ -63,13 +63,14 @@ const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中
 export const statusLabel = (s: string) => STATUS[s] ?? s;
 const aiTag = (viaAi?: boolean) => (viaAi ? "（透過 AI）" : "");
 
-/** 任務的關注者：負責人＋曾經留言的人 */
+/** 任務的關注者：負責人＋曾經留言的人＋按了「關注」的人 */
 export async function taskWatchers(taskId: string) {
-  const [task, commenters] = await Promise.all([
+  const [task, commenters, watchers] = await Promise.all([
     db.task.findUnique({ where: { id: taskId }, select: { assigneeId: true } }),
     db.comment.findMany({ where: { taskId }, select: { authorId: true }, distinct: ["authorId"] }),
+    db.taskWatch.findMany({ where: { taskId }, select: { userId: true } }),
   ]);
-  return [task?.assigneeId, ...commenters.map((c) => c.authorId)];
+  return [task?.assigneeId, ...commenters.map((c) => c.authorId), ...watchers.map((w) => w.userId)];
 }
 
 // ---- 各種事件 ----
@@ -164,4 +165,17 @@ export async function notifyUnblocked(doneTaskId: string, actor: Actor) {
   } catch (e) {
     console.error("[notify] 解除阻擋通知失敗", e);
   }
+}
+
+/** 關注任務的人（不含負責人，負責人已經收到「你負責的任務…」）在狀態變更時收到通知 */
+export async function notifyWatchersStatus(task: TaskRef & { assigneeId: string | null }, status: string, actor: Actor, viaAi?: boolean) {
+  const watchers = await db.taskWatch.findMany({ where: { taskId: task.id, userId: { not: task.assigneeId ?? "" } }, select: { userId: true } });
+  return notify(watchers.map((w) => w.userId), {
+    type: "status",
+    actor,
+    projectId: task.projectId,
+    taskId: task.id,
+    message: `${actor.name} 把你關注的任務「${task.title}」改成「${statusLabel(status)}」${aiTag(viaAi)}`,
+    link: taskLink(task.projectId, task.id),
+  });
 }
