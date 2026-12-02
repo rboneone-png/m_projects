@@ -73,6 +73,7 @@ export function projectJson(p: Loaded) {
         priority: t.priority,
         repeat: t.repeat,
         estimateHours: t.estimateHours,
+        actualHours: t.actualHours,
         labels: t.labels.map((l) => l.label.name).sort(),
         assignee: t.assignee?.name ?? null,
         dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,

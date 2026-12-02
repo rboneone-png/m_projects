@@ -26,6 +26,7 @@ type Task = {
   dueDate: string | null; // YYYY-MM-DD
   repeat: string;
   estimateHours: number | null;
+  actualHours: number | null;
   createdAt: string;
 };
 type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean; reactions: ReactionRow[] };
@@ -365,6 +366,26 @@ export default function TaskDetail(props: {
                   const v = e.target.value.trim();
                   const n = v === "" ? null : Number(v);
                   if (n !== task.estimateHours) patch({ estimateHours: n });
+                }}
+                className={field}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-slate-500">實際工時（小時）</span>
+              <input
+                type="number"
+                min="0.25"
+                max="1000"
+                step="0.25"
+                inputMode="decimal"
+                placeholder="做完後填花了多久"
+                disabled={!canEdit || busy}
+                defaultValue={task.actualHours ?? ""}
+                key={task.actualHours ?? "none"}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  const n = v === "" ? null : Number(v);
+                  if (n !== task.actualHours) patch({ actualHours: n });
                 }}
                 className={field}
               />
