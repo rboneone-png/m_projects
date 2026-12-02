@@ -6,7 +6,7 @@ const PUBLIC = ["/login", "/register", "/forgot", "/set-password", "/confirm-ema
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const hasSession = req.cookies.has("session");
-  const isPublic = PUBLIC.includes(pathname);
+  const isPublic = PUBLIC.includes(pathname) || pathname.startsWith("/share/"); // 分享連結不用登入
 
   if (!hasSession && !isPublic) {
     const url = new URL("/login", req.url);
