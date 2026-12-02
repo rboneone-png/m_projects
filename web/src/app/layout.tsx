@@ -5,6 +5,7 @@ import LogoutButton from "@/components/LogoutButton";
 import NotificationBell from "@/components/NotificationBell";
 import { countUnread } from "@/lib/notificationQueries";
 import { isAdmin } from "@/lib/admin";
+import Shortcuts from "@/components/Shortcuts";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "M Projects", description: "專案管理 + AI Agent" };
@@ -30,6 +31,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           )}
         </header>
         <main className="px-4 py-6 sm:p-6">{children}</main>
+        {user && <Shortcuts />}
       </body>
     </html>
   );
