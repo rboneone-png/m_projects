@@ -59,7 +59,7 @@ test("分享頁：不用登入就能看看板；只含標題、優先級、截�
   await expect(card.getByRole("list", { name: "標籤" })).toHaveText("前端");
   await expect(page.getByRole("region", { name: "完成" }).getByTestId("share-card")).toHaveText(/已完成的任務/);
   await expect(page.getByRole("link")).toHaveCount(1); // 只有左上角的網站名稱，沒有任何可點進任務的連結
-  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button")).toHaveText(["🌓"]); // 唯一的按鈕是外觀切換，沒有任何會修改資料的操作
 });
 
 test("分享頁：亂猜的代碼、格式不合的代碼一律 404；專案刪除後連結失效", async () => {
