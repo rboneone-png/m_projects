@@ -6,6 +6,7 @@ import { isRole, ROLE_LABEL } from "@/lib/permissions";
 import { parseDateOnly, todayIn } from "@/lib/dates";
 import { reminderTimeZone } from "@/lib/reminders";
 import NewProjectForm from "@/components/NewProjectForm";
+import StarButton from "@/components/StarButton";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,10 @@ export default async function Home() {
     orderBy: { project: { createdAt: "desc" } },
   });
 
-  const activeMemberships = memberships.filter((m) => !m.project.archivedAt);
+  const starredIds = new Set((await db.projectStar.findMany({ where: { userId: user.id }, select: { projectId: true } })).map((s) => s.projectId));
+  // 有星號的排最前面，其餘維持原本順序（新 → 舊）
+  const byStar = (a: (typeof memberships)[number], b: (typeof memberships)[number]) => Number(starredIds.has(b.projectId)) - Number(starredIds.has(a.projectId));
+  const activeMemberships = memberships.filter((m) => !m.project.archivedAt).sort(byStar);
   const archivedMemberships = memberships.filter((m) => m.project.archivedAt);
 
   // 每個專案的進度：任務數、完成數、逾期數、我負責還沒完成的數量
@@ -50,7 +54,8 @@ export default async function Home() {
           const st = stat(p.id);
           const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
           return (
-          <li key={p.id}>
+          <li key={p.id} className="relative" data-testid="project-card">
+            <StarButton projectId={p.id} initial={starredIds.has(p.id)} className="absolute bottom-3 right-3 z-10" />
             <Link href={`/projects/${p.id}`} className="block rounded-lg border bg-white p-4 hover:shadow">
               <div className="flex items-center justify-between">
                 <span className="font-medium">{p.name}{p.archivedAt && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-500">已封存</span>}</span>

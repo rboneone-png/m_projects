@@ -28,6 +28,28 @@ export default function ProjectSettings({
   const [busy, setBusy] = useState(false);
   const [archived, setArchived] = useState(initialArchived);
 
+  const [cleanDays, setCleanDays] = useState(90);
+  const [cleanCount, setCleanCount] = useState<number | null>(null);
+  const cleanup = async (dryRun: boolean) => {
+    if (!dryRun && !window.confirm(`永久刪除 ${cleanCount} 個已完成超過 ${cleanDays} 天的任務（含留言與附件）？無法復原。`)) return;
+    setError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/cleanup`, { method: "POST", body: JSON.stringify({ days: cleanDays, dryRun }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return setError(json.error ?? "清除失敗");
+      if (dryRun) return setCleanCount(json.count);
+      setCleanCount(null);
+      setNotice(`已刪除 ${json.count} 個任務`);
+      router.refresh();
+    } catch {
+      setError("網路錯誤，請再試一次");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const dirty = name.trim() !== saved.name || description.trim() !== saved.description;
 
   const save = async (e: React.FormEvent) => {
@@ -141,6 +163,28 @@ export default function ProjectSettings({
       </section>
 
       <ShareLink projectId={project.id} initialPath={sharePath} />
+
+      <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="清除舊的已完成任務">
+        <h2 className="font-semibold">清除舊的已完成任務</h2>
+        <p className="text-sm text-slate-600">
+          任務太多、看板變慢時，可以把「已完成超過一段時間」的任務連同留言與附件永久刪除，<strong>無法復原</strong>。建議先到專案頁按「💾 備份 JSON」。
+        </p>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            已完成超過
+            <select aria-label="已完成超過幾天" value={cleanDays} onChange={(e) => { setCleanDays(Number(e.target.value)); setCleanCount(null); }} className="rounded border bg-white px-2 py-1">
+              {[30, 90, 180, 365].map((d) => <option key={d} value={d}>{d} 天</option>)}
+            </select>
+          </label>
+          <button onClick={() => cleanup(true)} disabled={busy} className="rounded border px-3 py-1 hover:bg-slate-50 disabled:opacity-50">預覽數量</button>
+          {cleanCount !== null && (
+            <>
+              <span data-testid="cleanup-count">會刪除 {cleanCount} 個任務</span>
+              {cleanCount > 0 && <button onClick={() => cleanup(false)} disabled={busy} className="rounded border border-red-300 px-3 py-1 text-red-700 hover:bg-red-50 disabled:opacity-50">永久刪除</button>}
+            </>
+          )}
+        </div>
+      </section>
 
       <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="複製專案">
         <h2 className="font-semibold">複製成新專案（當範本用）</h2>

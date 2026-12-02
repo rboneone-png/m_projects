@@ -41,6 +41,7 @@ export default function Board({
   tasks: allTasks,
   labels,
   views,
+  templates,
   canEdit,
   members,
   currentUserId,
@@ -49,6 +50,7 @@ export default function Board({
   tasks: Task[];
   labels: LabelInfo[];
   views: { id: string; name: string; query: string }[];
+  templates: { id: string; name: string; title: string; items: number }[];
   canEdit: boolean;
   members: { id: string; name: string }[];
   currentUserId: string;
@@ -94,6 +96,15 @@ export default function Board({
     setViewName("");
     router.refresh();
   };
+  const createFromTemplate = async (id: string) => {
+    await fetch(`/api/projects/${projectId}/templates/${id}`, { method: "POST" });
+    router.refresh();
+  };
+  const deleteTemplate = async (id: string, name: string) => {
+    if (!confirm(`刪除範本「${name}」？已建立的任務不受影響。`)) return;
+    await fetch(`/api/projects/${projectId}/templates/${id}`, { method: "DELETE" });
+    router.refresh();
+  };
   const deleteView = async (id: string) => {
     await fetch(`/api/projects/${projectId}/views/${id}`, { method: "DELETE" });
     router.refresh();
@@ -135,19 +146,35 @@ export default function Board({
         onSubmit={async (e) => {
           e.preventDefault();
           if (!title.trim()) return;
-          await fetch("/api/tasks", { method: "POST", body: JSON.stringify({ projectId, title }) });
+          await fetch("/api/tasks", { method: "POST", body: JSON.stringify({ projectId, title, quick: true }) });
           setTitle("");
           router.refresh();
         }}
       >
         <input
           className="min-w-0 flex-1 rounded border bg-white px-3 py-2"
-          placeholder="新增任務"
+          placeholder="新增任務（可寫：!高 @小明 #標籤 明天）"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
         <button className="shrink-0 whitespace-nowrap rounded bg-slate-900 px-4 py-2 text-white">新增</button>
       </form>
+      )}
+      {canEdit && templates.length > 0 && (
+        <details className="text-sm" data-testid="templates">
+          <summary className="cursor-pointer text-slate-500">📋 從範本新增（{templates.length}）</summary>
+          <ul className="mt-2 space-y-1">
+            {templates.map((t) => (
+              <li key={t.id} className="flex items-center gap-2">
+                <button onClick={() => createFromTemplate(t.id)} className="rounded border bg-white px-2 py-0.5 hover:bg-slate-50" title={t.title}>
+                  ＋ {t.name}
+                </button>
+                <span className="text-xs text-slate-400">{t.items > 0 ? `${t.items} 項檢查清單` : ""}</span>
+                <button onClick={() => deleteTemplate(t.id, t.name)} aria-label={`刪除範本 ${t.name}`} className="text-xs text-slate-400 hover:text-red-600">刪除</button>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
       {!canEdit && <p className="text-sm text-slate-500">你是檢視者，只能查看。</p>}
 

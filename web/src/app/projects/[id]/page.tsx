@@ -7,7 +7,9 @@ import { canEdit, canManage, getRole, ROLE_LABEL } from "@/lib/permissions";
 import { isBlocked } from "@/lib/dependencies";
 import { listLabels } from "@/lib/labels";
 import { listViews } from "@/lib/savedViews";
+import { listTemplates } from "@/lib/templates";
 import Board from "@/components/Board";
+import StarButton from "@/components/StarButton";
 import AgentChat from "@/components/AgentChat";
 import Members from "@/components/Members";
 
@@ -52,6 +54,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   }));
   const labels = await listLabels(id);
   const views = await listViews(user.id, id);
+  const templates = await listTemplates(id);
   const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 
   return (
@@ -60,6 +63,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{project.name}</h1>
+            <StarButton projectId={project.id} initial={!!(await db.projectStar.findUnique({ where: { userId_projectId: { userId: user.id, projectId: id } }, select: { userId: true } }))} />
             <Link href={`/projects/${project.id}/activity`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📰 動態</Link>
             <Link href={`/projects/${project.id}/calendar`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">🗓️ 行事曆</Link>
             <Link href={`/projects/${project.id}/dashboard`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📈 儀表板</Link>
@@ -81,6 +85,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           tasks={tasks}
           labels={labels}
           views={views}
+          templates={templates}
           canEdit={canEdit(role)}
           members={members.map((m) => ({ id: m.id, name: m.name }))}
           currentUserId={user.id}

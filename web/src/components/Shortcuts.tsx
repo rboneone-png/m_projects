@@ -28,7 +28,7 @@ export default function Shortcuts() {
       else if (action === "home") router.push("/");
       else if (action === "myTasks") router.push("/my-tasks");
       else if (action === "help") setHelp((v) => !v);
-      else if (action === "newTask") document.querySelector<HTMLInputElement>('input[placeholder="新增任務"]')?.focus();
+      else if (action === "newTask") document.querySelector<HTMLInputElement>('input[placeholder^="新增任務"]')?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
