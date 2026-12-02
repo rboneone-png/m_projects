@@ -41,7 +41,7 @@ export async function runDailyRisks(now = new Date()) {
   const done = new Set(
     (await db.jobRun.findMany({ where: { key: { startsWith: prefix, endsWith: `:${today}` } }, select: { key: true } })).map((j) => j.key),
   );
-  const projects = (await db.project.findMany({ where: { dailyRisk: true }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }))
+  const projects = (await db.project.findMany({ where: { dailyRisk: true, archivedAt: null }, select: { id: true, name: true }, orderBy: { createdAt: "asc" } }))
     .filter((p) => !done.has(`${prefix}${p.id}:${today}`))
     .slice(0, BATCH);
 

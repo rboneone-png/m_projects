@@ -24,7 +24,7 @@ export async function runDueReminders(now = new Date()) {
   const today = todayIn(reminderTimeZone(), now);
   const tomorrow = addDays(today, 1);
   const d = (s: string) => parseDateOnly(s)!;
-  const open = { status: { not: "done" }, assigneeId: { not: null } };
+  const open = { status: { not: "done" }, assigneeId: { not: null }, project: { archivedAt: null } }; // 封存的專案不提醒
 
   const [soon, overdue] = await Promise.all([
     db.task.findMany({

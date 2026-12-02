@@ -26,19 +26,22 @@ const Patch = z
     description: z.string().trim().max(1000, "描述最多 1000 字"),
     weeklyReport: z.boolean(),
     dailyRisk: z.boolean(),
+    archived: z.boolean(),
   })
   .partial()
   .strict();
 
-// 專案設定（擁有者）：名稱、描述、每週自動週報、每日風險提醒；欄位沒給就不變
+// 專案設定（擁有者）：名稱、描述、每週自動週報、每日風險提醒、封存（archived）；欄位沒給就不變
 export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
   await requireRole(user.id, id, "owner");
-  const data = Patch.parse(await readJson(req));
+  const { archived, ...rest } = Patch.parse(await readJson(req));
+  const current = await db.project.findUniqueOrThrow({ where: { id }, select: { archivedAt: true } });
   const p = await db.project.update({
     where: { id },
-    data,
-    select: { id: true, name: true, description: true, weeklyReport: true, dailyRisk: true },
+    // 封存：記下時間（已經封存就維持原時間）；取消封存：清空
+    data: { ...rest, ...(archived === undefined ? {} : { archivedAt: archived ? (current.archivedAt ?? new Date()) : null }) },
+    select: { id: true, name: true, description: true, weeklyReport: true, dailyRisk: true, archivedAt: true },
   });
   return NextResponse.json(p);
 });
