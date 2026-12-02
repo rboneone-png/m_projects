@@ -11,7 +11,7 @@ export function describeActivity(a: ActivityLike) {
   const q = (v: string | null) => `「${v ?? ""}」`;
   switch (a.field) {
     case "created":
-      return a.from === "repeat" ? "完成上一次後自動建立了這個重複任務" : "建立了任務";
+      return a.from === "repeat" ? "完成上一次後自動建立了這個重複任務" : a.from === "import" ? "從 CSV 匯入了這個任務" : "建立了任務";
     case "repeat":
       return `把重複設定從「${REPEAT_LABEL[(a.from ?? "none") as keyof typeof REPEAT_LABEL] ?? a.from}」改成「${REPEAT_LABEL[(a.to ?? "none") as keyof typeof REPEAT_LABEL] ?? a.to}」`;
     case "title":
