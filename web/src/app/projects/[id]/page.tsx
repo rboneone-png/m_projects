@@ -68,6 +68,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               <Link href={`/projects/${project.id}/settings`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">⚙️ 設定</Link>
             )}
           </div>
+          {project.archivedAt && <p role="status" className="mb-1 rounded bg-slate-100 px-2 py-1 text-sm text-slate-600" data-testid="archived-banner">📦 這個專案已封存：不會再發出提醒、週報與風險提醒，資料完整保留。擁有者可以到「設定」取消封存。</p>}
           <p className="text-slate-500">
             {project.description} · 我的角色：{ROLE_LABEL[role]}
           </p>

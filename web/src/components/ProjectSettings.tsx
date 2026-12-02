@@ -11,8 +11,10 @@ export default function ProjectSettings({
   project,
   taskCount,
   sharePath,
+  archived: initialArchived,
 }: {
   project: { id: string; name: string; description: string };
+  archived: boolean;
   taskCount: number;
   sharePath: string | null;
 }) {
@@ -24,6 +26,7 @@ export default function ProjectSettings({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [archived, setArchived] = useState(initialArchived);
 
   const dirty = name.trim() !== saved.name || description.trim() !== saved.description;
 
@@ -41,6 +44,22 @@ export default function ProjectSettings({
       setName(json.name);
       setDescription(json.description);
       setNotice("已儲存");
+      router.refresh();
+    } catch {
+      setError("網路錯誤，請再試一次");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleArchive = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ archived: !archived }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return setError(json.error ?? "操作失敗");
+      setArchived(!!json.archivedAt);
       router.refresh();
     } catch {
       setError("網路錯誤，請再試一次");
@@ -110,6 +129,16 @@ export default function ProjectSettings({
           {notice && <span role="status" className="text-sm text-green-700">✓ {notice}</span>}
         </div>
       </form>
+
+      <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="封存專案">
+        <h2 className="font-semibold">{archived ? "📦 這個專案已封存" : "封存專案"}</h2>
+        <p className="text-sm text-slate-600">
+          封存後專案從首頁主清單與「我的任務」收起來（在首頁最下面的「已封存的專案」還找得到），到期提醒、自動週報、每日風險提醒都停止；資料完整保留，成員仍可查看，隨時可以取消封存。適合已經結束的專案。
+        </p>
+        <button onClick={toggleArchive} disabled={busy} className="rounded border px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-50">
+          {archived ? "取消封存" : "封存這個專案"}
+        </button>
+      </section>
 
       <ShareLink projectId={project.id} initialPath={sharePath} />
 

@@ -19,7 +19,7 @@ export default async function MyTasks() {
 
   const tasks = await db.task.findMany({
     // 只列目前仍是成員的專案
-    where: { assigneeId: user.id, status: { not: "done" }, project: { members: { some: { userId: user.id } } } },
+    where: { assigneeId: user.id, status: { not: "done" }, project: { archivedAt: null, members: { some: { userId: user.id } } } },
     include: { project: { select: { id: true, name: true } } },
     take: 500,
   });

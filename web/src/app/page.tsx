@@ -19,6 +19,9 @@ export default async function Home() {
     orderBy: { project: { createdAt: "desc" } },
   });
 
+  const activeMemberships = memberships.filter((m) => !m.project.archivedAt);
+  const archivedMemberships = memberships.filter((m) => m.project.archivedAt);
+
   // 每個專案的進度：任務數、完成數、逾期數、我負責還沒完成的數量
   const ids = memberships.map((m) => m.projectId);
   const todayStr = todayIn(reminderTimeZone());
@@ -28,8 +31,8 @@ export default async function Home() {
     db.task.groupBy({ by: ["projectId", "status"], where: { projectId: { in: ids } }, _count: { _all: true } }),
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, dueDate: { lt: today } }, _count: { _all: true } }),
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, assigneeId: user.id }, _count: { _all: true } }),
-    db.task.count({ where: { projectId: { in: ids }, ...open, assigneeId: user.id, dueDate: { lt: today } } }),
-    db.task.count({ where: { projectId: { in: ids }, ...open, assigneeId: user.id, dueDate: today } }),
+    db.task.count({ where: { projectId: { in: activeMemberships.map((m) => m.projectId) }, ...open, assigneeId: user.id, dueDate: { lt: today } } }),
+    db.task.count({ where: { projectId: { in: activeMemberships.map((m) => m.projectId) }, ...open, assigneeId: user.id, dueDate: today } }),
   ]);
   const stat = (id: string) => {
     const rows = byStatus.filter((r) => r.projectId === id);
@@ -43,26 +46,14 @@ export default async function Home() {
     };
   };
 
-  return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-bold">我的專案</h1>
-      {(myOverdue > 0 || myToday > 0) && (
-        <Link href="/my-tasks" data-testid="today-summary" className="block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 hover:bg-amber-100">
-          你負責的任務：{myOverdue > 0 && <strong className="text-red-700">{myOverdue} 個已逾期</strong>}
-          {myOverdue > 0 && myToday > 0 && "、"}
-          {myToday > 0 && <strong>{myToday} 個今天到期</strong>} → 查看我的任務
-        </Link>
-      )}
-      <NewProjectForm />
-      <ul className="space-y-2">
-        {memberships.map(({ project: p, role }) => {
+  const renderCard = ({ project: p, role }: (typeof memberships)[number]) => {
           const st = stat(p.id);
           const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
           return (
           <li key={p.id}>
             <Link href={`/projects/${p.id}`} className="block rounded-lg border bg-white p-4 hover:shadow">
               <div className="flex items-center justify-between">
-                <span className="font-medium">{p.name}</span>
+                <span className="font-medium">{p.name}{p.archivedAt && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-500">已封存</span>}</span>
                 <span className="rounded bg-slate-100 px-2 text-xs text-slate-600">
                   {isRole(role) ? ROLE_LABEL[role] : role}
                 </span>
@@ -88,9 +79,30 @@ export default async function Home() {
             </Link>
           </li>
           );
-        })}
+        };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <h1 className="text-2xl font-bold">我的專案</h1>
+      {(myOverdue > 0 || myToday > 0) && (
+        <Link href="/my-tasks" data-testid="today-summary" className="block rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 hover:bg-amber-100">
+          你負責的任務：{myOverdue > 0 && <strong className="text-red-700">{myOverdue} 個已逾期</strong>}
+          {myOverdue > 0 && myToday > 0 && "、"}
+          {myToday > 0 && <strong>{myToday} 個今天到期</strong>} → 查看我的任務
+        </Link>
+      )}
+      <NewProjectForm />
+      <ul className="space-y-2">
+        {activeMemberships.map(renderCard)}
         {memberships.length === 0 && <li className="text-slate-500">還沒有專案，先建立一個。</li>}
+        {memberships.length > 0 && activeMemberships.length === 0 && <li className="text-slate-500">所有專案都已封存。</li>}
       </ul>
+      {archivedMemberships.length > 0 && (
+        <details className="rounded-lg border bg-white p-3" data-testid="archived">
+          <summary className="cursor-pointer text-sm text-slate-600">已封存的專案（{archivedMemberships.length}）</summary>
+          <ul className="mt-3 space-y-2">{archivedMemberships.map(renderCard)}</ul>
+        </details>
+      )}
     </div>
   );
 }
