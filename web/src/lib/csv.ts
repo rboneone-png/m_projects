@@ -45,6 +45,7 @@ export type ImportTask = {
   assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
   labels: string[];
+  estimateHours: number | null;
 };
 export type ImportResult = { tasks: ImportTask[]; errors: { row: number; message: string }[]; warnings: { row: number; message: string }[] };
 
@@ -54,6 +55,7 @@ const HEADERS: Record<string, string[]> = {
   priority: ["優先級", "優先", "priority"],
   assignee: ["負責人", "assignee", "owner"],
   due: ["截止日", "到期日", "due", "duedate", "due date"],
+  estimate: ["預估工時", "預估", "estimate", "hours"],
   labels: ["標籤", "labels", "label"],
   description: ["描述", "說明", "description"],
 };
@@ -120,6 +122,12 @@ export function parseTaskRows(rows: string[][], members: { id: string; name: str
       out.errors.push({ row, message: `看不懂的截止日「${dueRaw}」（格式：2027-03-05）` });
       continue;
     }
+    const estRaw = get(r, "estimate");
+    const estimateHours = estRaw ? Number(estRaw) : null;
+    if (estimateHours !== null && !(Number.isFinite(estimateHours) && estimateHours > 0 && estimateHours <= 1000)) {
+      out.errors.push({ row, message: `看不懂的預估工時「${estRaw}」（要是 0 到 1000 之間的數字，單位小時）` });
+      continue;
+    }
     const who = get(r, "assignee");
     let assigneeId: string | null = null;
     if (who) {
@@ -136,7 +144,7 @@ export function parseTaskRows(rows: string[][], members: { id: string; name: str
       out.warnings.push({ row, message: `標籤超過 ${IMPORT_LIMITS.labelsPerTask} 個，只取前 ${IMPORT_LIMITS.labelsPerTask} 個` });
       labels = labels.slice(0, IMPORT_LIMITS.labelsPerTask);
     }
-    out.tasks.push({ title, description, status, priority, assigneeId, dueDate, labels });
+    out.tasks.push({ title, description, status, priority, assigneeId, dueDate, labels, estimateHours: estimateHours === null ? null : Math.round(estimateHours * 100) / 100 });
   }
   return out;
 }

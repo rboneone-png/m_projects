@@ -16,7 +16,9 @@ export type DashboardData = {
   /** 最近 8 週（週一開始）每週完成的任務數，舊 → 新 */
   weekly: { week: string; completed: number }[];
   /** 每位成員未完成的任務（分成逾期與未逾期）；最後一列可能是「未指派」 */
-  workload: { name: string; onTrack: number; overdue: number }[];
+  workload: { name: string; onTrack: number; overdue: number; hours: number }[];
+  /** 未完成任務的預估工時總和（小時）；沒有人填預估就是 0 */
+  openHours: number;
 };
 
 /** 儀表板數字：全部由資料庫計算。時間依 REMINDER_TZ。 */
@@ -28,7 +30,7 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
   const since = new Date(now.getTime() - (WEEKS * 7 + 1) * DAY); // 多抓一天，時區邊界再用日期字串過濾
 
   const [tasks, members, doneEvents] = await Promise.all([
-    db.task.findMany({ where: { projectId }, select: { status: true, dueDate: true, assigneeId: true } }),
+    db.task.findMany({ where: { projectId }, select: { status: true, dueDate: true, assigneeId: true, estimateHours: true } }),
     db.projectMember.findMany({ where: { projectId }, include: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
     db.taskActivity.findMany({
       where: { task: { projectId }, field: "status", toValue: "done", createdAt: { gte: since } },
@@ -56,7 +58,8 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
   const openOf = (pred: (t: (typeof tasks)[number]) => boolean) => {
     const mine = tasks.filter((t) => t.status !== "done" && pred(t));
     const overdue = mine.filter(isOverdue).length;
-    return { onTrack: mine.length - overdue, overdue };
+    const hours = Math.round(mine.reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100;
+    return { onTrack: mine.length - overdue, overdue, hours };
   };
   const workload = members
     .map((m) => ({ name: m.user.name, ...openOf((t) => t.assigneeId === m.userId) }))
@@ -75,5 +78,6 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
     status,
     weekly,
     workload,
+    openHours: Math.round(tasks.filter((t) => t.status !== "done").reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100,
   };
 }

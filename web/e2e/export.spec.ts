@@ -28,10 +28,10 @@ test("匯出 CSV：成員（含檢視者）可下載；公式字元被中和；�
   const bytes = Buffer.from(await r.arrayBuffer());
   expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // BOM：讓 Excel 正確辨識 UTF-8
   const text = bytes.toString("utf8");
-  expect(text.startsWith("\uFEFF標題,狀態,優先級,負責人,截止日,標籤,檢查清單,留言數,附件數,建立時間,描述\r\n")).toBe(true);
-  expect(text).toContain(`"'=HYPERLINK(""http://x"")",待辦,高,老闆,2027-03-05,,1/2,1,0,`);
+  expect(text.startsWith("\uFEFF標題,狀態,優先級,負責人,截止日,預估工時,標籤,檢查清單,留言數,附件數,建立時間,描述\r\n")).toBe(true);
+  expect(text).toContain(`"'=HYPERLINK(""http://x"")",待辦,高,老闆,2027-03-05,,,1/2,1,0,`);
   expect(text).toContain(`"有逗號, 與 ""引號""\n換行"`);
-  expect(text).toContain("\r\n第二個,完成,中,,,,,0,0,");
+  expect(text).toContain("\r\n第二個,完成,中,,,,,,0,0,");
 });
 
 test("匯出 JSON：含留言、檢查清單、成員", async () => {

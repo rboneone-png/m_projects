@@ -41,6 +41,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     assigneeId: t.assigneeId,
     dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
     repeat: t.repeat,
+    estimateHours: t.estimateHours,
     blocked: t.status !== "done" && isBlocked(t.blockedBy.map((b) => b.blocker)),
     labels: t.labels.map((l) => l.label).sort((a, b) => a.name.localeCompare(b.name)),
     commentCount: t._count.comments,

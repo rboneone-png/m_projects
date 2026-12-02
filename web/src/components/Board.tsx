@@ -15,6 +15,7 @@ type Task = {
   assigneeId: string | null;
   dueDate: string | null; // YYYY-MM-DD
   repeat: string;
+  estimateHours: number | null;
   blocked: boolean;
   labels: LabelInfo[];
   commentCount: number;
@@ -283,6 +284,7 @@ export default function Board({
                           </span>
                         )}
                         {t.blocked && <span className="rounded bg-amber-100 px-1.5 text-amber-800" title="還有前置任務沒完成" data-testid="card-blocked">🔒 被擋住</span>}
+                        {t.estimateHours !== null && <span className="text-slate-500" title="預估工時" data-testid="card-estimate">⏱ {t.estimateHours}h</span>}
                         {t.repeat !== "none" && <span className="text-slate-500" title="重複任務" data-testid="card-repeat">🔁</span>}
                         {t.dueDate && (
                           <span className={overdue ? "text-red-600" : "text-slate-500"}>
