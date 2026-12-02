@@ -36,3 +36,21 @@ test("瀏覽器：填實際工時 → 看板顯示；超過預估變紅", async 
   await expect(page.getByTestId("card-actual")).toHaveText("✔ 3h");
   await expect(page.getByTestId("card-actual")).toHaveClass(/text-red-600/);
 });
+
+test("儀表板：已記錄實際工時總和，並對照這些任務原本的預估；沒人記錄就不顯示", async ({ page }) => {
+  const s = await setup();
+  await s.mk("A", { estimateHours: 2, actualHours: 3 });
+  await s.mk("B", { estimateHours: 4, actualHours: 1.5, status: "done" });
+  await s.mk("C", { estimateHours: 10 }); // 還沒記實際，不計入對照
+  await page.context().addCookies([{ name: "session", value: s.v.split("=")[1], url: APP }]);
+  await page.goto(`/projects/${s.P}/dashboard`);
+  const tile = page.getByTestId("tile").filter({ hasText: "已記錄實際工時" });
+  await expect(tile).toContainText("4.5h");
+  await expect(tile).toContainText("這些任務原估 6h");
+
+  const none = await setup();
+  await none.mk("沒記錄", { estimateHours: 1 });
+  await page.context().addCookies([{ name: "session", value: none.v.split("=")[1], url: APP }]);
+  await page.goto(`/projects/${none.P}/dashboard`);
+  await expect(page.getByText("已記錄實際工時")).toHaveCount(0);
+});

@@ -135,14 +135,14 @@ export default function Board({
         onSubmit={async (e) => {
           e.preventDefault();
           if (!title.trim()) return;
-          await fetch("/api/tasks", { method: "POST", body: JSON.stringify({ projectId, title }) });
+          await fetch("/api/tasks", { method: "POST", body: JSON.stringify({ projectId, title, quick: true }) });
           setTitle("");
           router.refresh();
         }}
       >
         <input
           className="min-w-0 flex-1 rounded border bg-white px-3 py-2"
-          placeholder="新增任務"
+          placeholder="新增任務（可寫：!高 @小明 #標籤 明天）"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />

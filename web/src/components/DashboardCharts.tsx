@@ -79,6 +79,7 @@ export function StatTiles({ d }: { d: DashboardData }) {
     { label: "已逾期", value: d.overdue, warn: d.overdue > 0 },
     { label: "完成率", value: `${rate}%`, sub: `${d.done} / ${d.total}` },
     ...(d.openHours > 0 ? [{ label: "未完成預估工時", value: `${d.openHours}h` }] : []),
+    ...(d.actualHours > 0 ? [{ label: "已記錄實際工時", value: `${d.actualHours}h`, sub: d.estimateOfActual > 0 ? `這些任務原估 ${d.estimateOfActual}h` : undefined }] : []),
   ];
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

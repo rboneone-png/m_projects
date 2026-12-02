@@ -19,6 +19,9 @@ export type DashboardData = {
   workload: { name: string; onTrack: number; overdue: number; hours: number }[];
   /** 未完成任務的預估工時總和（小時）；沒有人填預估就是 0 */
   openHours: number;
+  /** 所有任務已記錄的實際工時總和（小時）與有預估又有實際的任務之預估總和，用來看估得準不準 */
+  actualHours: number;
+  estimateOfActual: number;
 };
 
 /** 儀表板數字：全部由資料庫計算。時間依 REMINDER_TZ。 */
@@ -30,7 +33,7 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
   const since = new Date(now.getTime() - (WEEKS * 7 + 1) * DAY); // 多抓一天，時區邊界再用日期字串過濾
 
   const [tasks, members, doneEvents] = await Promise.all([
-    db.task.findMany({ where: { projectId }, select: { status: true, dueDate: true, assigneeId: true, estimateHours: true } }),
+    db.task.findMany({ where: { projectId }, select: { status: true, dueDate: true, assigneeId: true, estimateHours: true, actualHours: true } }),
     db.projectMember.findMany({ where: { projectId }, include: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
     db.taskActivity.findMany({
       where: { task: { projectId }, field: "status", toValue: "done", createdAt: { gte: since } },
@@ -78,6 +81,8 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
     status,
     weekly,
     workload,
+    actualHours: Math.round(tasks.reduce((n, t) => n + (t.actualHours ?? 0), 0) * 100) / 100,
+    estimateOfActual: Math.round(tasks.filter((t) => t.actualHours !== null).reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100,
     openHours: Math.round(tasks.filter((t) => t.status !== "done").reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100,
   };
 }
