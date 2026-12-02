@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canEdit, canManage, getRole, ROLE_LABEL } from "@/lib/permissions";
 import { isBlocked } from "@/lib/dependencies";
 import { listLabels } from "@/lib/labels";
+import { listViews } from "@/lib/savedViews";
 import Board from "@/components/Board";
 import AgentChat from "@/components/AgentChat";
 import Members from "@/components/Members";
@@ -50,6 +51,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     checklist: { done: t.checklist.filter((c) => c.done).length, total: t.checklist.length },
   }));
   const labels = await listLabels(id);
+  const views = await listViews(user.id, id);
   const members = project.members.map((m) => ({ ...m.user, role: m.role }));
 
   return (
@@ -78,6 +80,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           projectId={project.id}
           tasks={tasks}
           labels={labels}
+          views={views}
           canEdit={canEdit(role)}
           members={members.map((m) => ({ id: m.id, name: m.name }))}
           currentUserId={user.id}

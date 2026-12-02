@@ -40,6 +40,7 @@ export default function Board({
   projectId,
   tasks: allTasks,
   labels,
+  views,
   canEdit,
   members,
   currentUserId,
@@ -47,6 +48,7 @@ export default function Board({
   projectId: string;
   tasks: Task[];
   labels: LabelInfo[];
+  views: { id: string; name: string; query: string }[];
   canEdit: boolean;
   members: { id: string; name: string }[];
   currentUserId: string;
@@ -71,6 +73,31 @@ export default function Board({
   const active = isFilterActive({ ...filter, q });
   const tasks = allTasks.filter((t) => matchTask({ ...t, labelIds: t.labels.map((l) => l.id) }, { ...filter, q: q.trim() }, currentUserId));
   const select = "rounded border bg-white px-2 py-1.5 text-sm";
+
+  // 儲存的檢視：目前篩選剛好等於某個檢視時，下拉選單會停在那個檢視
+  const currentQuery = filterToParams({ ...filter, q: q.trim() }).toString();
+  const currentView = views.find((v) => v.query === currentQuery);
+  const [saving, setSaving] = useState(false);
+  const [viewName, setViewName] = useState("");
+  const [viewError, setViewError] = useState("");
+  const applyView = (id: string) => {
+    const v = views.find((x) => x.id === id);
+    if (!v) return;
+    setQ(parseFilter(new URLSearchParams(v.query)).q);
+    router.replace(`${pathname}?${v.query}`, { scroll: false });
+  };
+  const saveView = async () => {
+    setViewError("");
+    const r = await fetch(`/api/projects/${projectId}/views`, { method: "POST", body: JSON.stringify({ name: viewName, query: currentQuery }) });
+    if (!r.ok) return setViewError((await r.json().catch(() => ({}))).error ?? "儲存失敗");
+    setSaving(false);
+    setViewName("");
+    router.refresh();
+  };
+  const deleteView = async (id: string) => {
+    await fetch(`/api/projects/${projectId}/views/${id}`, { method: "DELETE" });
+    router.refresh();
+  };
 
   /** 移到某一欄，放在 beforeId 這張卡片前面（沒給＝最下面） */
   const move = async (id: string, status: string, beforeId: string | null = null) => {
@@ -161,6 +188,36 @@ export default function Board({
             <option value="">所有標籤</option>
             {labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
+        )}
+        {views.length > 0 && (
+          <select aria-label="我的檢視" value={currentView?.id ?? ""} onChange={(e) => applyView(e.target.value)} className={select}>
+            <option value="" disabled>📌 我的檢視</option>
+            {views.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+        )}
+        {currentView && (
+          <button onClick={() => deleteView(currentView.id)} className="text-sm text-slate-500 hover:text-red-600" data-testid="view-delete">
+            刪除檢視「{currentView.name}」
+          </button>
+        )}
+        {active && !currentView && !saving && (
+          <button onClick={() => setSaving(true)} className="text-sm text-slate-500 hover:text-slate-900" data-testid="view-save-open">
+            📌 儲存這組篩選
+          </button>
+        )}
+        {active && saving && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveView();
+            }}
+            className="flex items-center gap-1"
+          >
+            <input aria-label="檢視名稱" autoFocus maxLength={30} value={viewName} onChange={(e) => setViewName(e.target.value)} placeholder="檢視名稱" className="w-32 rounded border bg-white px-2 py-1 text-sm" />
+            <button className="rounded bg-slate-900 px-2 py-1 text-sm text-white">儲存</button>
+            <button type="button" onClick={() => setSaving(false)} className="text-sm text-slate-500">取消</button>
+            {viewError && <span role="alert" className="text-sm text-red-600">{viewError}</span>}
+          </form>
         )}
         {active && (
           <>
