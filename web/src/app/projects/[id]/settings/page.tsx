@@ -1,0 +1,21 @@
+import { notFound, redirect } from "next/navigation";
+import { db } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { getRole } from "@/lib/permissions";
+import ProjectSettings from "@/components/ProjectSettings";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "專案設定 · M Projects" };
+
+export default async function ProjectSettingsPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  const { id } = await params;
+  if ((await getRole(user.id, id)) !== "owner") notFound(); // 只有擁有者；其他人（含非成員）一律 404
+
+  const [project, tasks] = await Promise.all([
+    db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, description: true } }),
+    db.task.count({ where: { projectId: id } }),
+  ]);
+  return <ProjectSettings project={project} taskCount={tasks} />;
+}

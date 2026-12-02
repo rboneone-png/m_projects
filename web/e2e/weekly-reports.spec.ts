@@ -81,12 +81,12 @@ test.describe("每週自動週報", () => {
     const patch = (cookie: string, body: object) => api("PATCH", `/api/projects/${s.P}`, { cookie, body });
     expect((await patch(s.e, { weeklyReport: true })).status).toBe(403);
     expect((await patch(s.o, { weeklyReport: "yes" })).status).toBe(400);
-    expect((await patch(s.o, { weeklyReport: true, name: "改名" })).status).toBe(400);
+    expect((await patch(s.o, { weeklyReport: true, role: "x" })).status).toBe(400);
     const outsider = await loginCookie((await createUser()).email);
     expect((await patch(outsider, { weeklyReport: true })).status).toBe(404);
 
     const r = await patch(s.o, { weeklyReport: true });
-    expect(r.body).toEqual({ id: s.P, weeklyReport: true });
+    expect(r.body).toMatchObject({ id: s.P, weeklyReport: true });
   });
 });
 

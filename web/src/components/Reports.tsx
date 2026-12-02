@@ -14,7 +14,7 @@ type Stats = {
   dueSoon: number;
   members: { name: string; open: number; overdue: number; completedThisWeek: number }[];
 };
-type Report = { id: string; content: string; stats: Stats; createdAt: string; createdBy: string | null; auto: boolean };
+type Report = { id: string; content: string; stats: Stats; createdAt: string; createdBy: string | null; auto: boolean; kind: string };
 
 function StatTiles({ s }: { s: Stats }) {
   const tiles = [
@@ -72,7 +72,7 @@ export default function Reports({
   isOwner,
   schedule,
 }: {
-  project: { id: string; name: string; weeklyReport: boolean };
+  project: { id: string; name: string; weeklyReport: boolean; dailyRisk: boolean };
   reports: Report[];
   canGenerate: boolean;
   isOwner: boolean;
@@ -84,6 +84,7 @@ export default function Reports({
   const [openId, setOpenId] = useState<string | null>(reports[0]?.id ?? null);
   const [copied, setCopied] = useState<string | null>(null);
   const [weekly, setWeekly] = useState(project.weeklyReport);
+  const [risk, setRisk] = useState(project.dailyRisk);
 
   // 從通知點進來（網址 #週報ID）時展開那一份
   useEffect(() => {
@@ -96,12 +97,13 @@ export default function Reports({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const toggleWeekly = async (on: boolean) => {
-    setWeekly(on);
+  const toggle = async (field: "weeklyReport" | "dailyRisk", on: boolean) => {
+    const set = field === "weeklyReport" ? setWeekly : setRisk;
+    set(on);
     setError("");
-    const res = await fetch(`/api/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ weeklyReport: on }) });
+    const res = await fetch(`/api/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ [field]: on }) });
     if (!res.ok) {
-      setWeekly(!on);
+      set(!on);
       setError((await res.json().catch(() => ({}))).error ?? "設定失敗");
     }
   };
@@ -146,16 +148,30 @@ export default function Reports({
         )}
       </div>
       <p className="text-sm text-slate-500">統計最近 7 天。數字由系統計算，文字由 AI 根據任務資料撰寫，請自行確認後再轉發。</p>
-      <div className="rounded-lg border bg-white px-4 py-3 text-sm">
+      <div className="space-y-2 rounded-lg border bg-white px-4 py-3 text-sm">
         {isOwner ? (
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={weekly} onChange={(e) => toggleWeekly(e.target.checked)} />
-            自動週報：{schedule}自動產生，並通知所有成員
-          </label>
+          <>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={weekly} onChange={(e) => toggle("weeklyReport", e.target.checked)} />
+              自動週報：{schedule}自動產生，並通知所有成員
+            </label>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" checked={risk} onChange={(e) => toggle("dailyRisk", e.target.checked)} className="mt-1" />
+              <span>
+                每日風險提醒：每天早上檢查一次，有風險才通知擁有者與編輯者
+                <span className="block text-xs text-slate-500">風險＝逾期、今明天到期但還沒開始、沒人負責的高優先任務；沒有風險就不會產生，也不會用到 AI。</span>
+              </span>
+            </label>
+          </>
         ) : (
-          <span className="text-slate-500" data-testid="weekly-status">
-            自動週報：{weekly ? `已開啟（${schedule}）` : "未開啟（由專案擁有者設定）"}
-          </span>
+          <>
+            <div className="text-slate-500" data-testid="weekly-status">
+              自動週報：{weekly ? `已開啟（${schedule}）` : "未開啟（由專案擁有者設定）"}
+            </div>
+            <div className="text-slate-500" data-testid="risk-status">
+              每日風險提醒：{risk ? "已開啟（有風險才會通知擁有者與編輯者）" : "未開啟（由專案擁有者設定）"}
+            </div>
+          </>
         )}
       </div>
       {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
@@ -175,7 +191,10 @@ export default function Reports({
                 <span className="font-medium">
                   <LocalTime iso={r.createdAt} />
                 </span>
-                <span className="text-sm text-slate-500">{r.auto ? "🕘 自動產生" : r.createdBy ? `由 ${r.createdBy} 產生` : ""}</span>
+                <span className="text-sm text-slate-500">
+                  {r.kind === "risk" && <span className="mr-1 rounded bg-red-50 px-1.5 text-red-700">🚨 風險提醒</span>}
+                  {r.auto ? "🕘 自動產生" : r.createdBy ? `由 ${r.createdBy} 產生` : ""}
+                </span>
                 <span className="ml-auto text-sm text-slate-500">
                   完成 {r.stats.completedThisWeek} · 逾期 {r.stats.overdue} {open ? "▲" : "▼"}
                 </span>

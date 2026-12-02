@@ -20,12 +20,26 @@ export const GET = withUser<Ctx>(async (user, _req, { params }) => {
   return NextResponse.json({ ...project, myRole: role });
 });
 
-// 專案設定（擁有者）：目前只有「每週自動週報」
+const Patch = z
+  .object({
+    name: z.string().trim().min(1, "專案名稱不能是空的").max(100, "專案名稱最多 100 字"),
+    description: z.string().trim().max(1000, "描述最多 1000 字"),
+    weeklyReport: z.boolean(),
+    dailyRisk: z.boolean(),
+  })
+  .partial()
+  .strict();
+
+// 專案設定（擁有者）：名稱、描述、每週自動週報、每日風險提醒；欄位沒給就不變
 export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
   await requireRole(user.id, id, "owner");
-  const { weeklyReport } = z.object({ weeklyReport: z.boolean() }).strict().parse(await readJson(req));
-  const p = await db.project.update({ where: { id }, data: { weeklyReport }, select: { id: true, weeklyReport: true } });
+  const data = Patch.parse(await readJson(req));
+  const p = await db.project.update({
+    where: { id },
+    data,
+    select: { id: true, name: true, description: true, weeklyReport: true, dailyRisk: true },
+  });
   return NextResponse.json(p);
 });
 

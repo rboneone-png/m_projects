@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const maxDuration = 300;
 
-const shape = (r: { id: string; content: string; stats: string; periodStart: Date; periodEnd: Date; createdAt: Date; auto: boolean; createdBy: { name: string } | null }) => ({
+const shape = (r: { id: string; content: string; stats: string; periodStart: Date; periodEnd: Date; createdAt: Date; auto: boolean; kind: string; createdBy: { name: string } | null }) => ({
   id: r.id,
   content: r.content,
   stats: parseStats(r.stats),
@@ -19,6 +19,7 @@ const shape = (r: { id: string; content: string; stats: string; periodStart: Dat
   createdAt: r.createdAt.toISOString(),
   createdBy: r.createdBy?.name ?? null,
   auto: r.auto,
+  kind: r.kind,
 });
 
 // 週報列表（最新 20 份）：專案成員都能看

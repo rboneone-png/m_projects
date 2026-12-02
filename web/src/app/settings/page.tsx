@@ -5,6 +5,9 @@ import { isGoogleEnabled } from "@/lib/google";
 import Link from "next/link";
 import { isAdmin } from "@/lib/admin";
 import AccountSettings from "@/components/AccountSettings";
+import ApiTokens from "@/components/ApiTokens";
+import { listApiTokens } from "@/lib/apiTokens";
+import { appUrl } from "@/lib/mail";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "帳號設定" };
@@ -12,10 +15,17 @@ export const metadata = { title: "帳號設定" };
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ google?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/settings");
-  const [row, google] = await Promise.all([
+  const [row, google, tokens] = await Promise.all([
     db.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, emailNotifications: true } }),
     db.oAuthAccount.findFirst({ where: { userId: user.id, provider: "google" }, select: { email: true } }),
+    listApiTokens(user.id),
   ]);
+  let endpoint: string;
+  try {
+    endpoint = appUrl("/api/mcp");
+  } catch {
+    endpoint = "<你的網站網址>/api/mcp"; // 沒設定 APP_URL 時
+  }
   return (
     <>
       {(await isAdmin(user)) && (
@@ -34,6 +44,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         googleEnabled={isGoogleEnabled()}
         googleStatus={(await searchParams).google ?? null}
       />
+      <div className="mx-auto mt-6 max-w-lg">
+        <ApiTokens
+          initial={tokens.map((t) => ({ ...t, createdAt: t.createdAt.toISOString(), lastUsedAt: t.lastUsedAt?.toISOString() ?? null }))}
+          endpoint={endpoint}
+        />
+      </div>
     </>
   );
 }
