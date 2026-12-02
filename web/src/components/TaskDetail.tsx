@@ -11,6 +11,7 @@ import type { LabelInfo } from "@/lib/labelColors";
 import Checklist, { type ChecklistItem } from "./Checklist";
 import Attachments, { type AttachmentItem } from "./Attachments";
 import MentionTextarea, { emptyDraft, type Draft } from "./MentionTextarea";
+import { EMOJIS, summarizeReactions, type ReactionRow } from "@/lib/reactions";
 import { REPEATS, REPEAT_LABEL } from "@/lib/recurrence";
 import { describeActivity as describe } from "@/lib/activityText";
 import { decodeMentions, encodeMentions } from "@/lib/mentions";
@@ -27,7 +28,7 @@ type Task = {
   estimateHours: number | null;
   createdAt: string;
 };
-type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean };
+type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean; reactions: ReactionRow[] };
 type Activity = { id: string; actor: string; field: string; from: string | null; to: string | null; viaAi: boolean; createdAt: string };
 
 const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成" };
@@ -240,6 +241,41 @@ export default function TaskDetail(props: {
                         <Markdown members={members}>{c.body}</Markdown>
                       </div>
                     )}
+                    <div className="flex flex-wrap items-center gap-1" aria-label="表情回應">
+                      {summarizeReactions(c.reactions, currentUserId).map((r) => (
+                        <button
+                          key={r.emoji}
+                          type="button"
+                          disabled={busy}
+                          aria-pressed={r.mine}
+                          title={r.names.join("、")}
+                          onClick={() => call(`/api/comments/${c.id}/reactions`, r.mine ? "DELETE" : "PUT", { emoji: r.emoji })}
+                          className={`rounded-full border px-2 py-0.5 text-xs ${r.mine ? "border-blue-300 bg-blue-50 text-blue-800" : "bg-white hover:bg-slate-50"}`}
+                        >
+                          {r.emoji} {r.count}
+                        </button>
+                      ))}
+                      <details className="relative">
+                        <summary aria-label="新增表情回應" className="cursor-pointer list-none rounded-full border px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-50">☺ +</summary>
+                        <div className="absolute left-0 z-10 mt-1 flex gap-1 rounded border bg-white p-1 shadow">
+                          {EMOJIS.map((e) => (
+                            <button
+                              key={e}
+                              type="button"
+                              disabled={busy}
+                              aria-label={`回應 ${e}`}
+                              onClick={(ev) => {
+                                ev.currentTarget.closest("details")?.removeAttribute("open");
+                                if (!c.reactions.some((r) => r.emoji === e && r.userId === currentUserId)) call(`/api/comments/${c.id}/reactions`, "PUT", { emoji: e });
+                              }}
+                              className="rounded px-1 hover:bg-slate-100"
+                            >
+                              {e}
+                            </button>
+                          ))}
+                        </div>
+                      </details>
+                    </div>
                   </li>
                 );
               })}

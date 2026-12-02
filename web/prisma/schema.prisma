@@ -34,6 +34,7 @@ model User {
   apiTokens          ApiToken[]
   notifyChannels     NotifyChannel[]
   watching           TaskWatch[]
+  reactions          CommentReaction[]
   calendarFeed       CalendarFeed?
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
@@ -120,6 +121,7 @@ model Comment {
   body      String
   editedAt  DateTime?
   createdAt DateTime  @default(now())
+  reactions CommentReaction[]
 
   @@index([taskId, createdAt])
 }
@@ -429,4 +431,17 @@ model ShareLink {
   token     String   @unique
   createdAt DateTime @default(now())
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+/// 留言的表情回應：同一個人對同一則留言的同一個表情只能有一個（再按一次就取消）
+model CommentReaction {
+  commentId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId, emoji])
+  @@index([userId])
 }
