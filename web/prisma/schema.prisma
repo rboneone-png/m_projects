@@ -31,6 +31,7 @@ model User {
   // 每天可用 AI 的次數：null 依全站預設；0 不限
   aiDailyLimit       Int?
   aiUsage            AiUsage[]
+  apiTokens          ApiToken[]
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
   emailNotifications Boolean         @default(false)
 }
@@ -305,4 +306,19 @@ model AiUsage {
 model Setting {
   key   String @id
   value String
+}
+
+/// 個人存取金鑰（給 MCP 等外部 AI 工具用）：只存雜湊；金鑰只在建立時顯示一次
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  prefix     String // 顯示用：金鑰的前幾碼，讓使用者認得是哪一把
+  scope      String // read 唯讀｜write 可修改（仍受使用者在各專案的角色限制）
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
 }

@@ -77,6 +77,8 @@ web/
   src/lib/aiQuota.ts          AI 使用權限與每日次數
   src/lib/weeklyReports.ts    每週自動週報（排程）
   src/lib/dailyRisks.ts       每日風險提醒（排程）
+  src/lib/apiTokens.ts        個人存取金鑰（MCP 用）
+  src/lib/mcp/server.ts       MCP server 的工具定義
   src/lib/dashboard.ts        儀表板統計
   src/lib/attachments.ts      任務附件（驗證、下載標頭）
   src/lib/storage.ts          檔案儲存（目前是本機磁碟）
@@ -181,6 +183,22 @@ web/
   2. **沒有風險就什麼都不做，也不呼叫 AI**；有風險才請 AI 寫一份 300 字內的提醒，存成報告（標示「🚨 風險提醒」），並通知專案的擁有者與編輯者
   3. 同一專案同一天只檢查一次；AI 失敗下次排程再試；每次排程最多處理 5 個專案
 - 和截止日提醒、每週自動週報共用排程（`/api/cron/due-reminders` 或 `REMINDER_INTERVAL_MINUTES`）；系統自動執行的不計入每人每天的 AI 次數
+
+## MCP server（讓 AI 工具用你的身分操作專案）
+
+Claude Desktop、Claude Code 等支援 MCP 的 AI 工具，可以直接查詢與操作你的專案。端點：`POST {APP_URL}/api/mcp`（Streamable HTTP、無狀態）。
+
+- **金鑰**：登入後到「帳號設定」→「AI 工具存取（MCP）」建立。金鑰（`mpk_…`）**只在建立時顯示一次**，資料庫只存雜湊；每人最多 10 把，可隨時撤銷（立刻失效），列表顯示最後使用時間
+- **權限範圍**：`唯讀`只註冊讀取工具；`可修改`才有新增／修改工具。金鑰代表建立者本人，**每個工具都和網站一樣檢查專案角色**（檢視者只能讀與留言、編輯者可新增修改、非成員一律「找不到」），被移出專案後立刻看不到
+- **工具**：讀取 `list_projects`、`list_members`、`list_tasks`（可依狀態、負責人篩選）、`get_task`、`get_dashboard`；修改 `create_task`、`update_task`、`add_comment`、`add_checklist_items`
+- 寫入會記在活動紀錄並標示「透過 AI」，並依規則發站內通知；MCP 不呼叫 Claude，所以不計入每人每天的 AI 次數
+- 沒有金鑰、金鑰錯誤或已撤銷回 401；GET／DELETE 回 405
+- **連線方式**
+  - Claude Code：`claude mcp add --transport http m-projects <網站網址>/api/mcp --header "Authorization: Bearer <金鑰>"`
+  - Claude Desktop（需安裝 Node.js）：設定 → 開發人員 → 編輯設定，加入
+    `{"mcpServers":{"m-projects":{"command":"npx","args":["-y","mcp-remote","<網站網址>/api/mcp","--header","Authorization:${AUTH_HEADER}"],"env":{"AUTH_HEADER":"Bearer <金鑰>"}}}}`
+  - 建立金鑰後，網站會直接顯示填好金鑰與網址的指令與設定
+- 注意：金鑰等於你的登入權限（依選的範圍），請當密碼保管；洩漏了就到帳號設定撤銷
 
 ## 專案儀表板
 
@@ -324,4 +342,4 @@ AI 助理與週報的費用都記在你的 Claude API 帳號，所以「誰能�
 - [x] 對話紀錄
 - [x] 長對話自動摘要
 - [x] 排程 Agent（每日風險提醒）、專案設定（改名、描述、刪除）
-- [ ] 包成 MCP server
+- [x] 包成 MCP server（個人存取金鑰、唯讀／可修改）
