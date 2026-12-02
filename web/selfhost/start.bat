@@ -53,7 +53,7 @@ echo 等待網站就緒...
 set /a tries=0
 :wait
 set /a tries+=1
-powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 http://127.0.0.1:3000/api/health; exit 0 } catch { exit 1 }" >nul 2>&1
+curl.exe -fsS -m 3 -o nul http://127.0.0.1:3000/api/health >nul 2>&1
 if not errorlevel 1 goto ready
 if %tries% geq 40 goto notready
 timeout /t 3 /nobreak >nul
@@ -73,7 +73,13 @@ exit /b 0
 
 :notready
 echo.
-echo [錯誤] 網站沒有在 2 分鐘內啟動。請執行 logs.bat，把畫面截圖。
+echo [錯誤] 網站沒有在 2 分鐘內啟動。下面是容器狀態與最近的記錄，請把整個畫面截圖。
+echo.
+echo ---------- 容器狀態 ----------
+docker compose ps -a
+echo.
+echo ---------- 最近 40 行記錄 ----------
+docker compose logs --tail 40 app
 echo.
 pause
 exit /b 1
