@@ -4,7 +4,7 @@ import { appUrl, sendMailInBackground } from "@/lib/mail";
 import { forwardToChannels } from "@/lib/channels";
 import { mentionIds, mentionsToPlain } from "@/lib/mentions";
 
-export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed" | "mention" | "due_soon" | "overdue" | "report" | "risk";
+export type NotificationType = "assigned" | "status" | "comment" | "member_added" | "role_changed" | "mention" | "due_soon" | "overdue" | "report" | "risk" | "unblocked";
 
 type Input = {
   type: NotificationType;
@@ -139,3 +139,29 @@ export const notifyMember = (userId: string, project: { id: string; name: string
       : `${actor.name} 把你在專案「${project.name}」的角色改成${ROLE[role] ?? role}`,
     link: `/projects/${project.id}`,
   });
+
+/**
+ * 任務完成後：被它擋住的任務如果「所有前置任務都完成了」，通知負責人可以開始了。
+ * 任務還沒開始（待辦）才通知；已經在做或做完的不用。
+ */
+export async function notifyUnblocked(doneTaskId: string, actor: Actor) {
+  try {
+    const waiting = await db.task.findMany({
+      where: { blockedBy: { some: { blockerId: doneTaskId } }, status: "todo", assigneeId: { not: null } },
+      select: { id: true, title: true, projectId: true, assigneeId: true, blockedBy: { select: { blocker: { select: { status: true } } } } },
+    });
+    for (const t of waiting) {
+      if (t.blockedBy.some((b) => b.blocker.status !== "done")) continue;
+      await notify([t.assigneeId], {
+        type: "unblocked",
+        actor,
+        projectId: t.projectId,
+        taskId: t.id,
+        message: `你負責的任務「${t.title}」的前置任務都完成了，可以開始了`,
+        link: taskLink(t.projectId, t.id),
+      });
+    }
+  } catch (e) {
+    console.error("[notify] 解除阻擋通知失敗", e);
+  }
+}

@@ -19,7 +19,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const exists = await db.task.findFirst({ where: { id: taskId, projectId: id }, select: { id: true } });
   if (!role || !exists) notFound();
 
-  const [task, project, members, labels, taskLabels] = await Promise.all([
+  const [task, project, members, labels, taskLabels, deps, projectTasks] = await Promise.all([
     getTaskDetail(taskId),
     db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true } }),
     db.projectMember.findMany({
@@ -29,6 +29,11 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     }),
     listLabels(id),
     db.taskLabel.findMany({ where: { taskId }, select: { labelId: true } }),
+    db.taskDependency.findMany({
+      where: { OR: [{ taskId }, { blockerId: taskId }] },
+      select: { taskId: true, blockerId: true, task: { select: { id: true, title: true, status: true } }, blocker: { select: { id: true, title: true, status: true } } },
+    }),
+    db.task.findMany({ where: { projectId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, title: true, status: true } }),
   ]);
 
   return (
@@ -40,6 +45,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
       members={members.map((m) => m.user)}
       labels={labels}
       labelIds={taskLabels.map((l) => l.labelId)}
+      blockers={deps.filter((d) => d.taskId === taskId).map((d) => d.blocker)}
+      blocking={deps.filter((d) => d.blockerId === taskId).map((d) => d.task)}
+      projectTasks={projectTasks}
       task={{
         id: task.id,
         title: task.title,

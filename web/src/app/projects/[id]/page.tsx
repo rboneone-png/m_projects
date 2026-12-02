@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { toDateOnly } from "@/lib/dates";
 import { getCurrentUser } from "@/lib/auth";
 import { canEdit, canManage, getRole, ROLE_LABEL } from "@/lib/permissions";
+import { isBlocked } from "@/lib/dependencies";
 import { listLabels } from "@/lib/labels";
 import Board from "@/components/Board";
 import AgentChat from "@/components/AgentChat";
@@ -23,7 +24,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     where: { id },
     include: {
       tasks: {
-        include: { assignee: true, labels: { select: { label: { select: { id: true, name: true, color: true } } } }, checklist: { select: { done: true } }, _count: { select: { comments: true, attachments: true } } },
+        include: { assignee: true, blockedBy: { select: { blocker: { select: { status: true } } } }, labels: { select: { label: { select: { id: true, name: true, color: true } } } }, checklist: { select: { done: true } }, _count: { select: { comments: true, attachments: true } } },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       },
       members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
@@ -40,6 +41,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     assigneeId: t.assigneeId,
     dueDate: t.dueDate ? toDateOnly(t.dueDate) : null,
     repeat: t.repeat,
+    blocked: t.status !== "done" && isBlocked(t.blockedBy.map((b) => b.blocker)),
     labels: t.labels.map((l) => l.label).sort((a, b) => a.name.localeCompare(b.name)),
     commentCount: t._count.comments,
     attachmentCount: t._count.attachments,
