@@ -1,0 +1,30 @@
+import { db } from "@/lib/db";
+import { loadStages } from "@/lib/mech/data";
+import { light, parseSign, remainText, missingSigners } from "@/lib/mech/gate";
+import { mechToday } from "@/lib/mech/service";
+import MechBoard, { type BoardProject } from "@/components/mech/MechBoard";
+import { nextMechCode } from "@/lib/mech/data";
+
+export const metadata = { title: "機構件專案看板 · M Projects" };
+
+export default async function MechPage() {
+  const [stages, rows, code] = await Promise.all([
+    loadStages(),
+    db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } } }, orderBy: { createdAt: "asc" } }),
+    nextMechCode(),
+  ]);
+  const today = mechToday();
+  const gs = stages.map(({ idx, code, name, signers }) => ({ idx, code, name, signers }));
+  const projects: BoardProject[] = rows.map((p) => {
+    const cur = p.checks.filter((c) => c.stage === p.stage && c.req);
+    const sign = parseSign(p.sign);
+    const signers = stages.find((s) => s.idx === p.stage)?.signers ?? [];
+    return {
+      id: p.id, code: p.code, name: p.name, grade: p.grade, stage: p.stage, status: p.status, pm: p.pm, owner: p.owner, due: p.due, note: p.note,
+      reqTotal: cur.length, reqDone: cur.filter((c) => c.done).length,
+      signTotal: signers.length, signDone: signers.length - missingSigners(sign, gs, p.stage).length,
+      light: light(p.due, p.status, today), remain: remainText(p.due, p.status, today),
+    };
+  });
+  return <MechBoard stages={stages.map((s) => ({ idx: s.idx, code: s.code, name: s.name }))} projects={projects} nextCode={code} />;
+}
