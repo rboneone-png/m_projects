@@ -2,7 +2,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const TABS = [{ href: "/mech", label: "看板" }];
+const TABS = [
+  { href: "/mech", label: "看板" },
+  { href: "/mech/overview", label: "總覽" },
+  { href: "/mech/changes", label: "變更申請" },
+];
 
 export default function MechNav() {
   const pathname = usePathname();

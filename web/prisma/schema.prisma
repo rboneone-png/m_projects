@@ -563,6 +563,7 @@ model MechProject {
   updatedAt DateTime    @updatedAt
   checks    MechCheck[]
   logs      MechLog[]
+  changes   MechChange[]
 }
 
 model MechCheck {
@@ -590,4 +591,27 @@ model MechLog {
   userName  String      @default("")
 
   @@index([projectId, at])
+}
+
+// 變更申請單（規格凍結後的修改一律登錄）
+model MechChange {
+  id        String      @id @default(cuid())
+  no        String      @unique // CR-001
+  projectId String
+  project   MechProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  date      String // 提出日 YYYY-MM-DD
+  by        String      @default("")
+  ctype     String      @default("")
+  content   String
+  reason    String      @default("")
+  days      Int         @default(0) // 時程影響（天）
+  cost      Int         @default(0) // 成本影響（元）
+  remold    String      @default("否") // 是否需修模：是 | 否
+  status    String      @default("待核准") // 待核准 | 已核准 | 退回
+  approver  String      @default("")
+  adate     String      @default("")
+  ck        String      @default("[]") // JSON：變更確認項目是否完成（依序的 true/false）
+  createdAt DateTime    @default(now())
+
+  @@index([projectId])
 }
