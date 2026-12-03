@@ -39,7 +39,7 @@ test("搜尋：狀態與專案篩選；任務詳情顯示建立時間；成員�
   // 夥伴 1 件（乙已完成不算）、搜尋者 0 件
   await expect(page.getByTestId("open-count")).toHaveCount(2);
   const texts = (await page.getByTestId("open-count").allTextContents()).map((t) => t.trim()).sort();
-  expect(texts).toEqual(["· 0 件未完成", "· 1 件未完成"]);
+  expect(texts).toEqual(["0 件未完成", "1 件未完成"]);
 });
 
 test("工具頁：關鍵字搜尋", async ({ page }) => {

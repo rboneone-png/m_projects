@@ -50,7 +50,8 @@ export default function Members({
             <div className="min-w-0">
               <div className="truncate font-medium">{m.name}</div>
               <div className="truncate text-slate-500" title={m.email}>{m.email}</div>
-              <div data-testid="last-seen" className="text-xs text-slate-400">{lastSeenText(m.lastSeen)}{m.open !== undefined && <span data-testid="open-count"> · {m.open} 件未完成</span>}</div>
+              <div data-testid="last-seen" className="text-xs text-slate-400">{lastSeenText(m.lastSeen)}</div>
+              {m.open !== undefined && <div data-testid="open-count" className="text-xs text-slate-400">{m.open} 件未完成</div>}
             </div>
             {canManage && m.id !== currentUserId ? (
               <div className="flex shrink-0 items-center gap-2">
