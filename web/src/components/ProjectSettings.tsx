@@ -136,7 +136,7 @@ export default function ProjectSettings({
           <input aria-label="專案名稱" value={name} maxLength={LIMITS.name} onChange={(e) => setName(e.target.value)} className={field} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="text-slate-500">描述（選填）</span>
+          <span className="text-slate-500">描述（選填，支援 Markdown）</span>
           <textarea
             aria-label="專案描述"
             value={description}

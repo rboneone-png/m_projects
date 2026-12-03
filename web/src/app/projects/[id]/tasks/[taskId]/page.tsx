@@ -78,6 +78,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         author: c.author,
         createdAt: c.createdAt.toISOString(),
         edited: !!c.editedAt,
+        pinned: !!c.pinnedAt,
         reactions: c.reactions.map((r) => ({ emoji: r.emoji, userId: r.userId, name: r.user.name })),
       }))}
       activities={task.activities.map((a) => ({
