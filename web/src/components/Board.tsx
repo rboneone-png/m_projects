@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isOverdue, overdueDays } from "@/lib/dates";
 import { labelStyle, type LabelInfo } from "@/lib/labelColors";
 import { filterToParams, isFilterActive, matchTask, parseFilter, parseSort, sortTasks, type TaskFilter } from "@/lib/taskFilter";
@@ -69,6 +69,24 @@ export default function Board({
   const [bulkError, setBulkError] = useState("");
   const [bulkBusy, setBulkBusy] = useState(false);
 
+  // 欄位收合（每個專案各自記在這台瀏覽器）
+  const collapseKey = `collapsed:${projectId}`;
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(collapseKey) ?? "[]");
+      if (Array.isArray(v)) setCollapsed(v.filter((x) => typeof x === "string"));
+    } catch {}
+  }, [collapseKey]);
+  const toggleCollapsed = (key: string) =>
+    setCollapsed((cur) => {
+      const next = cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key];
+      try {
+        localStorage.setItem(collapseKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
   // 篩選條件存在網址；關鍵字另外用本地狀態，打字時不會卡
   const filter = parseFilter(new URLSearchParams(searchParams.toString()));
   const [q, setQ] = useState(filter.q);
@@ -81,6 +99,7 @@ export default function Board({
   };
   const active = isFilterActive({ ...filter, q });
   const tasks = allTasks.filter((t) => matchTask({ ...t, labelIds: t.labels.map((l) => l.id) }, { ...filter, q: q.trim() }, currentUserId));
+  const unassignedCount = allTasks.filter((t) => !t.assigneeId && t.status !== "done").length;
   const select = "rounded border bg-white px-2 py-1.5 text-sm";
 
   // 「完成」欄預設只顯示最近 14 天完成的，舊的收起來（有篩選時不收，才找得到舊任務）
@@ -205,6 +224,19 @@ export default function Board({
           onKeyDown={(e) => e.key === "Enter" && setFilter({ q: q.trim() })}
           className="min-w-40 flex-1 rounded border bg-white px-3 py-1.5 text-sm"
         />
+        <button
+          type="button"
+          aria-pressed={filter.who === "me"}
+          onClick={() => setFilter({ who: filter.who === "me" ? "" : "me" })}
+          className={`rounded border px-2 py-1.5 text-sm ${filter.who === "me" ? "bg-slate-900 text-white" : "bg-white"}`}
+        >
+          👤 只看我的
+        </button>
+        {unassignedCount > 0 && filter.who !== "none" && (
+          <button type="button" data-testid="unassigned-chip" onClick={() => setFilter({ who: "none" })} className="rounded border bg-amber-50 px-2 py-1.5 text-sm text-amber-900">
+            未指派 {unassignedCount}
+          </button>
+        )}
         <select aria-label="負責人" value={filter.who} onChange={(e) => setFilter({ who: e.target.value })} className={select}>
           <option value="">所有負責人</option>
           <option value="me">我負責的</option>
@@ -333,6 +365,16 @@ export default function Board({
             onDrop={(e) => canEdit && move(e.dataTransfer.getData("id"), col.key)}
           >
             <h2 className="mb-2 font-semibold">
+              <button
+                type="button"
+                data-testid={`col-toggle-${col.key}`}
+                aria-expanded={!collapsed.includes(col.key)}
+                aria-label={`${collapsed.includes(col.key) ? "展開" : "收合"}${col.label}欄`}
+                onClick={() => toggleCollapsed(col.key)}
+                className="mr-1 text-xs text-slate-400 hover:text-slate-700"
+              >
+                {collapsed.includes(col.key) ? "▶" : "▼"}
+              </button>
               {col.label}{" "}
               {(() => {
                 const n = tasks.filter((t) => t.status === col.key).length;
@@ -345,7 +387,7 @@ export default function Board({
                 );
               })()}
             </h2>
-            <div className="space-y-2">
+            <div className="space-y-2" hidden={collapsed.includes(col.key)}>
               {sortTasks(visibleIn(col.key), sort)
                 .map((t, i, colTasks) => {
                   const overdue = isOverdue(t.dueDate, t.status);
