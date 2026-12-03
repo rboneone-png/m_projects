@@ -23,7 +23,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
         <header className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:px-6">
           <Link href="/" className="shrink-0 font-semibold">M Projects</Link>
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          {/* 手機寬度間距縮小，連結多了也不會撐出橫向捲動 */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <ThemeToggle />
           {user && (
             <>
@@ -31,6 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
               )}
               <Link href="/mech" className="whitespace-nowrap text-sm hover:underline">機構件</Link>
+              <Link href="/tools" className="whitespace-nowrap text-sm hover:underline">工具</Link>
               <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍</Link>
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">
                 我的任務
