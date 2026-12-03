@@ -35,8 +35,9 @@ test("最後上線：登入後的請求會記錄，成員清單顯示", async ({
   await page.goto(`/projects/${s.P}`);
   await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { id: s.owner.id } })).lastSeenAt).not.toBeNull();
   await page.reload(); // 記錄與同一次畫面同時進行，所以重新載入才看得到
-  await expect(page.getByTestId("last-seen").first()).toHaveText("剛剛在線上");
-  await expect(page.getByTestId("last-seen").nth(1)).toHaveText("還沒上線過");
+  const seenOf = (name: string) => page.locator("li", { hasText: name }).getByTestId("last-seen");
+  await expect(seenOf("老闆")).toHaveText("剛剛在線上");
+  await expect(seenOf("編輯")).toHaveText("還沒上線過");
   expect((await db.user.findUniqueOrThrow({ where: { id: s.owner.id } })).lastSeenAt).not.toBeNull();
 });
 

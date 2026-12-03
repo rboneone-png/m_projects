@@ -24,6 +24,19 @@ export default async function MyTasks() {
     take: 500,
   });
 
+  // 我關注（但不是我負責）的未完成任務
+  const watched = await db.task.findMany({
+    where: {
+      watchers: { some: { userId: user.id } },
+      OR: [{ assigneeId: null }, { assigneeId: { not: user.id } }],
+      status: { not: "done" },
+      project: { archivedAt: null, members: { some: { userId: user.id } } },
+    },
+    include: { project: { select: { id: true, name: true } } },
+    orderBy: { updatedAt: "desc" },
+    take: 100,
+  });
+
   const today = todayIn(reminderTimeZone());
   const weekEnd = addDays(today, 6);
   const rows = tasks
@@ -73,6 +86,25 @@ export default async function MyTasks() {
             </ul>
           </section>
         ))}
+      {watched.length > 0 && (
+        <section data-testid="watching" className="space-y-2">
+          <h2 className="font-semibold">
+            我關注的 <span className="text-slate-400">{watched.length}</span>
+          </h2>
+          <ul className="divide-y rounded-lg border bg-white">
+            {watched.map((t) => (
+              <li key={t.id}>
+                <Link href={`/projects/${t.project.id}/tasks/${t.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-slate-50">
+                  <span className="w-full min-w-0 break-words font-medium sm:w-auto sm:flex-1">{t.title}</span>
+                  <span className="text-xs text-slate-500">{t.project.name}</span>
+                  <span className="text-xs text-slate-500">{STATUS[t.status] ?? t.status}</span>
+                  {t.dueDate && <span className="text-xs text-slate-500">{toDateOnly(t.dueDate)}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
