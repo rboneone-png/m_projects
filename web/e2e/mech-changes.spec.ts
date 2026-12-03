@@ -67,6 +67,7 @@ test("瀏覽器：新增變更、改狀態、確認項目進度；總覽顯示�
   await row.getByLabel(/核准狀態/).selectOption("已核准");
   await expect.poll(async () => (await db.mechChange.findFirstOrThrow({ where: { projectId: s.pid, content: "改模穴" } })).status).toBe("已核准");
 
+  await api("POST", "/api/mech/changes", { cookie: s.cookie, body: { projectId: s.pid, ...body } }); // 變更次數最多，排第一
   await page.goto("/mech/overview");
   await expect(page.getByTestId("attention")).toContainText("變更案"); // due 2020 → 紅燈
   await expect(page.getByTestId("top-change").first()).toContainText("變更案");

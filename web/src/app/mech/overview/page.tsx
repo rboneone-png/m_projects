@@ -33,6 +33,11 @@ export default async function MechOverview() {
     .sort((a, b) => a.due.localeCompare(b.due));
   const weekEnd = addDays(today, 7);
   const dueWeek = act.filter((p) => p.due && p.due >= today && p.due <= weekEnd).sort((a, b) => a.due.localeCompare(b.due));
+  const byGrade = (["A", "B", "C"] as const).map((g) => ({ g, n: act.filter((p) => p.grade === g).length }));
+  const overdueTop = act
+    .filter((p) => p.due && p.due < today)
+    .sort((a, b) => a.due.localeCompare(b.due))
+    .slice(0, 5);
   const maxStage = Math.max(1, ...stages.map((s) => act.filter((p) => p.stage === s.idx).length));
   const byProject = new Map<string, number>();
   for (const c of changes) byProject.set(c.projectId, (byProject.get(c.projectId) ?? 0) + 1);
@@ -85,6 +90,22 @@ export default async function MechOverview() {
           {dueWeek.length === 0 && <li className="text-slate-400">未來 7 天沒有到期的案子</li>}
         </ul>
       </section>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="rounded-lg border bg-white p-4" aria-label="各等級案數">
+          <h2 className="mb-2 font-semibold">各等級案數（進行中）</h2>
+          <div className="flex gap-3" data-testid="grade-counts">
+            {byGrade.map(({ g, n }) => <div key={g} className="rounded border px-4 py-2 text-center"><div className="font-mono text-xl">{n}</div><div className="text-xs text-slate-500">{g} 級</div></div>)}
+          </div>
+        </section>
+        <section className="rounded-lg border bg-white p-4" aria-label="逾期最久的案子">
+          <h2 className="mb-2 font-semibold">逾期最久的案子</h2>
+          <ul className="space-y-1 text-sm" data-testid="overdue-top">
+            {overdueTop.map((p) => <li key={p.id}><Link href={`/mech/${p.id}`} className="hover:underline">{p.code} {p.name}</Link> <span className="text-xs text-red-600">{remainText(p.due, p.status, today)}</span></li>)}
+            {overdueTop.length === 0 && <li className="text-slate-400">沒有逾期的案子</li>}
+          </ul>
+        </section>
+      </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="rounded-lg border bg-white p-4" aria-label="各階段案數">
