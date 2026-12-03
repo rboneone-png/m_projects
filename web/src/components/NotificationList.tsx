@@ -8,10 +8,16 @@ type Item = { id: string; type: string; message: string; link: string; read: boo
 
 const ICON: Record<string, string> = { unblocked: "🔓", assigned: "👤", status: "🔄", comment: "💬", member_added: "➕", role_changed: "🔑", mention: "📣", due_soon: "⏰", overdue: "⚠️", report: "📊", risk: "🚨" };
 
+const TYPE_LABEL: Record<string, string> = { unblocked: "解除阻塞", assigned: "指派", status: "狀態變更", comment: "留言", member_added: "加入成員", role_changed: "角色變更", mention: "提及", due_soon: "即將到期", overdue: "逾期", report: "週報", risk: "風險" };
+
 export default function NotificationList({ items: initial, unread: initialUnread }: { items: Item[]; unread: number }) {
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const [unread, setUnread] = useState(initialUnread);
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const [type, setType] = useState("");
+  const shown = items.filter((n) => (!onlyUnread || !n.read) && (!type || n.type === type));
+  const types = [...new Set(items.map((n) => n.type))];
 
   const markRead = async (body: object) => {
     const res = await fetch("/api/notifications/read", { method: "POST", body: JSON.stringify(body) });
@@ -38,11 +44,21 @@ export default function NotificationList({ items: initial, unread: initialUnread
         )}
       </div>
 
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-1"><input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} /> 只看未讀</label>
+          <select aria-label="通知類型" value={type} onChange={(e) => setType(e.target.value)} className="rounded border bg-white px-2 py-1">
+            <option value="">全部類型</option>
+            {types.map((t) => <option key={t} value={t}>{ICON[t] ?? "🔔"} {TYPE_LABEL[t] ?? t}</option>)}
+          </select>
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="rounded-lg border bg-white p-6 text-center text-slate-500">目前沒有通知</p>
       ) : (
         <ul className="divide-y rounded-lg border bg-white">
-          {items.map((n) => (
+          {shown.length === 0 && <li className="px-4 py-6 text-center text-slate-400">沒有符合的通知</li>}
+          {shown.map((n) => (
             <li key={n.id}>
               <Link
                 href={n.link}
