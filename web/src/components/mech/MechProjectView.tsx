@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import GateDialog, { type UnmetInfo } from "./GateDialog";
 import LocalTime from "@/components/LocalTime";
 
@@ -16,8 +16,9 @@ const LIGHT_LABEL = { red: "紅", yellow: "黃", green: "綠" } as const;
 const LIGHT_CLASS = { red: "bg-red-100 text-red-700", yellow: "bg-amber-100 text-amber-800", green: "bg-green-100 text-green-800" } as const;
 const field = "mt-0.5 w-full rounded border bg-white px-2 py-1.5 text-sm";
 
-export default function MechProjectView({ nav, admin = false, stages, people, sign, light, remain, project, checks: initChecks, changes, logs }: {
+export default function MechProjectView({ stay, nav, admin = false, stages, people, sign, light, remain, project, checks: initChecks, changes, logs }: {
   admin?: boolean;
+  stay?: number;
   nav?: { prev: { id: string; code: string } | null; next: { id: string; code: string } | null };
   stages: Stage[]; people: string[]; sign: Record<string, SignRec>; light: "red" | "yellow" | "green" | ""; remain: string; project: Project; checks: Check[]; changes: ChangeRow[]; logs: Log[];
 }) {
@@ -31,6 +32,9 @@ export default function MechProjectView({ nav, admin = false, stages, people, si
   const [newText, setNewText] = useState("");
   const [armDelete, setArmDelete] = useState(false);
   const [logText, setLogText] = useState("");
+  const [onlyOpen, setOnlyOpen] = useState(false);
+  const stagesRef = useRef<HTMLElement>(null);
+  const setAll = (open: boolean) => stagesRef.current?.querySelectorAll("details").forEach((d) => { d.open = open; });
   const addLog = async (e: React.FormEvent) => {
     e.preventDefault();
     const { res, json } = await call(`/api/mech/projects/${p.id}/logs`, "POST", { text: logText });
@@ -137,6 +141,7 @@ export default function MechProjectView({ nav, admin = false, stages, people, si
       <div className="rounded-lg border bg-white p-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm text-slate-500">{p.code}</span>
+          {stay !== undefined && p.status !== "已完成" && <span data-testid="stay-days" className="text-xs text-slate-500">停留本關卡 {stay} 天</span>}
           <span className="ml-auto flex flex-wrap items-center gap-1 text-xs print:hidden">
             {nav?.prev && <Link href={`/mech/${nav.prev.id}`} className="rounded border px-2 py-0.5 hover:bg-slate-50" title={nav.prev.code}>← 上一案</Link>}
             {nav?.next && <Link href={`/mech/${nav.next.id}`} className="rounded border px-2 py-0.5 hover:bg-slate-50" title={nav.next.code}>下一案 →</Link>}
@@ -167,12 +172,17 @@ export default function MechProjectView({ nav, admin = false, stages, people, si
         </div>
       </div>
 
-      <section className="space-y-2" aria-label="關卡確認">
+      <section ref={stagesRef} className="space-y-2" aria-label="關卡確認">
         <h2 className="font-semibold">關卡確認 <span className="text-xs font-normal text-slate-500">（必要項目與簽核未完成不能放行到下一關；每項要有證據才能勾選）</span></h2>
+        <div className="flex flex-wrap items-center gap-2 text-sm print:hidden">
+          <label className="flex items-center gap-1"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> 只看未完成項目</label>
+          <button type="button" onClick={() => setAll(true)} className="rounded border px-2 py-0.5 text-xs">全部展開</button>
+          <button type="button" onClick={() => setAll(false)} className="rounded border px-2 py-0.5 text-xs">全部收合</button>
+        </div>
         {stages.map((st) => {
-          const items = checks.filter((c) => c.stage === st.idx);
+          const all = checks.filter((c) => c.stage === st.idx);
+          const items = onlyOpen ? all.filter((c) => !c.done) : all;
           if (!items.length && st.idx !== p.stage && !st.signers.length) return null;
-          const req = items.filter((c) => c.req);
           const grps = [...new Set(items.map((c) => c.grp))];
           const rec = sign[String(st.idx)] ?? { by: {}, date: "", note: "" };
           const missing = st.signers.filter((r) => !rec.by[r]?.trim());
@@ -180,7 +190,7 @@ export default function MechProjectView({ nav, admin = false, stages, people, si
             <details key={st.idx} data-testid={`stage-block-${st.idx}`} open={st.idx === p.stage} className={`rounded-lg border bg-white p-3 ${st.idx === p.stage ? "border-blue-500 bg-blue-50/40" : ""}`}>
               <summary className="cursor-pointer">
                 <b>{st.code} {st.name}</b>{st.gate && <span className="ml-2 text-xs text-slate-500">關卡：{st.gate}</span>}
-                <span className="ml-2 font-mono text-xs text-slate-500" data-testid="stage-progress">必要 {req.filter((c) => c.done).length}/{req.length} · 全部 {items.filter((c) => c.done).length}/{items.length}</span>
+                <span className="ml-2 font-mono text-xs text-slate-500" data-testid="stage-progress">必要 {all.filter((c) => c.req && c.done).length}/{all.filter((c) => c.req).length} · 全部 {all.filter((c) => c.done).length}/{all.length}</span>
                 {st.idx === p.stage && <span className="ml-2 rounded-full bg-green-100 px-2 text-xs text-green-800">目前階段</span>}
               </summary>
               {st.goal && <p className="mt-2 text-xs text-slate-500">{st.goal}</p>}

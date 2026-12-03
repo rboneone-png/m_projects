@@ -11,7 +11,7 @@ export const metadata = { title: "機構件專案看板 · M Projects" };
 export default async function MechPage() {
   const [stages, rows, code] = await Promise.all([
     loadStages(),
-    db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } } }, orderBy: { createdAt: "asc" } }),
+    db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } }, logs: { where: { OR: [{ text: { startsWith: "階段 " } }, { text: { contains: "進入 " } }] }, orderBy: { at: "desc" }, take: 1, select: { at: true } } }, orderBy: { createdAt: "asc" } }),
     nextMechCode(),
   ]);
   const cfg = await loadSettings();
@@ -25,6 +25,7 @@ export default async function MechPage() {
       id: p.id, code: p.code, name: p.name, grade: p.grade, stage: p.stage, status: p.status, pm: p.pm, owner: p.owner, due: p.due, note: p.note,
       changes: p._count.changes, reqTotal: cur.length, reqDone: cur.filter((c) => c.done).length,
       signTotal: signers.length, signDone: signers.length - missingSigners(sign, gs, p.stage).length,
+      stay: Math.max(0, Math.floor((Date.now() - (p.logs[0]?.at ?? p.createdAt).getTime()) / 864e5)),
       light: light(p.due, p.status, today, cfg.yellow), remain: remainText(p.due, p.status, today),
     };
   });

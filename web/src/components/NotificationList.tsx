@@ -19,6 +19,10 @@ export default function NotificationList({ items: initial, unread: initialUnread
   const shown = items.filter((n) => (!onlyUnread || !n.read) && (!type || n.type === type));
   const types = [...new Set(items.map((n) => n.type))];
 
+  const clearRead = async () => {
+    const res = await fetch("/api/notifications", { method: "DELETE" });
+    if (res.ok) { setItems((xs) => xs.filter((x) => !x.read)); router.refresh(); }
+  };
   const markRead = async (body: object) => {
     const res = await fetch("/api/notifications/read", { method: "POST", body: JSON.stringify(body) });
     if (res.ok) setUnread((await res.json()).unread);
@@ -47,6 +51,7 @@ export default function NotificationList({ items: initial, unread: initialUnread
       {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-1"><input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} /> 只看未讀</label>
+          {items.some((n) => n.read) && <button type="button" onClick={clearRead} className="rounded border bg-white px-2 py-1 text-slate-600 hover:bg-slate-50">清除已讀</button>}
           <select aria-label="通知類型" value={type} onChange={(e) => setType(e.target.value)} className="rounded border bg-white px-2 py-1">
             <option value="">全部類型</option>
             {types.map((t) => <option key={t} value={t}>{ICON[t] ?? "🔔"} {TYPE_LABEL[t] ?? t}</option>)}
