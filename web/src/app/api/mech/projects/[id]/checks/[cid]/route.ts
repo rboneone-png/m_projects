@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { PermissionError } from "@/lib/permissions";
 import { withMech } from "@/lib/mech/api";
-import { NEED_EVIDENCE } from "@/lib/mech/config";
+import { loadSettings } from "@/lib/mech/settings";
 
 type Ctx = { params: Promise<{ id: string; cid: string }> };
 const Patch = z.object({ done: z.boolean(), ev: z.string().max(500, "證據最多 500 字") }).partial().strict();
@@ -17,7 +17,7 @@ export const PATCH = withMech<Ctx>(async (_user, req, { params }) => {
   if (!cur) throw new PermissionError("找不到這個確認項目", 404);
   const data = Patch.parse(await readJson(req));
   const ev = (data.ev ?? cur.ev).trim();
-  if (data.done === true && NEED_EVIDENCE && !ev) throw new TaskInputError("請先填寫證據，才能勾選完成");
+  if (data.done === true && (await loadSettings()).needEv && !ev) throw new TaskInputError("請先填寫證據，才能勾選完成");
   await db.mechCheck.update({ where: { id: cid }, data: { ...data, ...(data.ev !== undefined ? { ev } : {}) } });
   return NextResponse.json({ ok: true });
 });

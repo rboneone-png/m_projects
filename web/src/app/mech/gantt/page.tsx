@@ -1,3 +1,4 @@
+import { loadSettings } from "@/lib/mech/settings";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light } from "@/lib/mech/gate";
@@ -15,12 +16,13 @@ export default async function GanttPage() {
       orderBy: { code: "asc" },
     }),
   ]);
+  const cfg = await loadSettings();
   const today = mechToday();
   const projects: GanttProject[] = rows.map((p) => {
     const req = p.checks.filter((c) => c.req);
     return {
       id: p.id, code: p.code, name: p.name, grade: p.grade, stage: p.stage, status: p.status, pm: p.pm, owner: p.owner, start: p.start, due: p.due,
-      light: light(p.due, p.status, today),
+      light: light(p.due, p.status, today, cfg.yellow),
       pct: req.length ? Math.round((req.filter((c) => c.done).length / req.length) * 100) : p.status === "已完成" ? 100 : 0,
       applicable: [...new Set(p.checks.map((c) => c.stage))].sort((a, b) => a - b),
       plan: planOf(p.plan),

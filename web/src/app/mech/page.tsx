@@ -1,3 +1,4 @@
+import { loadSettings } from "@/lib/mech/settings";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light, parseSign, remainText, missingSigners } from "@/lib/mech/gate";
@@ -13,6 +14,7 @@ export default async function MechPage() {
     db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } } }, orderBy: { createdAt: "asc" } }),
     nextMechCode(),
   ]);
+  const cfg = await loadSettings();
   const today = mechToday();
   const gs = stages.map(({ idx, code, name, signers }) => ({ idx, code, name, signers }));
   const projects: BoardProject[] = rows.map((p) => {
@@ -23,7 +25,7 @@ export default async function MechPage() {
       id: p.id, code: p.code, name: p.name, grade: p.grade, stage: p.stage, status: p.status, pm: p.pm, owner: p.owner, due: p.due, note: p.note,
       changes: p._count.changes, reqTotal: cur.length, reqDone: cur.filter((c) => c.done).length,
       signTotal: signers.length, signDone: signers.length - missingSigners(sign, gs, p.stage).length,
-      light: light(p.due, p.status, today), remain: remainText(p.due, p.status, today),
+      light: light(p.due, p.status, today, cfg.yellow), remain: remainText(p.due, p.status, today),
     };
   });
   return <MechBoard stages={stages.map((s) => ({ idx: s.idx, code: s.code, name: s.name }))} projects={projects} nextCode={code} />;

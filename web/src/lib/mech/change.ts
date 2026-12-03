@@ -3,11 +3,11 @@ import { CHANGE_CHECKS } from "./defaults";
 
 export const CHANGE_STATUSES = ["待核准", "已核准", "退回"] as const;
 /** 時程超過幾天、成本超過多少元或需修模，要由主管／業務核准 */
-export const CHANGE_DAYS = 5;
+export const CHANGE_DAYS = 5; // 預設門檻（可在設定頁調整）
 export const CHANGE_COST = 10000;
 
-export const changeLevel = (c: { days: number; cost: number; remold: string }) =>
-  c.days > CHANGE_DAYS || c.cost > CHANGE_COST || c.remold === "是" ? "主管/業務核准" : "PM 核准";
+export const changeLevel = (c: { days: number; cost: number; remold: string }, limits = { days: CHANGE_DAYS, cost: CHANGE_COST }) =>
+  c.days > limits.days || c.cost > limits.cost || c.remold === "是" ? "主管/業務核准" : "PM 核准";
 
 export function parseCk(json: string): boolean[] {
   try {

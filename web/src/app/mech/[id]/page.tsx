@@ -1,3 +1,6 @@
+import { loadSettings } from "@/lib/mech/settings";
+import { getCurrentUser } from "@/lib/auth";
+import { isAdmin } from "@/lib/admin";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -18,6 +21,7 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
     db.mechProject.findMany({ select: { pm: true, owner: true } }),
   ]);
   if (!p) notFound();
+  const cfg = await loadSettings();
   const today = mechToday();
   const registered = await db.mechPerson.findMany({ select: { name: true } });
   const people = [...new Set([...names.flatMap((n) => [n.pm, n.owner]), ...registered.map((r) => r.name)].filter(Boolean))].sort();
@@ -25,10 +29,11 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
     <div className="space-y-3">
       <Link href="/mech" className="text-sm text-slate-500 hover:underline">← 看板</Link>
       <MechProjectView
+        admin={await isAdmin((await getCurrentUser())!)}
         stages={stages}
         people={people}
         sign={parseSign(p.sign)}
-        light={light(p.due, p.status, today)}
+        light={light(p.due, p.status, today, cfg.yellow)}
         remain={remainText(p.due, p.status, today)}
         project={{ id: p.id, code: p.code, name: p.name, grade: p.grade, stage: p.stage, status: p.status, pm: p.pm, owner: p.owner, start: p.start, due: p.due, note: p.note }}
         checks={p.checks.map((c) => ({ id: c.id, stage: c.stage, grp: c.grp, text: c.text, dept: c.dept, req: c.req, done: c.done, ev: c.ev }))}

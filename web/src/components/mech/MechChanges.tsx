@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CHANGE_CHECKS, CHANGE_TYPES } from "@/lib/mech/defaults";
-import { CHANGE_COST, CHANGE_DAYS, CHANGE_STATUSES, changeLevel, changeProgress } from "@/lib/mech/change";
+import { CHANGE_STATUSES, changeLevel, changeProgress } from "@/lib/mech/change";
 
 type Change = {
   id: string; no: string; projectCode: string; date: string; by: string; ctype: string; content: string; reason: string;
@@ -11,7 +11,9 @@ type Change = {
 type Proj = { id: string; code: string; name: string };
 const cell = "w-28 rounded border bg-white px-2 py-1 text-sm";
 
-export default function MechChanges({ changes: initial, projects, initialProjectId }: { changes: Change[]; projects: Proj[]; initialProjectId?: string }) {
+type Limits = { days: number; cost: number };
+
+export default function MechChanges({ changes: initial, projects, initialProjectId, limits }: { changes: Change[]; projects: Proj[]; initialProjectId?: string; limits: Limits }) {
   const router = useRouter();
   const [changes, setChanges] = useState(initial);
   const [creating, setCreating] = useState(!!initialProjectId);
@@ -39,7 +41,7 @@ export default function MechChanges({ changes: initial, projects, initialProject
           <h2 className="font-semibold">變更申請單</h2>
           <button type="button" onClick={() => setCreating(true)} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white">＋ 新增變更</button>
         </div>
-        <p className="mb-3 text-sm text-slate-500">規格凍結後的修改一律登錄。時程超過 {CHANGE_DAYS} 天、成本超過 {CHANGE_COST.toLocaleString()} 元或需要修模，須由主管/業務核准。每筆變更另有 {CHANGE_CHECKS.length} 項確認（變更管理檢查），按「確認項目」勾選。</p>
+        <p className="mb-3 text-sm text-slate-500">規格凍結後的修改一律登錄。時程超過 {limits.days} 天、成本超過 {limits.cost.toLocaleString()} 元或需要修模，須由主管/業務核准。每筆變更另有 {CHANGE_CHECKS.length} 項確認（變更管理檢查），按「確認項目」勾選。</p>
         {error && <div role="alert" className="mb-2 text-sm text-red-700">⚠️ {error}</div>}
         <div className="overflow-x-auto">
           <table className="min-w-[1100px] w-full text-sm">
@@ -62,7 +64,7 @@ export default function MechChanges({ changes: initial, projects, initialProject
                   <td className="text-right font-mono">{c.days}</td>
                   <td className="text-right font-mono">{c.cost.toLocaleString()}</td>
                   <td>{c.remold}</td>
-                  <td>{changeLevel(c) === "PM 核准" ? "PM 核准" : <span className="rounded-full bg-amber-100 px-2 text-xs text-amber-800">{changeLevel(c)}</span>}</td>
+                  <td>{changeLevel(c, limits) === "PM 核准" ? "PM 核准" : <span className="rounded-full bg-amber-100 px-2 text-xs text-amber-800">{changeLevel(c, limits)}</span>}</td>
                   <td>
                     <select aria-label={`${c.no} 核准狀態`} value={c.status} onChange={(e) => patch(c, { status: e.target.value })} className={cell}>
                       {CHANGE_STATUSES.map((x) => <option key={x}>{x}</option>)}
@@ -78,7 +80,7 @@ export default function MechChanges({ changes: initial, projects, initialProject
         </div>
       </div>
 
-      {creating && <NewChange projects={projects} initialProjectId={initialProjectId} onClose={() => setCreating(false)} onCreated={() => window.location.assign("/mech/changes")} />}
+      {creating && <NewChange projects={projects} limits={limits} initialProjectId={initialProjectId} onClose={() => setCreating(false)} onCreated={() => window.location.assign("/mech/changes")} />}
 
       {ckChange && (
         <div className="fixed inset-0 z-30 flex items-start justify-center overflow-y-auto bg-black/50 p-4">
@@ -103,12 +105,12 @@ export default function MechChanges({ changes: initial, projects, initialProject
   );
 }
 
-function NewChange({ projects, initialProjectId, onClose, onCreated }: { projects: Proj[]; initialProjectId?: string; onClose: () => void; onCreated: () => void }) {
+function NewChange({ projects, limits, initialProjectId, onClose, onCreated }: { projects: Proj[]; limits: Limits; initialProjectId?: string; onClose: () => void; onCreated: () => void }) {
   const [f, setF] = useState({ projectId: initialProjectId ?? projects[0]?.id ?? "", by: "", ctype: CHANGE_TYPES[0], content: "", reason: "", days: "0", cost: "0", remold: "否" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-  const level = changeLevel({ days: Number(f.days) || 0, cost: Number(f.cost) || 0, remold: f.remold });
+  const level = changeLevel({ days: Number(f.days) || 0, cost: Number(f.cost) || 0, remold: f.remold }, limits);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");

@@ -16,7 +16,8 @@ const LIGHT_LABEL = { red: "紅", yellow: "黃", green: "綠" } as const;
 const LIGHT_CLASS = { red: "bg-red-100 text-red-700", yellow: "bg-amber-100 text-amber-800", green: "bg-green-100 text-green-800" } as const;
 const field = "mt-0.5 w-full rounded border bg-white px-2 py-1.5 text-sm";
 
-export default function MechProjectView({ stages, people, sign, light, remain, project, checks: initChecks, changes, logs }: {
+export default function MechProjectView({ admin = false, stages, people, sign, light, remain, project, checks: initChecks, changes, logs }: {
+  admin?: boolean;
   stages: Stage[]; people: string[]; sign: Record<string, SignRec>; light: "red" | "yellow" | "green" | ""; remain: string; project: Project; checks: Check[]; changes: ChangeRow[]; logs: Log[];
 }) {
   const router = useRouter();
@@ -105,6 +106,13 @@ export default function MechProjectView({ stages, people, sign, light, remain, p
     router.push("/mech");
   };
 
+  const syncTemplate = async () => {
+    const { res, json } = await call(`/api/mech/projects/${p.id}/sync-template`, "POST");
+    if (!res.ok) return setError(json.error ?? "同步失敗");
+    setNotice(`已同步模板：新增 ${json.added} 項、移除 ${json.removed} 項`);
+    router.refresh();
+  };
+
   const stageName = (i: number) => { const s = stages.find((x) => x.idx === i); return s ? `${s.code} ${s.name}` : String(i); };
 
   return (
@@ -128,6 +136,7 @@ export default function MechProjectView({ stages, people, sign, light, remain, p
         <label className="mt-3 block text-sm">備註／進度說明<textarea aria-label="備註" {...text("note")} rows={2} maxLength={2000} className={field} /></label>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {p.status !== "已完成" && <button type="button" disabled={busy} onClick={() => moveTo("complete")} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">✅ 完成本關卡</button>}
+          {admin && <button type="button" disabled={busy} onClick={syncTemplate} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">🔄 同步最新模板</button>}
           {notice && <span role="status" className="text-sm text-green-700">✓ {notice}</span>}
           {error && <span role="alert" className="text-sm text-red-700">⚠️ {error}</span>}
         </div>

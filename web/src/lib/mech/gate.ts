@@ -8,7 +8,7 @@ export type Unmet = { list: { text: string; tag: string }[]; rec: number };
 
 export const STATUSES = ["進行中", "等待外部", "暫停", "已完成"] as const;
 export const GRADES = ["A", "B", "C"] as const;
-export const YELLOW_DAYS = 3; // 到期前幾天轉黃燈
+export const YELLOW_DAYS = 3; // 預設：到期前幾天轉黃燈（可在設定頁調整）
 
 export function parseSign(json: string): SignMap {
   try {
@@ -66,10 +66,10 @@ export const daysLeft = (due: string, today: string) => {
 };
 
 export type Light = "red" | "yellow" | "green" | "";
-export function light(due: string, status: string, today: string): Light {
+export function light(due: string, status: string, today: string, yellow = YELLOW_DAYS): Light {
   if (status === "已完成") return "";
   const d = daysLeft(due, today);
-  return d === null ? "" : d < 0 ? "red" : d <= YELLOW_DAYS ? "yellow" : "green";
+  return d === null ? "" : d < 0 ? "red" : d <= yellow ? "yellow" : "green";
 }
 export function remainText(due: string, status: string, today: string) {
   const d = status === "已完成" ? null : daysLeft(due, today);
