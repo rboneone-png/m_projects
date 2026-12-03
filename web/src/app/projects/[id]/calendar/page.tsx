@@ -12,14 +12,17 @@ export const metadata = { title: "行事曆 · M Projects" };
 
 const PRIO_BAR: Record<string, string> = { high: "border-red-400", medium: "border-amber-400", low: "border-slate-300" };
 
-export default async function CalendarPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string }> }) {
+export default async function CalendarPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ m?: string; mine?: string; hideDone?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   const { id } = await params;
   if (!(await getRole(user.id, id))) notFound(); // 非成員看不到
 
   const today = todayIn(reminderTimeZone());
-  const ym = parseMonth((await searchParams).m) ?? today.slice(0, 7);
+  const sp = await searchParams;
+  const mine = sp.mine === "1", hideDone = sp.hideDone === "1";
+  const ym = parseMonth(sp.m) ?? today.slice(0, 7);
+  const keep = `${mine ? "&mine=1" : ""}${hideDone ? "&hideDone=1" : ""}`;
   const weeks = monthGrid(ym);
   const from = weeks[0][0].date;
   const to = weeks[weeks.length - 1][6].date;
@@ -30,7 +33,13 @@ export default async function CalendarPage({ params, searchParams }: { params: P
       id: true,
       name: true,
       tasks: {
-        where: { OR: [{ dueDate: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } }, { dueDate: null, status: { not: "done" } }] },
+        where: {
+          AND: [
+            { OR: [{ dueDate: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } }, { dueDate: null, status: { not: "done" } }] },
+            ...(mine ? [{ assigneeId: user.id }] : []),
+            ...(hideDone ? [{ status: { not: "done" } }] : []),
+          ],
+        },
         orderBy: [{ dueDate: "asc" }, { position: "asc" }],
         select: { id: true, title: true, status: true, priority: true, dueDate: true, assignee: { select: { name: true } } },
       },
@@ -53,10 +62,12 @@ export default async function CalendarPage({ params, searchParams }: { params: P
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">🗓️ 行事曆</h1>
         <div className="flex items-center gap-1 text-sm">
-          <Link href={`?m=${shiftMonth(ym, -1)}`} aria-label="上個月" className="rounded border bg-white px-2 py-1 hover:bg-slate-50">←</Link>
+          <Link href={`?m=${shiftMonth(ym, -1)}${keep}`} aria-label="上個月" className="rounded border bg-white px-2 py-1 hover:bg-slate-50">←</Link>
           <span className="px-2 font-medium" data-testid="month">{y} 年 {Number(m)} 月</span>
-          <Link href={`?m=${shiftMonth(ym, 1)}`} aria-label="下個月" className="rounded border bg-white px-2 py-1 hover:bg-slate-50">→</Link>
-          <Link href="?" className="ml-1 rounded border bg-white px-2 py-1 hover:bg-slate-50">今天</Link>
+          <Link href={`?m=${shiftMonth(ym, 1)}${keep}`} aria-label="下個月" className="rounded border bg-white px-2 py-1 hover:bg-slate-50">→</Link>
+          <Link href={keep ? `?${keep.slice(1)}` : "?"} className="ml-1 rounded border bg-white px-2 py-1 hover:bg-slate-50">今天</Link>
+          <Link href={`?m=${ym}${mine ? "" : "&mine=1"}${hideDone ? "&hideDone=1" : ""}`} aria-pressed={mine} className={`ml-2 rounded border px-2 py-1 ${mine ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>只看我的</Link>
+          <Link href={`?m=${ym}${mine ? "&mine=1" : ""}${hideDone ? "" : "&hideDone=1"}`} aria-pressed={hideDone} className={`rounded border px-2 py-1 ${hideDone ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>隱藏已完成</Link>
         </div>
       </div>
 

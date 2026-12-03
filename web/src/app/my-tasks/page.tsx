@@ -13,11 +13,12 @@ const PRIORITY: Record<string, string> = { high: "高", medium: "中", low: "低
 const PRIO_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
 /** 跨專案列出「我負責、未完成」的任務，依截止日分組 */
-export default async function MyTasks({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
+export default async function MyTasks({ searchParams }: { searchParams: Promise<{ project?: string; q?: string; priority?: string; sort?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { project: projectFilter } = await searchParams;
+  const { project: projectFilter, q = "", priority: prioFilter = "", sort = "due" } = await searchParams;
+  const needle = q.trim().toLowerCase();
   const tasks = await db.task.findMany({
     // 只列目前仍是成員的專案
     where: { assigneeId: user.id, status: { not: "done" }, project: { archivedAt: null, members: { some: { userId: user.id } } } },
@@ -43,8 +44,15 @@ export default async function MyTasks({ searchParams }: { searchParams: Promise<
   const weekEnd = addDays(today, 6);
   const rows = tasks
     .filter((t) => !projectFilter || t.project.id === projectFilter)
+    .filter((t) => !prioFilter || t.priority === prioFilter)
+    .filter((t) => !needle || t.title.toLowerCase().includes(needle))
     .map((t) => ({ ...t, due: t.dueDate ? toDateOnly(t.dueDate) : null }))
-    .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]);
+    .sort((a, b) =>
+      sort === "priority" ? PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority] || (a.due ?? "9999").localeCompare(b.due ?? "9999")
+      : sort === "project" ? a.project.name.localeCompare(b.project.name, "zh-Hant") || (a.due ?? "9999").localeCompare(b.due ?? "9999")
+      : (a.due ?? "9999").localeCompare(b.due ?? "9999") || PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority],
+    );
+  const totalHours = rows.reduce((s, t) => s + (t.estimateHours ?? 0), 0);
   type Row = (typeof rows)[number];
   const groups = [
     { key: "overdue", label: "已逾期", items: [] as Row[] },
@@ -63,15 +71,28 @@ export default async function MyTasks({ searchParams }: { searchParams: Promise<
       <h1 className="text-2xl font-bold">
         我的任務 <span className="text-base font-normal text-slate-500">{rows.length} 個未完成</span>
       </h1>
-      {projects.length > 1 && (
-        <form className="flex items-center gap-2 text-sm" method="get">
+      <form className="flex flex-wrap items-center gap-2 text-sm" method="get" role="search">
+        <input type="search" name="q" aria-label="搜尋任務" placeholder="搜尋標題" defaultValue={q} className="min-w-32 rounded border bg-white px-2 py-1" />
+        {projects.length > 1 && (
           <select aria-label="專案篩選" name="project" defaultValue={projectFilter ?? ""} className="rounded border bg-white px-2 py-1">
             <option value="">所有專案</option>
             {projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
-          <button className="rounded border bg-white px-2 py-1">篩選</button>
-        </form>
-      )}
+        )}
+        <select aria-label="優先級篩選" name="priority" defaultValue={prioFilter} className="rounded border bg-white px-2 py-1">
+          <option value="">所有優先級</option>
+          <option value="high">高</option>
+          <option value="medium">中</option>
+          <option value="low">低</option>
+        </select>
+        <select aria-label="排序" name="sort" defaultValue={sort} className="rounded border bg-white px-2 py-1">
+          <option value="due">依截止日</option>
+          <option value="priority">依優先級</option>
+          <option value="project">依專案</option>
+        </select>
+        <button className="rounded border bg-white px-2 py-1">套用</button>
+      </form>
+      {totalHours > 0 && <p data-testid="total-hours" className="text-sm text-slate-500">預估工時合計 {Math.round(totalHours * 10) / 10} 小時</p>}
       {rows.length > 0 && (
         <a href="/api/account/my-tasks" download className="inline-block text-sm text-slate-600 hover:underline">⬇️ 匯出 CSV</a>
       )}
