@@ -113,6 +113,7 @@ export default function TaskDetail(props: {
     <div className="mx-auto max-w-5xl space-y-4">
       <nav className="text-sm text-slate-500">
         <Link href={`/projects/${project.id}`} className="hover:underline">← {project.name}</Link>
+        <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(window.location.href); setNotice("已複製任務連結"); } catch { setError("無法複製，請手動複製網址"); } }} className="ml-3 hover:underline">🔗 複製連結</button>
         {(prevTask || nextTask) && (
           <span className="float-right flex gap-3" data-testid="task-nav">
             {prevTask ? <Link href={`/projects/${project.id}/tasks/${prevTask.id}`} title={prevTask.title} className="hover:underline">◀ 上一個</Link> : <span className="text-slate-300">◀ 上一個</span>}

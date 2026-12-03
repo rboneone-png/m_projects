@@ -39,6 +39,13 @@ export default async function MyTasks({ searchParams }: { searchParams: Promise<
     take: 100,
   });
 
+  const recentDone = await db.task.findMany({
+    where: { assigneeId: user.id, status: "done", updatedAt: { gte: new Date(Date.now() - 7 * 864e5) }, project: { archivedAt: null, members: { some: { userId: user.id } } } },
+    include: { project: { select: { id: true, name: true } } },
+    orderBy: { updatedAt: "desc" },
+    take: 50,
+  });
+
   const projects = [...new Map(tasks.map((t) => [t.project.id, t.project.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const today = todayIn(reminderTimeZone());
   const weekEnd = addDays(today, 6);
@@ -119,6 +126,21 @@ export default async function MyTasks({ searchParams }: { searchParams: Promise<
             </ul>
           </section>
         ))}
+      {recentDone.length > 0 && (
+        <section data-testid="recent-done" className="space-y-2">
+          <h2 className="font-semibold text-slate-600">最近 7 天完成 <span className="text-slate-400">{recentDone.length}</span></h2>
+          <ul className="divide-y rounded-lg border bg-white">
+            {recentDone.map((t) => (
+              <li key={t.id}>
+                <Link href={`/projects/${t.project.id}/tasks/${t.id}`} className="flex flex-wrap items-center gap-x-3 px-4 py-2 text-slate-500 hover:bg-slate-50">
+                  <span className="min-w-0 flex-1 break-words line-through">{t.title}</span>
+                  <span className="text-xs">{t.project.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {watched.length > 0 && (
         <section data-testid="watching" className="space-y-2">
           <h2 className="font-semibold">

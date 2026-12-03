@@ -6,7 +6,7 @@ import GateDialog, { type UnmetInfo } from "./GateDialog";
 
 export type BoardProject = {
   id: string; code: string; name: string; grade: string; stage: number; status: string; pm: string; owner: string; due: string; note: string;
-  changes: number; reqTotal: number; reqDone: number; signTotal: number; signDone: number; light: "red" | "yellow" | "green" | ""; remain: string;
+  changes: number; reqTotal: number; reqDone: number; signTotal: number; signDone: number; light: "red" | "yellow" | "green" | ""; remain: string; stay: number;
 };
 type Stage = { idx: number; code: string; name: string };
 
@@ -54,6 +54,30 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
   const active = projects.filter((p) => p.status !== "已完成");
   const count = (l: string) => active.filter((p) => p.light === l).length;
 
+  const exportCsv = () => {
+    const q2 = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const rows = [["專案編號", "專案名稱", "等級", "階段", "狀態", "PM", "負責人", "預計完成日", "燈號", "必要確認"], ...list.map((p) => [p.code, p.name, p.grade, stages.find((s) => s.idx === p.stage)?.name ?? "", p.status, p.pm, p.owner, p.due, p.light ? LIGHT_LABEL[p.light] : "", p.reqTotal ? `${p.reqDone}/${p.reqTotal}` : ""])];
+    const blob = new Blob(["\ufeff" + rows.map((r) => r.map(q2).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mech-board.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key === "/" && !(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))) {
+        e.preventDefault();
+        document.getElementById("mech-search")?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const move = async (id: string, target: number, force?: { reason: string }) => {
     setError("");
     setBusy(true);
@@ -77,7 +101,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2" role="search">
-        <input type="search" aria-label="搜尋專案" placeholder="搜尋編號、名稱、備註" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1 rounded border bg-white px-3 py-1.5 text-sm" />
+        <input id="mech-search" type="search" aria-label="搜尋專案" placeholder="搜尋編號、名稱、備註（按 / 快速搜尋）" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1 rounded border bg-white px-3 py-1.5 text-sm" />
         <select aria-label="等級" value={grade} onChange={(e) => setGrade(e.target.value)} className={sel}>
           <option value="">全部等級</option>
           {["A", "B", "C"].map((g) => <option key={g}>{g}</option>)}
@@ -97,6 +121,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
           <option value="progress">依必要確認完成度（低→高）</option>
         </select>
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} /> 隱藏已完成</label>
+        <button type="button" onClick={exportCsv} className="rounded border bg-white px-3 py-1.5 text-sm">⬇️ 匯出目前清單</button>
         <button type="button" onClick={() => setCreating(true)} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white">＋ 新增專案</button>
       </div>
       <div className="flex flex-wrap gap-2 text-xs" data-testid="light-summary">
@@ -129,6 +154,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
                     <div className="flex flex-wrap gap-x-3 text-xs text-slate-500">
                       <span>PM {p.pm || "-"}</span><span>負責 {p.owner || "-"}</span><span>到期 {p.due.replace(/-/g, "/") || "-"}</span>
                       <span>必要確認 {p.reqTotal ? `${p.reqDone}/${p.reqTotal}` : "-"}</span>
+                      {p.status !== "已完成" && <span data-testid="stay">停留 {p.stay} 天</span>}
                       {p.signTotal > 0 && <span>簽核 {p.signDone}/{p.signTotal}</span>}
                       {p.changes > 0 && <span>變更 {p.changes} 次</span>}
                     </div>

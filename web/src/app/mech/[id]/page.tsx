@@ -32,6 +32,7 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
       <Link href="/mech" className="text-sm text-slate-500 hover:underline">← 看板</Link>
       <MechProjectView
         nav={nav}
+        stay={Math.max(0, Math.floor((Date.now() - (p.logs.find((l) => l.text.startsWith("階段 ") || l.text.includes("進入 "))?.at ?? p.createdAt).getTime()) / 864e5))}
         admin={await isAdmin((await getCurrentUser())!)}
         stages={stages}
         people={people}
