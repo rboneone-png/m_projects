@@ -45,6 +45,7 @@ export default function Board({
   views,
   templates,
   canEdit,
+  wipLimit,
   members,
   currentUserId,
 }: {
@@ -54,6 +55,7 @@ export default function Board({
   views: { id: string; name: string; query: string }[];
   templates: { id: string; name: string; title: string; items: number }[];
   canEdit: boolean;
+  wipLimit: number | null;
   members: { id: string; name: string }[];
   currentUserId: string;
 }) {
@@ -330,7 +332,17 @@ export default function Board({
             onDrop={(e) => canEdit && move(e.dataTransfer.getData("id"), col.key)}
           >
             <h2 className="mb-2 font-semibold">
-              {col.label} <span className="text-slate-400">{tasks.filter((t) => t.status === col.key).length}</span>
+              {col.label}{" "}
+              {(() => {
+                const n = tasks.filter((t) => t.status === col.key).length;
+                if (col.key !== "in_progress" || wipLimit === null) return <span className="text-slate-400">{n}</span>;
+                const over = n > wipLimit;
+                return (
+                  <span data-testid="wip" data-over={over} className={over ? "font-bold text-red-600" : "text-slate-400"} title={over ? `超過進行中上限 ${wipLimit}` : `進行中上限 ${wipLimit}`}>
+                    {n}/{wipLimit}{over && " ⚠️"}
+                  </span>
+                );
+              })()}
             </h2>
             <div className="space-y-2">
               {sortTasks(visibleIn(col.key), sort)

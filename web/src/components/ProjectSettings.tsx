@@ -12,9 +12,11 @@ export default function ProjectSettings({
   taskCount,
   sharePath,
   archived: initialArchived,
+  wipLimit: initialWip,
 }: {
   project: { id: string; name: string; description: string };
   archived: boolean;
+  wipLimit: number | null;
   taskCount: number;
   sharePath: string | null;
 }) {
@@ -27,6 +29,25 @@ export default function ProjectSettings({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [archived, setArchived] = useState(initialArchived);
+
+  const [wip, setWip] = useState(initialWip === null ? "" : String(initialWip));
+  const saveWip = async () => {
+    setError("");
+    setNotice("");
+    const n = wip.trim() === "" ? null : Number(wip);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ wipLimit: n }) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) return setError(json.error ?? "儲存失敗");
+      setNotice(json.wipLimit === null ? "已取消進行中上限" : `進行中上限設為 ${json.wipLimit}`);
+      router.refresh();
+    } catch {
+      setError("網路錯誤，請再試一次");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const [cleanDays, setCleanDays] = useState(90);
   const [cleanCount, setCleanCount] = useState<number | null>(null);
@@ -151,6 +172,15 @@ export default function ProjectSettings({
           {notice && <span role="status" className="text-sm text-green-700">✓ {notice}</span>}
         </div>
       </form>
+
+      <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="進行中上限">
+        <h2 className="font-semibold">進行中任務上限（WIP）</h2>
+        <p className="text-sm text-slate-600">同時進行的任務太多容易都做不完。設定上限後，看板「進行中」欄超過就會變紅提醒（只提醒，不會擋住操作）。留空＝不限制。</p>
+        <div className="flex items-center gap-2 text-sm">
+          <input aria-label="進行中上限" type="number" min={1} max={999} value={wip} onChange={(e) => setWip(e.target.value)} className="w-24 rounded border px-2 py-1" />
+          <button onClick={saveWip} disabled={busy} className="rounded border px-3 py-1 hover:bg-slate-50 disabled:opacity-50">儲存上限</button>
+        </div>
+      </section>
 
       <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="封存專案">
         <h2 className="font-semibold">{archived ? "📦 這個專案已封存" : "封存專案"}</h2>
