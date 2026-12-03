@@ -26,7 +26,7 @@ test("瀏覽器：超過上限標題變紅；專案設定可以改", async ({ pa
 
   await page.goto(`/projects/${s.P}/settings`);
   await page.getByRole("spinbutton", { name: "進行中上限" }).fill("2");
-  await page.getByRole("button", { name: "儲存上限" }).click();
+  await page.getByRole("button", { name: "套用上限" }).click();
   await expect(page.getByText("進行中上限設為 2")).toBeVisible();
 
   await page.goto(`/projects/${s.P}`);

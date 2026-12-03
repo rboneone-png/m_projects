@@ -178,7 +178,7 @@ export default function ProjectSettings({
         <p className="text-sm text-slate-600">同時進行的任務太多容易都做不完。設定上限後，看板「進行中」欄超過就會變紅提醒（只提醒，不會擋住操作）。留空＝不限制。</p>
         <div className="flex items-center gap-2 text-sm">
           <input aria-label="進行中上限" type="number" min={1} max={999} value={wip} onChange={(e) => setWip(e.target.value)} className="w-24 rounded border px-2 py-1" />
-          <button onClick={saveWip} disabled={busy} className="rounded border px-3 py-1 hover:bg-slate-50 disabled:opacity-50">儲存上限</button>
+          <button onClick={saveWip} disabled={busy} className="rounded border px-3 py-1 hover:bg-slate-50 disabled:opacity-50">套用上限</button>
         </div>
       </section>
 
