@@ -206,3 +206,15 @@ test("瀏覽器：邀請新使用者、複製連結、對方開連結設定密�
   await expect.poll(async () => (await db.setting.findUnique({ where: { key: "auth.registration" } }))?.value).toBe("closed");
   expect(errors).toEqual([]);
 });
+
+test("手機寬度：管理者看得到右上角「管理」連結，一般成員沒有", async ({ page, context }) => {
+  const normal = await createUser({ name: "一般人" });
+  await page.setViewportSize({ width: 375, height: 700 });
+  await context.addCookies([{ name: "session", value: (await adminCookie()).split("=")[1], url: APP }]);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "管理", exact: true })).toBeVisible();
+  await context.clearCookies();
+  await context.addCookies([{ name: "session", value: (await loginCookie(normal.email)).split("=")[1], url: APP }]);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
+});
