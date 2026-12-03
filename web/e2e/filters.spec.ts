@@ -126,7 +126,8 @@ test("我的任務：跨專案列出我負責、未完成的任務，依截止�
   await expect(group("later")).toContainText(["跨專案任務另一個專案進行中"]);
   await expect(group("none")).toContainText("沒有期限的任務");
   await expect(page.getByText("不該看到的任務")).toHaveCount(0);
-  await expect(page.getByText("已完成的事")).toHaveCount(0);
+  await expect(page.getByTestId("group-later").getByText("已完成的事")).toHaveCount(0); // 已完成的不在未完成分組（只會出現在「最近 7 天完成」）
+  await expect(page.getByTestId("recent-done")).toContainText("已完成的事");
   await expect(page.getByText("註冊頁")).toHaveCount(0);
 
   await page.getByText("登入頁").click();
