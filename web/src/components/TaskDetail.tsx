@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type KeyboardEvent } from "react";
-import { isOverdue } from "@/lib/dates";
+import { isOverdue, todayLocal } from "@/lib/dates";
+import { parseDateWord } from "@/lib/quickAdd";
 import Markdown from "./Markdown";
 import LocalTime from "./LocalTime";
 import TaskDependencies from "./TaskDependencies";
@@ -348,7 +349,30 @@ export default function TaskDetail(props: {
                 onChange={(e) => patch({ dueDate: e.target.value || null })}
                 className={field}
               />
+              {canEdit && (
+                <span className="flex flex-wrap gap-1 pt-1" data-testid="due-presets">
+                  {["今天", "明天", "下週一"].map((w) => (
+                    <button key={w} type="button" disabled={busy} onClick={() => patch({ dueDate: parseDateWord(w, todayLocal()) })} className="rounded border px-2 py-0.5 text-xs hover:bg-slate-50 disabled:opacity-50">
+                      {w}
+                    </button>
+                  ))}
+                </span>
+              )}
             </label>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(window.location.href);
+                  setNotice("已複製這個任務的連結");
+                } catch {
+                  setError("無法自動複製，請手動複製網址列");
+                }
+              }}
+              className="block text-xs text-slate-500 hover:text-slate-900"
+            >
+              🔗 複製任務連結
+            </button>
             <button
               type="button"
               disabled={busy}
