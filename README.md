@@ -678,3 +678,14 @@ AI 助理與週報的費用都記在你的 Claude API 帳號，所以「誰能�
 - [x] 複製任務與專案範本、公開唯讀分享連結
 - [x] 管理者系統狀態頁（排程心跳、寄信測試）、`reset.bat` 全部重來
 - [x] 升級安全：用第一版資料庫驗證 `prisma db push` 不需要 `--accept-data-loss`
+
+## 工具：O型環設計
+- 頁首「工具」→「O型環設計」（`/tools/oring`），平台的**任何登入使用者**都能使用，不需要加入特定專案；未登入會導向登入頁，登入後回到工具
+- 工具本體 `/tools/oring/app` 由伺服器確認 session 後才回傳（`no-store`、只允許平台內嵌），可直接把這個網址貼給成員使用
+- 內容來自 [rboneone-png/Orings](https://github.com/rboneone-png/Orings) 的 `web/oring-designer.html`；更新方式：
+  ```bash
+  cd web
+  node scripts/sync-oring.mjs <Orings>/web/oring-designer.html   # 重新產生 src/lib/tools/oringHtml.ts
+  ```
+- 設計存檔存在使用者各自的瀏覽器（localStorage），不會分享給其他成員；需要分享時下載 PDF 報告
+- 測試：`e2e/tools.spec.ts`
