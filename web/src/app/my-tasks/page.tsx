@@ -47,6 +47,9 @@ export default async function MyTasks() {
       <h1 className="text-2xl font-bold">
         我的任務 <span className="text-base font-normal text-slate-500">{rows.length} 個未完成</span>
       </h1>
+      {rows.length > 0 && (
+        <a href="/api/account/my-tasks" download className="inline-block text-sm text-slate-600 hover:underline">⬇️ 匯出 CSV</a>
+      )}
       {rows.length === 0 && <p className="rounded-lg border bg-white p-6 text-center text-slate-500">目前沒有指派給你的未完成任務 🎉</p>}
       {groups
         .filter((g) => g.items.length)
