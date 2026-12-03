@@ -31,7 +31,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         include: { assignee: true, blockedBy: { select: { blocker: { select: { status: true } } } }, labels: { select: { label: { select: { id: true, name: true, color: true } } } }, checklist: { select: { done: true } }, _count: { select: { comments: true, attachments: true } } },
         orderBy: [{ position: "asc" }, { createdAt: "asc" }],
       },
-      members: { include: { user: { select: { id: true, name: true, email: true } } }, orderBy: { createdAt: "asc" } },
+      members: { include: { user: { select: { id: true, name: true, email: true, lastSeenAt: true } } }, orderBy: { createdAt: "asc" } },
     },
   });
   if (!project) notFound();
@@ -57,7 +57,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const labels = await listLabels(id);
   const views = await listViews(user.id, id);
   const templates = await listTemplates(id);
-  const members = project.members.map((m) => ({ ...m.user, role: m.role }));
+  const members = project.members.map(({ user: { lastSeenAt, ...u }, role }) => ({ ...u, role, lastSeen: lastSeenAt ? lastSeenAt.toISOString() : null }));
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row">

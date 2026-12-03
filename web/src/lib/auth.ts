@@ -57,5 +57,19 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     include: { user: { select: { id: true, name: true, email: true } } },
   });
   if (!session || session.expiresAt < new Date()) return null;
+  void touchLastSeen(session.user.id);
   return session.user;
+}
+
+const SEEN_INTERVAL_MS = 5 * 60_000;
+const seenCache = new Map<string, number>();
+
+/** 記錄最後使用時間：同一個程序內 5 分鐘最多寫一次資料庫；失敗不影響請求 */
+async function touchLastSeen(userId: string) {
+  const now = Date.now();
+  if (now - (seenCache.get(userId) ?? 0) < SEEN_INTERVAL_MS) return;
+  seenCache.set(userId, now);
+  try {
+    await db.user.update({ where: { id: userId }, data: { lastSeenAt: new Date(now) } });
+  } catch {}
 }
