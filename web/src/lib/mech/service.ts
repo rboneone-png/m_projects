@@ -68,3 +68,12 @@ export async function completeMechStage(id: string, userName: string, opts: { fo
   }
   return getMechProject(id);
 }
+
+/** 專案用到的 PM／負責人姓名自動加入人員名單（已有就略過） */
+export async function ensureMechPeople(names: (string | undefined)[]) {
+  const list = [...new Set(names.map((n) => n?.trim()).filter((n): n is string => !!n))];
+  if (!list.length) return;
+  const have = new Set((await db.mechPerson.findMany({ where: { name: { in: list } }, select: { name: true } })).map((p) => p.name));
+  const missing = list.filter((n) => !have.has(n));
+  if (missing.length) await db.mechPerson.createMany({ data: missing.map((name) => ({ name })) });
+}

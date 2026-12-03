@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light, parseSign, remainText } from "@/lib/mech/gate";
 import { mechToday } from "@/lib/mech/service";
+import MechSchedule from "@/components/mech/MechSchedule";
+import { planOf } from "@/lib/mech/projectPlan";
 import MechProjectView from "@/components/mech/MechProjectView";
 
 export const metadata = { title: "機構件專案 · M Projects" };
@@ -12,12 +14,13 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const [stages, p, names] = await Promise.all([
     loadStages(),
-    db.mechProject.findUnique({ where: { id }, include: { changes: { orderBy: { no: "asc" } }, checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 200 } } }),
+    db.mechProject.findUnique({ where: { id }, include: { tasks: { orderBy: { order: "asc" } }, changes: { orderBy: { no: "asc" } }, checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 200 } } }),
     db.mechProject.findMany({ select: { pm: true, owner: true } }),
   ]);
   if (!p) notFound();
   const today = mechToday();
-  const people = [...new Set(names.flatMap((n) => [n.pm, n.owner]).filter(Boolean))].sort();
+  const registered = await db.mechPerson.findMany({ select: { name: true } });
+  const people = [...new Set([...names.flatMap((n) => [n.pm, n.owner]), ...registered.map((r) => r.name)].filter(Boolean))].sort();
   return (
     <div className="space-y-3">
       <Link href="/mech" className="text-sm text-slate-500 hover:underline">← 看板</Link>
@@ -31,6 +34,16 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
         checks={p.checks.map((c) => ({ id: c.id, stage: c.stage, grp: c.grp, text: c.text, dept: c.dept, req: c.req, done: c.done, ev: c.ev }))}
         changes={p.changes.map((c) => ({ id: c.id, no: c.no, content: c.content, reason: c.reason, days: c.days, cost: c.cost, status: c.status }))}
         logs={p.logs.map((l) => ({ id: l.id, at: l.at.toISOString(), text: l.text, userName: l.userName }))}
+      />
+      <MechSchedule
+        projectId={p.id}
+        stages={stages.map((s) => ({ idx: s.idx, code: s.code, name: s.name, days: s.days, pre: s.pre }))}
+        applicable={[...new Set(p.checks.map((c) => c.stage))].sort((a, b) => a - b)}
+        stage={p.stage}
+        status={p.status}
+        start={p.start}
+        plan={planOf(p.plan)}
+        tasks={p.tasks.map((t) => ({ id: t.id, name: t.name, s: t.s, e: t.e, owner: t.owner, done: t.done, pre: t.pre.split(",").filter(Boolean) }))}
       />
     </div>
   );
