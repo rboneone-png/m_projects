@@ -18,6 +18,7 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      "public/**", // 第三方／預先打包的靜態檔（彈簧計算網頁版）
     ],
   },
 ];
