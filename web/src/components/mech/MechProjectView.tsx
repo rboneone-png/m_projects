@@ -16,8 +16,9 @@ const LIGHT_LABEL = { red: "紅", yellow: "黃", green: "綠" } as const;
 const LIGHT_CLASS = { red: "bg-red-100 text-red-700", yellow: "bg-amber-100 text-amber-800", green: "bg-green-100 text-green-800" } as const;
 const field = "mt-0.5 w-full rounded border bg-white px-2 py-1.5 text-sm";
 
-export default function MechProjectView({ admin = false, stages, people, sign, light, remain, project, checks: initChecks, changes, logs }: {
+export default function MechProjectView({ nav, admin = false, stages, people, sign, light, remain, project, checks: initChecks, changes, logs }: {
   admin?: boolean;
+  nav?: { prev: { id: string; code: string } | null; next: { id: string; code: string } | null };
   stages: Stage[]; people: string[]; sign: Record<string, SignRec>; light: "red" | "yellow" | "green" | ""; remain: string; project: Project; checks: Check[]; changes: ChangeRow[]; logs: Log[];
 }) {
   const router = useRouter();
@@ -29,6 +30,22 @@ export default function MechProjectView({ admin = false, stages, people, sign, l
   const [gate, setGate] = useState<{ target: number | "complete"; unmet: UnmetInfo } | null>(null);
   const [newText, setNewText] = useState("");
   const [armDelete, setArmDelete] = useState(false);
+  const [logText, setLogText] = useState("");
+  const addLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { res, json } = await call(`/api/mech/projects/${p.id}/logs`, "POST", { text: logText });
+    if (!res.ok) return setError(json.error ?? "新增失敗");
+    setLogText("");
+    router.refresh();
+  };
+  const duplicate = async () => {
+    const { res, json } = await call(`/api/mech/projects/${p.id}/duplicate`, "POST");
+    if (!res.ok) return setError(json.error ?? "複製失敗");
+    router.push(`/mech/${json.id}`);
+  };
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(window.location.href); setNotice("已複製專案連結"); } catch { setError("無法複製，請手動複製網址"); }
+  };
 
   const call = async (url: string, method: string, body?: object) => {
     setError("");
@@ -120,6 +137,14 @@ export default function MechProjectView({ admin = false, stages, people, sign, l
       <div className="rounded-lg border bg-white p-4">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm text-slate-500">{p.code}</span>
+          <span className="ml-auto flex flex-wrap items-center gap-1 text-xs print:hidden">
+            {nav?.prev && <Link href={`/mech/${nav.prev.id}`} className="rounded border px-2 py-0.5 hover:bg-slate-50" title={nav.prev.code}>← 上一案</Link>}
+            {nav?.next && <Link href={`/mech/${nav.next.id}`} className="rounded border px-2 py-0.5 hover:bg-slate-50" title={nav.next.code}>下一案 →</Link>}
+            <button type="button" onClick={copyLink} className="rounded border px-2 py-0.5 hover:bg-slate-50">🔗 複製連結</button>
+            <a href={`/api/mech/projects/${p.id}/export`} className="rounded border px-2 py-0.5 hover:bg-slate-50">⬇️ 檢核表 CSV</a>
+            <button type="button" onClick={() => window.print()} className="rounded border px-2 py-0.5 hover:bg-slate-50">🖨️ 列印</button>
+            <button type="button" onClick={duplicate} className="rounded border px-2 py-0.5 hover:bg-slate-50">📄 複製專案</button>
+          </span>
           {light ? <span className={`rounded-full px-2 text-xs ${LIGHT_CLASS[light]}`}>{LIGHT_LABEL[light]} {remain}</span> : <span className="rounded-full border px-2 text-xs text-slate-500">{p.status === "已完成" ? "已完成" : "未設日期"}</span>}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -205,6 +230,10 @@ export default function MechProjectView({ admin = false, stages, people, sign, l
 
       <section className="rounded-lg border bg-white p-4" aria-label="紀錄">
         <h2 className="mb-2 font-semibold">紀錄</h2>
+        <form onSubmit={addLog} className="mb-2 flex gap-2 print:hidden">
+          <input aria-label="新增紀錄" placeholder="新增一筆紀錄（會議結論、客戶來電…）" value={logText} maxLength={500} onChange={(e) => setLogText(e.target.value)} className="min-w-0 flex-1 rounded border px-2 py-1.5 text-sm" />
+          <button disabled={!logText.trim()} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">新增</button>
+        </form>
         <ul className="space-y-1 text-sm text-slate-600" data-testid="mech-log">
           {logs.map((l) => <li key={l.id}><LocalTime iso={l.at} /> {l.text}{l.userName && <span className="text-xs text-slate-400"> · {l.userName}</span>}</li>)}
         </ul>
