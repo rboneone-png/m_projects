@@ -88,6 +88,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           views={views}
           templates={templates}
           canEdit={canEdit(role)}
+          wipLimit={project.wipLimit}
           members={members.map((m) => ({ id: m.id, name: m.name }))}
           currentUserId={user.id}
         />

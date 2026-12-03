@@ -27,6 +27,7 @@ const Patch = z
     weeklyReport: z.boolean(),
     dailyRisk: z.boolean(),
     archived: z.boolean(),
+    wipLimit: z.number().int("上限要是整數").min(1, "上限至少 1").max(999, "上限最多 999").nullable(),
   })
   .partial()
   .strict();
@@ -41,7 +42,7 @@ export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
     where: { id },
     // 封存：記下時間（已經封存就維持原時間）；取消封存：清空
     data: { ...rest, ...(archived === undefined ? {} : { archivedAt: archived ? (current.archivedAt ?? new Date()) : null }) },
-    select: { id: true, name: true, description: true, weeklyReport: true, dailyRisk: true, archivedAt: true },
+    select: { id: true, name: true, description: true, weeklyReport: true, dailyRisk: true, archivedAt: true, wipLimit: true },
   });
   return NextResponse.json(p);
 });

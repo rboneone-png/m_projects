@@ -14,9 +14,9 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
   if ((await getRole(user.id, id)) !== "owner") notFound(); // 只有擁有者；其他人（含非成員）一律 404
 
   const [project, tasks, share] = await Promise.all([
-    db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, description: true, archivedAt: true } }),
+    db.project.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, description: true, archivedAt: true, wipLimit: true } }),
     db.task.count({ where: { projectId: id } }),
     db.shareLink.findUnique({ where: { projectId: id }, select: { token: true } }),
   ]);
-  return <ProjectSettings project={{ id: project.id, name: project.name, description: project.description }} archived={!!project.archivedAt} taskCount={tasks} sharePath={share ? `/share/${share.token}` : null} />;
+  return <ProjectSettings project={{ id: project.id, name: project.name, description: project.description }} archived={!!project.archivedAt} wipLimit={project.wipLimit} taskCount={tasks} sharePath={share ? `/share/${share.token}` : null} />;
 }
