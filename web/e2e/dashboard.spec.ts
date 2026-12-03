@@ -57,7 +57,7 @@ test("儀表板：數字、狀態長條、每週完成、成員工作量、表�
   await page.waitForURL(`**/projects/${s.P}/dashboard`);
 
   // 數字：共 10 個任務（未完成 6＝A1 A2 A3 B1 U1 R1、完成 4）
-  await expect(page.getByTestId("tile")).toHaveText(["未完成6", "最近 7 天完成2", "已逾期⚠️2", "完成率40%4 / 10"]);
+  await expect(page.getByTestId("tile")).toHaveText(["未完成6", "最近 7 天完成2", "已逾期⚠️2", "完成率40%4 / 10", /^平均完成耗時/]);
 
   // 任務狀態：待辦 4（A1 A3 U1 R1）、進行中 2、完成 4，長條寬度依比例
   const legend = page.getByRole("region", { name: "任務狀態" }).getByRole("list", { name: "圖例" });

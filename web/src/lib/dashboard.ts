@@ -24,6 +24,10 @@ export type DashboardData = {
   estimateOfActual: number;
   /** 各標籤的未完成任務數（多到少，最多 10 個）；沒有標籤的任務不算 */
   labels: { name: string; color: string; count: number }[];
+  /** 最近 8 週完成的任務，從建立到完成平均幾天（一位小數）；沒有資料是 null */
+  avgCycleDays: number | null;
+  /** 最近 7 天每位成員標為完成的任務數（多到少，只列有完成的人） */
+  doneByMember: { name: string; count: number }[];
 };
 
 /** 儀表板數字：全部由資料庫計算。時間依 REMINDER_TZ。 */
@@ -39,7 +43,7 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
     db.projectMember.findMany({ where: { projectId }, include: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
     db.taskActivity.findMany({
       where: { task: { projectId }, field: "status", toValue: "done", createdAt: { gte: since } },
-      select: { taskId: true, createdAt: true, task: { select: { status: true } } },
+      select: { taskId: true, createdAt: true, actorId: true, task: { select: { status: true, createdAt: true } } },
     }),
   ]);
 
@@ -84,7 +88,25 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
   }
   const labels = [...labelCount.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 10);
 
+  // 平均耗時：目前仍是完成的任務，取每個任務最早一次標完成的時間
+  const firstDone = new Map<string, { at: number; created: number }>();
+  for (const e of doneEvents) {
+    if (e.task.status !== "done") continue;
+    const cur = firstDone.get(e.taskId);
+    if (!cur || e.createdAt.getTime() < cur.at) firstDone.set(e.taskId, { at: e.createdAt.getTime(), created: e.task.createdAt.getTime() });
+  }
+  const spans = [...firstDone.values()].map((v) => Math.max(0, v.at - v.created) / DAY);
+  const avgCycleDays = spans.length ? Math.round((spans.reduce((a, b) => a + b, 0) / spans.length) * 10) / 10 : null;
+
   const sevenDaysAgo = now.getTime() - 7 * DAY;
+  const nameOf = new Map(members.map((m) => [m.userId, m.user.name]));
+  const perMember = new Map<string, Set<string>>();
+  for (const e of doneEvents) {
+    if (e.createdAt.getTime() < sevenDaysAgo || e.task.status !== "done" || !e.actorId || !nameOf.has(e.actorId)) continue;
+    perMember.set(e.actorId, (perMember.get(e.actorId) ?? new Set()).add(e.taskId));
+  }
+  const doneByMember = [...perMember.entries()].map(([id, s]) => ({ name: nameOf.get(id)!, count: s.size })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
   return {
     total: tasks.length,
     open: status.todo + status.in_progress,
@@ -95,6 +117,8 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
     weekly,
     workload,
     labels,
+    avgCycleDays,
+    doneByMember,
     actualHours: Math.round(tasks.reduce((n, t) => n + (t.actualHours ?? 0), 0) * 100) / 100,
     estimateOfActual: Math.round(tasks.filter((t) => t.actualHours !== null).reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100,
     openHours: Math.round(tasks.filter((t) => t.status !== "done").reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100,

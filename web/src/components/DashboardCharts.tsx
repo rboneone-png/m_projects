@@ -78,6 +78,7 @@ export function StatTiles({ d }: { d: DashboardData }) {
     { label: "最近 7 天完成", value: d.completedThisWeek },
     { label: "已逾期", value: d.overdue, warn: d.overdue > 0 },
     { label: "完成率", value: `${rate}%`, sub: `${d.done} / ${d.total}` },
+    ...(d.avgCycleDays !== null ? [{ label: "平均完成耗時", value: `${d.avgCycleDays} 天`, sub: "最近 8 週完成的任務" }] : []),
     ...(d.openHours > 0 ? [{ label: "未完成預估工時", value: `${d.openHours}h` }] : []),
     ...(d.actualHours > 0 ? [{ label: "已記錄實際工時", value: `${d.actualHours}h`, sub: d.estimateOfActual > 0 ? `這些任務原估 ${d.estimateOfActual}h` : undefined }] : []),
   ];
@@ -346,6 +347,40 @@ export function LabelsChart({ d }: { d: DashboardData }) {
               <span className="w-24 shrink-0 truncate text-slate-600" title={l.name}>{l.name}</span>
               <div className="h-3 rounded-r bg-slate-400" style={{ width: `${(l.count / max) * 60}%`, minWidth: 4 }} />
               <span className="tabular-nums text-xs">{l.count}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** 最近 7 天每位成員完成的任務數 */
+export function DoneByMemberChart({ d }: { d: DashboardData }) {
+  const max = Math.max(...d.doneByMember.map((m) => m.count), 1);
+  return (
+    <Card
+      title="本週完成"
+      subtitle="最近 7 天每個人標為完成的任務數"
+      table={
+        <table className="text-sm">
+          <tbody className="tabular-nums">
+            {d.doneByMember.map((m) => (
+              <tr key={m.name}><td className="pr-4">{m.name}</td><td className="text-right">{m.count}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      }
+    >
+      {d.doneByMember.length === 0 ? (
+        <p className="text-sm text-slate-400">最近 7 天還沒有人完成任務</p>
+      ) : (
+        <ul className="space-y-1.5" data-testid="done-by-member">
+          {d.doneByMember.map((m) => (
+            <li key={m.name} className="flex items-center gap-2 text-sm" data-testid="done-member-row">
+              <span className="w-24 shrink-0 truncate text-slate-600" title={m.name}>{m.name}</span>
+              <div className="h-3 rounded-r bg-slate-400" style={{ width: `${(m.count / max) * 60}%`, minWidth: 4 }} />
+              <span className="tabular-nums text-xs">{m.count}</span>
             </li>
           ))}
         </ul>

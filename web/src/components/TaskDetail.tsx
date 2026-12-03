@@ -59,6 +59,11 @@ export default function TaskDetail(props: {
   const router = useRouter();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // 同一欄（同狀態）裡，依建立順序的上一個／下一個任務
+  const sameColumn = projectTasks.filter((x) => x.status === task.status);
+  const at = sameColumn.findIndex((x) => x.id === task.id);
+  const prevTask = at > 0 ? sameColumn[at - 1] : null;
+  const nextTask = at >= 0 && at < sameColumn.length - 1 ? sameColumn[at + 1] : null;
   const [title, setTitle] = useState(task.title);
   const [editingDesc, setEditingDesc] = useState(false);
   const [desc, setDesc] = useState(task.description);
@@ -108,6 +113,12 @@ export default function TaskDetail(props: {
     <div className="mx-auto max-w-5xl space-y-4">
       <nav className="text-sm text-slate-500">
         <Link href={`/projects/${project.id}`} className="hover:underline">← {project.name}</Link>
+        {(prevTask || nextTask) && (
+          <span className="float-right flex gap-3" data-testid="task-nav">
+            {prevTask ? <Link href={`/projects/${project.id}/tasks/${prevTask.id}`} title={prevTask.title} className="hover:underline">◀ 上一個</Link> : <span className="text-slate-300">◀ 上一個</span>}
+            {nextTask ? <Link href={`/projects/${project.id}/tasks/${nextTask.id}`} title={nextTask.title} className="hover:underline">下一個 ▶</Link> : <span className="text-slate-300">下一個 ▶</span>}
+          </span>
+        )}
       </nav>
 
       {error && <div className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
