@@ -1,0 +1,222 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import GateDialog, { type UnmetInfo } from "./GateDialog";
+import LocalTime from "@/components/LocalTime";
+
+type Stage = { idx: number; code: string; name: string; gate: string; goal: string; pass: string; signers: string[] };
+type Check = { id: string; stage: number; grp: string; text: string; dept: string; req: boolean; done: boolean; ev: string };
+type SignRec = { by: Record<string, string>; date: string; note: string };
+type Project = { id: string; code: string; name: string; grade: string; stage: number; status: string; pm: string; owner: string; start: string; due: string; note: string };
+type Log = { id: string; at: string; text: string; userName: string };
+
+const LIGHT_LABEL = { red: "紅", yellow: "黃", green: "綠" } as const;
+const LIGHT_CLASS = { red: "bg-red-100 text-red-700", yellow: "bg-amber-100 text-amber-800", green: "bg-green-100 text-green-800" } as const;
+const field = "mt-0.5 w-full rounded border bg-white px-2 py-1.5 text-sm";
+
+export default function MechProjectView({ stages, people, sign, light, remain, project, checks: initChecks, logs }: {
+  stages: Stage[]; people: string[]; sign: Record<string, SignRec>; light: "red" | "yellow" | "green" | ""; remain: string; project: Project; checks: Check[]; logs: Log[];
+}) {
+  const router = useRouter();
+  const [p, setP] = useState(project);
+  const [checks, setChecks] = useState(initChecks);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [gate, setGate] = useState<{ target: number | "complete"; unmet: UnmetInfo } | null>(null);
+  const [newText, setNewText] = useState("");
+  const [armDelete, setArmDelete] = useState(false);
+
+  const call = async (url: string, method: string, body?: object) => {
+    setError("");
+    const res = await fetch(url, { method, body: body ? JSON.stringify(body) : undefined });
+    const json = await res.json().catch(() => ({}));
+    return { res, json };
+  };
+
+  const savePatch = async (patch: Partial<Project>) => {
+    const prev = p;
+    setP({ ...p, ...patch });
+    const { res, json } = await call(`/api/mech/projects/${p.id}`, "PATCH", patch);
+    if (!res.ok) { setP(prev); setError(json.error ?? "儲存失敗"); return false; }
+    router.refresh();
+    return true;
+  };
+  const text = (k: keyof Project) => ({
+    defaultValue: p[k] as string,
+    onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => { if (e.target.value !== p[k]) savePatch({ [k]: e.target.value }); },
+  });
+
+  const toggle = async (c: Check, done: boolean) => {
+    const prev = checks;
+    setChecks(checks.map((x) => (x.id === c.id ? { ...x, done } : x)));
+    const { res, json } = await call(`/api/mech/projects/${p.id}/checks/${c.id}`, "PATCH", { done });
+    if (!res.ok) { setChecks(prev); setError(json.error ?? "儲存失敗"); return; }
+    router.refresh();
+  };
+  const saveEv = async (c: Check, ev: string) => {
+    if (ev.trim() === c.ev) return;
+    setChecks(checks.map((x) => (x.id === c.id ? { ...x, ev: ev.trim() } : x)));
+    const { res, json } = await call(`/api/mech/projects/${p.id}/checks/${c.id}`, "PATCH", { ev });
+    if (!res.ok) setError(json.error ?? "儲存失敗");
+  };
+  const addCheck = async () => {
+    if (!newText.trim()) return;
+    const { res, json } = await call(`/api/mech/projects/${p.id}/checks`, "POST", { stage: p.stage, text: newText });
+    if (!res.ok) return setError(json.error ?? "新增失敗");
+    setChecks([...checks, { id: json.id, stage: p.stage, grp: "自訂", text: newText.trim(), dept: "", req: false, done: false, ev: "" }]);
+    setNewText("");
+    router.refresh();
+  };
+  const removeCheck = async (c: Check) => {
+    const { res, json } = await call(`/api/mech/projects/${p.id}/checks/${c.id}`, "DELETE");
+    if (!res.ok) return setError(json.error ?? "刪除失敗");
+    setChecks(checks.filter((x) => x.id !== c.id));
+  };
+
+  const moveTo = async (target: number | "complete", force?: string) => {
+    setBusy(true);
+    try {
+      const body = target === "complete" ? { complete: true } : { target };
+      const { res, json } = await call(`/api/mech/projects/${p.id}/move`, "POST", { ...body, ...(force ? { force: true, reason: force } : {}) });
+      if (res.status === 409 && json.unmet) return setGate({ target, unmet: json.unmet });
+      if (!res.ok) return setError(json.error ?? "移動失敗");
+      setGate(null);
+      setP({ ...p, stage: json.stage, status: json.status });
+      setNotice(target === "complete" ? (json.status === "已完成" ? "最後關卡已完成，專案結案" : "關卡已完成，進入下一關") : "已移動");
+      router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveSign = async (stage: number, rec: SignRec) => {
+    const { res, json } = await call(`/api/mech/projects/${p.id}/sign`, "PUT", { stage, ...rec });
+    if (!res.ok) return setError(json.error ?? "儲存失敗");
+    router.refresh();
+  };
+
+  const remove = async () => {
+    if (!armDelete) return setArmDelete(true);
+    const { res, json } = await call(`/api/mech/projects/${p.id}`, "DELETE");
+    if (!res.ok) return setError(json.error ?? "刪除失敗");
+    router.push("/mech");
+  };
+
+  const stageName = (i: number) => { const s = stages.find((x) => x.idx === i); return s ? `${s.code} ${s.name}` : String(i); };
+
+  return (
+    <div className="space-y-4" data-testid="mech-project">
+      <div className="rounded-lg border bg-white p-4">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="font-mono text-sm text-slate-500">{p.code}</span>
+          {light ? <span className={`rounded-full px-2 text-xs ${LIGHT_CLASS[light]}`}>{LIGHT_LABEL[light]} {remain}</span> : <span className="rounded-full border px-2 text-xs text-slate-500">{p.status === "已完成" ? "已完成" : "未設日期"}</span>}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-sm sm:col-span-2">專案名稱<input aria-label="專案名稱" {...text("name")} maxLength={200} className={field} /></label>
+          <label className="text-sm">等級<select aria-label="等級" value={p.grade} onChange={(e) => savePatch({ grade: e.target.value })} className={field}>{["A", "B", "C"].map((g) => <option key={g}>{g}</option>)}</select></label>
+          <label className="text-sm">目前階段<select aria-label="目前階段" value={p.stage} onChange={(e) => moveTo(Number(e.target.value))} className={field}>{stages.map((s) => <option key={s.idx} value={s.idx}>{s.code} {s.name}</option>)}</select></label>
+          <label className="text-sm">狀態<select aria-label="狀態" value={p.status} onChange={(e) => savePatch({ status: e.target.value })} className={field}>{["進行中", "等待外部", "暫停", ...(p.status === "已完成" ? ["已完成"] : [])].map((s) => <option key={s}>{s}</option>)}</select></label>
+          <label className="text-sm">PM<input aria-label="PM" list="mech-people" {...text("pm")} className={field} /></label>
+          <label className="text-sm">負責人<input aria-label="負責人" list="mech-people" {...text("owner")} className={field} /></label>
+          <label className="text-sm">起始日<input aria-label="起始日" type="date" {...text("start")} className={field} /></label>
+          <label className="text-sm">預計完成日<input aria-label="預計完成日" type="date" {...text("due")} className={field} /></label>
+        </div>
+        <datalist id="mech-people">{people.map((n) => <option key={n} value={n} />)}</datalist>
+        <label className="mt-3 block text-sm">備註／進度說明<textarea aria-label="備註" {...text("note")} rows={2} maxLength={2000} className={field} /></label>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {p.status !== "已完成" && <button type="button" disabled={busy} onClick={() => moveTo("complete")} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">✅ 完成本關卡</button>}
+          {notice && <span role="status" className="text-sm text-green-700">✓ {notice}</span>}
+          {error && <span role="alert" className="text-sm text-red-700">⚠️ {error}</span>}
+        </div>
+      </div>
+
+      <section className="space-y-2" aria-label="關卡確認">
+        <h2 className="font-semibold">關卡確認 <span className="text-xs font-normal text-slate-500">（必要項目與簽核未完成不能放行到下一關；每項要有證據才能勾選）</span></h2>
+        {stages.map((st) => {
+          const items = checks.filter((c) => c.stage === st.idx);
+          if (!items.length && st.idx !== p.stage && !st.signers.length) return null;
+          const req = items.filter((c) => c.req);
+          const grps = [...new Set(items.map((c) => c.grp))];
+          const rec = sign[String(st.idx)] ?? { by: {}, date: "", note: "" };
+          const missing = st.signers.filter((r) => !rec.by[r]?.trim());
+          return (
+            <details key={st.idx} data-testid={`stage-block-${st.idx}`} open={st.idx === p.stage} className={`rounded-lg border bg-white p-3 ${st.idx === p.stage ? "border-blue-500 bg-blue-50/40" : ""}`}>
+              <summary className="cursor-pointer">
+                <b>{st.code} {st.name}</b>{st.gate && <span className="ml-2 text-xs text-slate-500">關卡：{st.gate}</span>}
+                <span className="ml-2 font-mono text-xs text-slate-500" data-testid="stage-progress">必要 {req.filter((c) => c.done).length}/{req.length} · 全部 {items.filter((c) => c.done).length}/{items.length}</span>
+                {st.idx === p.stage && <span className="ml-2 rounded-full bg-green-100 px-2 text-xs text-green-800">目前階段</span>}
+              </summary>
+              {st.goal && <p className="mt-2 text-xs text-slate-500">{st.goal}</p>}
+              {grps.map((g) => (
+                <div key={g}>
+                  {g && <div className="mt-3 text-xs font-bold text-slate-500">{g}</div>}
+                  {items.filter((c) => c.grp === g).map((c) => (
+                    <div key={c.id} className="border-b border-dashed py-1.5" data-testid="check-row">
+                      <label className="flex items-start gap-2 text-sm">
+                        <input type="checkbox" aria-label={c.text} checked={c.done} onChange={(e) => toggle(c, e.target.checked)} className="mt-1" />
+                        <span className="min-w-0 flex-1 break-words">{c.text}</span>
+                        <span className={`rounded-full px-2 text-xs ${c.req ? "bg-blue-100 text-blue-800" : "border text-slate-500"}`}>{c.req ? "必要" : "建議"}</span>
+                        {c.dept && <span className="text-xs text-slate-500">{c.dept}</span>}
+                        {c.grp === "自訂" && <button type="button" aria-label="刪除自訂項目" onClick={() => removeCheck(c)} className="text-xs text-slate-400 hover:text-red-600">✕</button>}
+                      </label>
+                      <input aria-label={`證據：${c.text}`} defaultValue={c.ev} onBlur={(e) => saveEv(c, e.target.value)} maxLength={500} placeholder="證據（報告、記錄或簽核單編號）" className="mt-1 ml-6 w-[calc(100%-1.5rem)] rounded border px-2 py-1 text-xs" />
+                    </div>
+                  ))}
+                </div>
+              ))}
+              {st.pass && <div className="mt-3 rounded bg-slate-100 px-2 py-1.5 text-sm"><b>{st.code} 通過條件：</b>{st.pass}</div>}
+              {st.signers.length > 0 && <SignBox stage={st} rec={rec} missing={missing.length} onSave={(r) => saveSign(st.idx, r)} />}
+              {st.idx === p.stage && (
+                <div className="mt-3 flex gap-2">
+                  <input aria-label="新增確認項目" value={newText} onChange={(e) => setNewText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCheck()} placeholder="新增本階段的確認項目（只加在這個案子）" className="flex-1 rounded border px-2 py-1.5 text-sm" />
+                  <button type="button" onClick={addCheck} className="rounded border px-3 py-1.5 text-sm">新增</button>
+                </div>
+              )}
+            </details>
+          );
+        })}
+      </section>
+
+      <section className="rounded-lg border bg-white p-4" aria-label="紀錄">
+        <h2 className="mb-2 font-semibold">紀錄</h2>
+        <ul className="space-y-1 text-sm text-slate-600" data-testid="mech-log">
+          {logs.map((l) => <li key={l.id}><LocalTime iso={l.at} /> {l.text}{l.userName && <span className="text-xs text-slate-400"> · {l.userName}</span>}</li>)}
+        </ul>
+      </section>
+
+      <div className="flex justify-end">
+        <button type="button" onClick={remove} className={`rounded border px-3 py-1.5 text-sm ${armDelete ? "border-red-600 text-red-700" : ""}`}>{armDelete ? "再按一次確認刪除" : "刪除專案"}</button>
+      </div>
+
+      {gate && (
+        <GateDialog
+          busy={busy}
+          intro={gate.target === "complete" ? `${p.code} ${p.name} 要完成「${stageName(p.stage)}」` : `${p.code} ${p.name} 要從「${stageName(p.stage)}」移到「${stageName(gate.target)}」`}
+          unmet={gate.unmet}
+          onCancel={() => setGate(null)}
+          onForce={(reason) => moveTo(gate.target, reason)}
+        />
+      )}
+    </div>
+  );
+}
+
+function SignBox({ stage, rec, missing, onSave }: { stage: Stage; rec: SignRec; missing: number; onSave: (r: SignRec) => void }) {
+  const [by, setBy] = useState<Record<string, string>>(rec.by);
+  const [date, setDate] = useState(rec.date);
+  const [note, setNote] = useState(rec.note);
+  const save = (next: Partial<SignRec> = {}) => onSave({ by, date, note, ...next });
+  return (
+    <div className="mt-3 rounded border bg-slate-50 p-3" data-testid={`sign-${stage.idx}`}>
+      <div className="mb-2 text-xs text-slate-500">{missing ? `關卡簽核：尚缺 ${missing} 個單位` : `關卡簽核：已完成${rec.date ? `，通過日期 ${rec.date.replace(/-/g, "/")}` : ""}`}</div>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {stage.signers.map((r) => (
+          <label key={r} className="text-xs">{r}<input aria-label={`${stage.code} 簽核 ${r}`} value={by[r] ?? ""} onChange={(e) => setBy({ ...by, [r]: e.target.value })} onBlur={() => save()} placeholder="簽核人姓名" className="mt-0.5 w-full rounded border bg-white px-2 py-1 text-sm" /></label>
+        ))}
+        <label className="text-xs">通過日期<input aria-label={`${stage.code} 通過日期`} type="date" value={date} onChange={(e) => { setDate(e.target.value); save({ date: e.target.value }); }} className="mt-0.5 w-full rounded border bg-white px-2 py-1 text-sm" /></label>
+      </div>
+      <label className="mt-2 block text-xs">備註<input aria-label={`${stage.code} 簽核備註`} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => save()} className="mt-0.5 w-full rounded border bg-white px-2 py-1 text-sm" /></label>
+    </div>
+  );
+}

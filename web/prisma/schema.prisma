@@ -519,3 +519,75 @@ model TaskTemplate {
 
   @@unique([projectId, name])
 }
+
+// ───── 機構件專案看板（/mech）：9 個關卡管控，電源開關開發到量產確認清單 ─────
+// 關卡定義（第一次開啟 /mech 時由預設值建立）
+model MechStage {
+  idx     Int    @id
+  code    String
+  name    String
+  gate    String @default("")
+  goal    String @default("")
+  pass    String @default("")
+  signers String @default("[]") // JSON：要簽核的單位名稱
+}
+
+// 檢核模板；建立專案時依等級複製成該專案自己的檢核項目（之後改模板不影響既有專案）
+model MechTemplate {
+  id     String  @id @default(cuid())
+  stage  Int
+  grp    String  @default("")
+  text   String
+  dept   String  @default("")
+  req    Boolean @default(true)
+  grades String  @default("AB") // 適用等級，例如 "AB"
+  order  Int
+
+  @@index([stage])
+}
+
+model MechProject {
+  id        String      @id @default(cuid())
+  code      String      @unique // 專案編號，例如 P2026-001
+  name      String
+  grade     String      @default("B") // A | B | C
+  stage     Int         @default(0)
+  status    String      @default("進行中") // 進行中 | 等待外部 | 暫停 | 已完成
+  pm        String      @default("")
+  owner     String      @default("")
+  start     String      @default("") // YYYY-MM-DD
+  due       String      @default("")
+  note      String      @default("")
+  sign      String      @default("{}") // JSON：{ "<stage>": { by: {單位: 姓名}, date, note } }
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  checks    MechCheck[]
+  logs      MechLog[]
+}
+
+model MechCheck {
+  id        String      @id @default(cuid())
+  projectId String
+  project   MechProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  stage     Int
+  grp       String      @default("")
+  text      String
+  dept      String      @default("")
+  req       Boolean     @default(true)
+  done      Boolean     @default(false)
+  ev        String      @default("") // 證據（報告、記錄或簽核單編號）
+  order     Int
+
+  @@index([projectId])
+}
+
+model MechLog {
+  id        String      @id @default(cuid())
+  projectId String
+  project   MechProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  at        DateTime    @default(now())
+  text      String
+  userName  String      @default("")
+
+  @@index([projectId, at])
+}

@@ -30,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {(await isAdmin(user)) && (
                 <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
               )}
+              <Link href="/mech" className="whitespace-nowrap text-sm hover:underline">機構件</Link>
               <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍</Link>
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">
                 我的任務
