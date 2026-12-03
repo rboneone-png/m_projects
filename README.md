@@ -478,6 +478,12 @@ web/
 - 任務詳情：「🔗 複製連結」。
 - 首頁專案卡片：顯示成員數。
 
+## 工具：彈簧計算（/tools/spring）
+
+「工具」頁新增「彈簧計算」：壓縮／扭力／拉伸彈簧計算、強度與疲勞壽命、鬆弛估算、工程圖、3D 模型與 STEP 匯出（來源：`rboneone-png/Springs` 的網頁版）。整包放在 `web/public/spring/`（`index.html` 加 3D 用的 `spring3d.js`、`vendor/`，約 25 MB），`/tools/spring` 以 iframe 嵌入，可「在新分頁開啟」列印或存成 PDF。要登入才能開，離線也能用。Android 版是 Springs 倉庫的另一個 App，不在這裡。
+
+更新方式：Springs 倉庫更新後，把它的 `web/` 內容覆蓋到 `web/public/spring/` 再提交。
+
 ## 進行中上限（WIP）
 
 專案設定（擁有者）可設「進行中任務上限」（1–999，留空＝不限制）。看板「進行中」欄標題顯示 `數量/上限`，超過就變紅並出現 ⚠️。只是提醒，不會擋住拖曳或新增。

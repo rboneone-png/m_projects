@@ -36,6 +36,7 @@ ENV NODE_ENV=production \
 COPY --from=prisma-cli /prisma-cli /prisma-cli
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
 COPY prisma/schema.prisma ./prisma/schema.prisma
 COPY docker-entrypoint.sh ./
 COPY scripts ./scripts

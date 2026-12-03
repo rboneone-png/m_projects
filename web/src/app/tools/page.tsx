@@ -12,6 +12,11 @@ const TOOLS = [
     name: "O型環設計",
     desc: "溝槽設計、反推 O 型環、AS568／JIS 尺寸表、材質、熱膨脹、預壓量公差與 PDF 報告",
   },
+  {
+    href: "/tools/spring",
+    name: "彈簧計算",
+    desc: "壓縮／扭力／拉伸彈簧計算、強度與疲勞壽命、鬆弛估算、工程圖、3D 模型與 STEP 匯出",
+  },
 ];
 
 export default async function ToolsPage() {
