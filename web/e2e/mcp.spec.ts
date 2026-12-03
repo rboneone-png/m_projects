@@ -129,9 +129,9 @@ test.describe("工具清單依權限", () => {
     const s = await setup();
     const read = await connect(await s.token("editor", "read"));
     const names = async (c: Client) => (await c.listTools()).tools.map((t) => t.name).sort();
-    expect(await names(read)).toEqual(["get_dashboard", "get_task", "list_members", "list_projects", "list_tasks"]);
+    expect(await names(read)).toEqual(["get_dashboard", "get_mech_project", "get_task", "list_mech_changes", "list_mech_projects", "list_members", "list_projects", "list_tasks"]);
     const write = await connect(await s.token("editor", "write"));
-    expect(await names(write)).toEqual(["add_checklist_items", "add_comment", "create_task", "get_dashboard", "get_task", "list_members", "list_projects", "list_tasks", "update_task"]);
+    expect(await names(write)).toEqual(["add_checklist_items", "add_comment", "create_task", "get_dashboard", "get_mech_project", "get_task", "list_mech_changes", "list_mech_projects", "list_members", "list_projects", "list_tasks", "update_task"]);
     const tools = (await write.listTools()).tools;
     expect(tools.find((t) => t.name === "list_tasks")?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find((t) => t.name === "create_task")?.annotations?.readOnlyHint).toBe(false);
@@ -334,4 +334,20 @@ test("瀏覽器：帳號設定建立金鑰（只顯示一次、附設定方式�
   const after = await fetch(MCP, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{}" });
   expect(after.status).toBe(401);
   expect(errors).toEqual([]);
+});
+
+test("機構件唯讀工具：列出、篩選、詳情、變更單；找不到回錯誤", async () => {
+  const s = await setup();
+  const R = Math.random().toString(36).slice(2, 7).toUpperCase();
+  const code = `MCP-${R}`;
+  const p = await db.mechProject.create({ data: { code, name: `機構${R}`, grade: "A", status: "進行中", due: "2000-01-01" } });
+  await db.mechChange.create({ data: { no: `CR-${R}`, projectId: p.id, date: "2026-01-01", content: "改孔位", status: "待核准" } });
+  const c = await connect(await s.token("viewer", "read"));
+  const list = await call(c, "list_mech_projects", { grade: "A", onlyLate: true });
+  const mine = list.find((x: { code: string }) => x.code === code);
+  expect(mine).toMatchObject({ name: `機構${R}`, light: "red" });
+  expect((await call(c, "list_mech_projects", { status: "已完成" })).find((x: { code: string }) => x.code === code)).toBeUndefined();
+  expect(await call(c, "get_mech_project", { codeOrId: code })).toMatchObject({ code, changes: [{ no: `CR-${R}`, status: "待核准" }] });
+  expect(await call(c, "get_mech_project", { codeOrId: "nope" })).toEqual({ error: "找不到機構件專案" });
+  expect((await call(c, "list_mech_changes", { status: "待核准" })).some((x: { no: string }) => x.no === `CR-${R}`)).toBe(true);
 });

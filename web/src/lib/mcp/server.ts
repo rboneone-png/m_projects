@@ -10,6 +10,10 @@ import { notifyComment } from "@/lib/notifications";
 import { mentionsToPlain } from "@/lib/mentions";
 import { getDashboard } from "@/lib/dashboard";
 import type { Scope } from "@/lib/apiTokens";
+import { loadStages } from "@/lib/mech/data";
+import { loadSettings } from "@/lib/mech/settings";
+import { light, remainText, parseSign, missingSigners } from "@/lib/mech/gate";
+import { mechToday } from "@/lib/mech/service";
 
 /**
  * MCP server：讓 Claude Desktop、Claude Code 等支援 MCP 的 AI 工具，用「個人存取金鑰」查詢與操作專案。
@@ -136,6 +140,74 @@ export function buildMcpServer({ user, scope }: Ctx) {
       guarded(async () => {
         await requireRole(user.id, projectId, "viewer");
         return getDashboard(projectId);
+      }),
+  );
+
+  // ---- 機構件專案看板（唯讀；和網站一樣，登入即可看） ----
+  server.registerTool(
+    "list_mech_projects",
+    {
+      description: "列出機構件專案：編號、名稱、等級、目前關卡、狀態、PM、截止日、燈號（red 逾期／yellow 快到期）、必要項目完成數、停留天數。可用 status、grade、onlyLate 篩選",
+      inputSchema: { status: z.enum(["進行中", "等待外部", "暫停", "已完成"]).optional(), grade: z.enum(["A", "B", "C"]).optional(), onlyLate: z.boolean().optional().describe("只列出逾期或快到期的") },
+      annotations: READ,
+    },
+    ({ status, grade, onlyLate }) =>
+      guarded(async () => {
+        const [stages, cfg, rows] = await Promise.all([
+          loadStages(),
+          loadSettings(),
+          db.mechProject.findMany({
+            where: { ...(status ? { status } : {}), ...(grade ? { grade } : {}) },
+            include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } } },
+            orderBy: { createdAt: "asc" },
+          }),
+        ]);
+        const today = mechToday();
+        const list = rows.map((p) => {
+          const cur = p.checks.filter((c) => c.stage === p.stage && c.req);
+          const lt = light(p.due, p.status, today, cfg.yellow);
+          return {
+            id: p.id, code: p.code, name: p.name, grade: p.grade, status: p.status, pm: p.pm, owner: p.owner, start: p.start, due: p.due,
+            stage: stages.find((s) => s.idx === p.stage)?.name ?? String(p.stage), light: lt, remain: remainText(p.due, p.status, today),
+            required: `${cur.filter((c) => c.done).length}/${cur.length}`, changes: p._count.changes,
+          };
+        });
+        return onlyLate ? list.filter((p) => p.light === "red" || p.light === "yellow") : list;
+      }),
+  );
+
+  server.registerTool(
+    "get_mech_project",
+    { description: "機構件專案詳情：目前關卡未完成的必要項目、缺少的簽核單位、最近 10 筆紀錄、變更單。用 code（如 P2026-001）或 id 查詢", inputSchema: { codeOrId: z.string() }, annotations: READ },
+    ({ codeOrId }) =>
+      guarded(async () => {
+        const p = await db.mechProject.findFirst({
+          where: { OR: [{ id: codeOrId }, { code: codeOrId }] },
+          include: { checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 10 }, changes: { orderBy: { date: "desc" } } },
+        });
+        if (!p) throw new PermissionError("找不到機構件專案");
+        const stages = await loadStages();
+        const gs = stages.map(({ idx, code, name, signers }) => ({ idx, code, name, signers }));
+        const cfg = await loadSettings();
+        const today = mechToday();
+        return {
+          id: p.id, code: p.code, name: p.name, grade: p.grade, status: p.status, pm: p.pm, owner: p.owner, start: p.start, due: p.due, note: p.note,
+          stage: stages.find((s) => s.idx === p.stage)?.name ?? String(p.stage), light: light(p.due, p.status, today, cfg.yellow), remain: remainText(p.due, p.status, today),
+          openRequired: p.checks.filter((c) => c.stage === p.stage && c.req && !c.done).map((c) => ({ text: c.text, dept: c.dept })),
+          missingSigners: missingSigners(parseSign(p.sign), gs, p.stage),
+          recentLogs: p.logs.map((l) => ({ at: l.at, by: l.userName, text: l.text })),
+          changes: p.changes.map((c) => ({ no: c.no, date: c.date, content: c.content, status: c.status, days: c.days, cost: c.cost, remold: c.remold })),
+        };
+      }),
+  );
+
+  server.registerTool(
+    "list_mech_changes",
+    { description: "機構件變更申請單；可用 status（待核准／已核准／退回）篩選", inputSchema: { status: z.enum(["待核准", "已核准", "退回"]).optional() }, annotations: READ },
+    ({ status }) =>
+      guarded(async () => {
+        const rows = await db.mechChange.findMany({ where: status ? { status } : {}, include: { project: { select: { code: true, name: true } } }, orderBy: { date: "desc" }, take: 200 });
+        return rows.map((c) => ({ no: c.no, project: `${c.project.code} ${c.project.name}`, date: c.date, by: c.by, type: c.ctype, content: c.content, reason: c.reason, days: c.days, cost: c.cost, remold: c.remold, status: c.status, approver: c.approver }));
       }),
   );
 
