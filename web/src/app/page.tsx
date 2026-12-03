@@ -6,6 +6,7 @@ import { isRole, ROLE_LABEL } from "@/lib/permissions";
 import { parseDateOnly, todayIn } from "@/lib/dates";
 import { reminderTimeZone } from "@/lib/reminders";
 import NewProjectForm from "@/components/NewProjectForm";
+import LocalTime from "@/components/LocalTime";
 import StarButton from "@/components/StarButton";
 import ProjectFilter from "@/components/ProjectFilter";
 import { colorHex } from "@/lib/projectColors";
@@ -33,13 +34,15 @@ export default async function Home() {
   const todayStr = todayIn(reminderTimeZone());
   const today = parseDateOnly(todayStr)!;
   const open = { status: { not: "done" } };
-  const [byStatus, overdueBy, mineBy, myOverdue, myToday] = await Promise.all([
+  const [byStatus, overdueBy, mineBy, myOverdue, myToday, lastBy] = await Promise.all([
     db.task.groupBy({ by: ["projectId", "status"], where: { projectId: { in: ids } }, _count: { _all: true } }),
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, dueDate: { lt: today } }, _count: { _all: true } }),
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, assigneeId: user.id }, _count: { _all: true } }),
     db.task.count({ where: { projectId: { in: activeMemberships.map((m) => m.projectId) }, ...open, assigneeId: user.id, dueDate: { lt: today } } }),
     db.task.count({ where: { projectId: { in: activeMemberships.map((m) => m.projectId) }, ...open, assigneeId: user.id, dueDate: today } }),
+    db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _max: { updatedAt: true } }),
   ]);
+  const lastActive = (id: string) => lastBy.find((r) => r.projectId === id)?._max.updatedAt ?? null;
   const stat = (id: string) => {
     const rows = byStatus.filter((r) => r.projectId === id);
     const total = rows.reduce((n, r) => n + r._count._all, 0);
@@ -65,7 +68,7 @@ export default async function Home() {
                   {isRole(role) ? ROLE_LABEL[role] : role}
                 </span>
               </div>
-              <div className="text-sm text-slate-500">{p.description} · {st.total} 個任務</div>
+              <div className="text-sm text-slate-500">{p.description} · {st.total} 個任務{lastActive(p.id) && <span data-testid="last-active"> · 最近更新 <LocalTime iso={lastActive(p.id)!.toISOString()} /></span>}</div>
               {st.total > 0 && (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                   <div

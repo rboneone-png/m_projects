@@ -5,14 +5,14 @@ export type TaskFilter = {
   q: string; // 標題關鍵字（不分大小寫）
   who: string; // "" 全部 | "me" 我負責的 | "none" 未指派 | 使用者 ID
   prio: string; // "" | high | medium | low
-  due: string; // "" | overdue 已逾期 | week 7 天內到期 | none 沒有截止日
+  due: string; // "" | overdue 已逾期 | today 今天到期 | week 7 天內到期 | none 沒有截止日
   label: string; // "" 全部 | 標籤 ID
 };
 
 export type FilterableTask = { title: string; status: string; priority: string; assigneeId: string | null; dueDate: string | null; labelIds?: string[] };
 
 const PRIOS = ["high", "medium", "low"];
-const DUES = ["overdue", "week", "none"];
+const DUES = ["overdue", "today", "week", "none"];
 
 /** 網址參數 → 篩選條件；不認得的值當作沒設定 */
 export function parseFilter(params: URLSearchParams): TaskFilter {
@@ -42,6 +42,7 @@ export function matchTask(t: FilterableTask, f: TaskFilter, currentUserId: strin
   if (f.who && f.who !== "me" && f.who !== "none" && t.assigneeId !== f.who) return false;
   if (f.prio && t.priority !== f.prio) return false;
   if (f.due === "overdue" && !isOverdue(t.dueDate, t.status, today)) return false;
+  if (f.due === "today" && (t.dueDate !== today || t.status === "done")) return false;
   // 7 天內到期：今天～6 天後，未完成（已逾期的不算，另有「已逾期」可選）
   if (f.due === "week" && (!t.dueDate || t.status === "done" || t.dueDate < today || t.dueDate > addDays(today, 6))) return false;
   if (f.due === "none" && t.dueDate) return false;

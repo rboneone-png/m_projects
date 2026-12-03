@@ -222,6 +222,7 @@ export default function Board({
         <select aria-label="截止日" value={filter.due} onChange={(e) => setFilter({ due: e.target.value })} className={select}>
           <option value="">所有截止日</option>
           <option value="overdue">已逾期</option>
+          <option value="today">今天到期</option>
           <option value="week">7 天內到期</option>
           <option value="none">沒有截止日</option>
         </select>

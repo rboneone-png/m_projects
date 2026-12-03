@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import LogoutButton from "@/components/LogoutButton";
 import NotificationBell from "@/components/NotificationBell";
 import { countUnread } from "@/lib/notificationQueries";
+import { countMyOverdue } from "@/lib/myOverdue";
 import { isAdmin } from "@/lib/admin";
 import Shortcuts from "@/components/Shortcuts";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "M Projects", description: "專案管
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
+  const overdueCount = user ? await countMyOverdue(user.id) : 0;
   return (
     <html lang="zh-Hant" suppressHydrationWarning>
       <head>
@@ -29,7 +31,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
               )}
               <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍</Link>
-              <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">我的任務</Link>
+              <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">
+                我的任務
+                {overdueCount > 0 && (
+                  <span data-testid="overdue-badge" title="逾期的任務數" className="ml-1 rounded-full bg-red-600 px-1.5 text-xs text-white">{overdueCount}</span>
+                )}
+              </Link>
               <NotificationBell initial={await countUnread(user.id)} />
               <Link href="/settings" className="max-w-24 truncate text-sm hover:underline sm:max-w-none" title="帳號設定">{user.name}</Link>
               <LogoutButton />
