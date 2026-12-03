@@ -132,6 +132,8 @@ model Comment {
   author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
   body      String
   editedAt  DateTime?
+  // 釘選時間：有值＝釘選，留言列表排最上面（編輯者以上可設定）
+  pinnedAt  DateTime?
   createdAt DateTime  @default(now())
   reactions CommentReaction[]
 

@@ -29,7 +29,7 @@ type Task = {
   actualHours: number | null;
   createdAt: string;
 };
-type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean; reactions: ReactionRow[] };
+type Comment = { id: string; body: string; author: { id: string; name: string } | null; createdAt: string; edited: boolean; pinned: boolean; reactions: ReactionRow[] };
 type Activity = { id: string; actor: string; field: string; from: string | null; to: string | null; viaAi: boolean; createdAt: string };
 
 const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成" };
@@ -194,7 +194,7 @@ export default function TaskDetail(props: {
             <h2 className="font-semibold">留言 <span className="text-slate-400">{comments.length}</span></h2>
             {comments.length === 0 && <p className="text-sm text-slate-400">還沒有留言</p>}
             <ul className="space-y-4">
-              {comments.map((c) => {
+              {[...comments].sort((a, b) => Number(b.pinned) - Number(a.pinned)).map((c) => {
                 const mine = c.author?.id === currentUserId;
                 return (
                   <li key={c.id} className="space-y-1" data-testid="comment">
@@ -202,7 +202,13 @@ export default function TaskDetail(props: {
                       <span className="font-medium">{c.author?.name ?? "已刪除的使用者"}</span>
                       <LocalTime iso={c.createdAt} />
                       {c.edited && <span className="text-xs text-slate-400">（已編輯）</span>}
+                      {c.pinned && <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-800" data-testid="pinned">📌 已釘選</span>}
                       <span className="ml-auto flex gap-2 text-xs">
+                        {canEdit && (
+                          <button onClick={() => call(`/api/comments/${c.id}/pin`, c.pinned ? "DELETE" : "PUT")} className="text-slate-500 hover:text-slate-900">
+                            {c.pinned ? "取消釘選" : "釘選"}
+                          </button>
+                        )}
                         {mine && editing?.id !== c.id && (
                           <button onClick={() => setEditing({ id: c.id, ...decodeMentions(c.body) })} className="text-slate-500 hover:text-slate-900">編輯</button>
                         )}

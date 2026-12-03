@@ -16,6 +16,7 @@ type Task = {
   dueDate: string | null; // YYYY-MM-DD
   repeat: string;
   estimateHours: number | null;
+  updatedAt: string;
   actualHours: number | null;
   blocked: boolean;
   labels: LabelInfo[];
@@ -29,6 +30,7 @@ const COLUMNS = [
   { key: "in_progress", label: "進行中" },
   { key: "done", label: "完成" },
 ];
+const OLD_DONE_DAYS = 14;
 const PRIORITY_LABEL: Record<string, string> = { high: "高", medium: "中", low: "低" };
 const PRIORITY: Record<string, string> = {
   high: "bg-red-100 text-red-700",
@@ -78,6 +80,14 @@ export default function Board({
   const active = isFilterActive({ ...filter, q });
   const tasks = allTasks.filter((t) => matchTask({ ...t, labelIds: t.labels.map((l) => l.id) }, { ...filter, q: q.trim() }, currentUserId));
   const select = "rounded border bg-white px-2 py-1.5 text-sm";
+
+  // 「完成」欄預設只顯示最近 14 天完成的，舊的收起來（有篩選時不收，才找得到舊任務）
+  const [showOldDone, setShowOldDone] = useState(false);
+  const oldDoneCutoff = new Date(new Date().getTime() - OLD_DONE_DAYS * 86_400_000).toISOString();
+  const isOldDone = (t: Task) => t.status === "done" && t.updatedAt < oldDoneCutoff;
+  const collapseOld = !showOldDone && !active;
+  const visibleIn = (status: string) => tasks.filter((t) => t.status === status && !(collapseOld && isOldDone(t)));
+  const hiddenOldDone = collapseOld ? tasks.filter(isOldDone).length : 0;
 
   // 儲存的檢視：目前篩選剛好等於某個檢視時，下拉選單會停在那個檢視
   const currentQuery = filterToParams({ ...filter, q: q.trim() }).toString();
@@ -323,7 +333,7 @@ export default function Board({
               {col.label} <span className="text-slate-400">{tasks.filter((t) => t.status === col.key).length}</span>
             </h2>
             <div className="space-y-2">
-              {sortTasks(tasks.filter((t) => t.status === col.key), sort)
+              {sortTasks(visibleIn(col.key), sort)
                 .map((t, i, colTasks) => {
                   const overdue = isOverdue(t.dueDate, t.status);
                   return (
@@ -394,6 +404,11 @@ export default function Board({
                   );
                 })}
             </div>
+            {col.key === "done" && hiddenOldDone > 0 && (
+              <button onClick={() => setShowOldDone(true)} className="mt-2 text-sm text-slate-500 hover:text-slate-900" data-testid="show-old-done">
+                另有 {hiddenOldDone} 個超過 {OLD_DONE_DAYS} 天前完成的已收起，點此顯示
+              </button>
+            )}
           </div>
         ))}
       </div>
