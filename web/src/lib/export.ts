@@ -57,6 +57,23 @@ export function tasksCsv(p: Loaded) {
   return toCsv(rows);
 }
 
+/** 專案 Markdown：依狀態分段，每個任務一行（含檢查清單），方便貼到文件或 wiki */
+export function projectMarkdown(p: Loaded) {
+  const out: string[] = [`# ${p.name}`, ""];
+  if (p.description.trim()) out.push(p.description.trim(), "");
+  for (const [key, label] of Object.entries(STATUS)) {
+    const list = p.tasks.filter((t) => t.status === key);
+    out.push(`## ${label}（${list.length}）`, "");
+    for (const t of list) {
+      const meta = [PRIORITY[t.priority] ? `優先 ${PRIORITY[t.priority]}` : "", t.assignee?.name ?? "", t.dueDate ? `到期 ${toDateOnly(t.dueDate)}` : ""].filter(Boolean).join("，");
+      out.push(`- [${t.status === "done" ? "x" : " "}] ${t.title.replace(/\n/g, " ")}${meta ? `（${meta}）` : ""}`);
+      for (const c of t.checklist) out.push(`  - [${c.done ? "x" : " "}] ${c.text.replace(/\n/g, " ")}`);
+    }
+    out.push("");
+  }
+  return out.join("\n");
+}
+
 /** 專案備份：任務、留言、檢查清單、成員（不含附件檔案與 Email 以外的帳號資料） */
 export function projectJson(p: Loaded) {
   return JSON.stringify(

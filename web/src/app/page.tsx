@@ -13,7 +13,7 @@ import { colorHex } from "@/lib/projectColors";
 
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -43,6 +43,15 @@ export default async function Home() {
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _max: { updatedAt: true } }),
   ]);
   const lastActive = (id: string) => lastBy.find((r) => r.projectId === id)?._max.updatedAt ?? null;
+  // 排序：預設（新建的在前）｜recent 最近有更新的在前｜name 名稱；有星號的永遠在最前面
+  const sort = (await searchParams).sort;
+  if (sort === "recent" || sort === "name") {
+    activeMemberships.sort(
+      (a, b) =>
+        byStar(a, b) ||
+        (sort === "name" ? a.project.name.localeCompare(b.project.name, "zh-Hant") : (lastActive(b.projectId)?.getTime() ?? 0) - (lastActive(a.projectId)?.getTime() ?? 0)),
+    );
+  }
   const stat = (id: string) => {
     const rows = byStatus.filter((r) => r.projectId === id);
     const total = rows.reduce((n, r) => n + r._count._all, 0);
@@ -103,6 +112,16 @@ export default async function Home() {
       )}
       <NewProjectForm />
       {memberships.length > 5 && <ProjectFilter />}
+      {activeMemberships.length > 1 && (
+        <form method="get" className="flex items-center gap-2 text-sm">
+          <select aria-label="專案排序" name="sort" defaultValue={sort ?? ""} className="rounded border bg-white px-2 py-1">
+            <option value="">排序：最新建立</option>
+            <option value="recent">排序：最近更新</option>
+            <option value="name">排序：名稱</option>
+          </select>
+          <button className="rounded border bg-white px-2 py-1">套用</button>
+        </form>
+      )}
       <ul className="space-y-2">
         {activeMemberships.map(renderCard)}
         {memberships.length === 0 && <li className="text-slate-500">還沒有專案，先建立一個。</li>}

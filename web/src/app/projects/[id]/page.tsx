@@ -72,6 +72,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <Link href={`/projects/${project.id}/reports`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📊 週報</Link>
             <a href={`/api/projects/${project.id}/export?format=csv`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">⬇️ 匯出 CSV</a>
             {canEdit(role) && <Link href={`/projects/${project.id}/import`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">⬆️ 匯入 CSV</Link>}
+            <a href={`/api/projects/${project.id}/export?format=md`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📝 匯出 Markdown</a>
             <a href={`/api/projects/${project.id}/export?format=json`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">💾 備份 JSON</a>
             {role === "owner" && (
               <Link href={`/projects/${project.id}/settings`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">⚙️ 設定</Link>

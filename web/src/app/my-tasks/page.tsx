@@ -13,10 +13,11 @@ const PRIORITY: Record<string, string> = { high: "高", medium: "中", low: "低
 const PRIO_ORDER: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
 /** 跨專案列出「我負責、未完成」的任務，依截止日分組 */
-export default async function MyTasks() {
+export default async function MyTasks({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
+  const { project: projectFilter } = await searchParams;
   const tasks = await db.task.findMany({
     // 只列目前仍是成員的專案
     where: { assigneeId: user.id, status: { not: "done" }, project: { archivedAt: null, members: { some: { userId: user.id } } } },
@@ -37,9 +38,11 @@ export default async function MyTasks() {
     take: 100,
   });
 
+  const projects = [...new Map(tasks.map((t) => [t.project.id, t.project.name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
   const today = todayIn(reminderTimeZone());
   const weekEnd = addDays(today, 6);
   const rows = tasks
+    .filter((t) => !projectFilter || t.project.id === projectFilter)
     .map((t) => ({ ...t, due: t.dueDate ? toDateOnly(t.dueDate) : null }))
     .sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999") || PRIO_ORDER[a.priority] - PRIO_ORDER[b.priority]);
   type Row = (typeof rows)[number];
@@ -60,6 +63,15 @@ export default async function MyTasks() {
       <h1 className="text-2xl font-bold">
         我的任務 <span className="text-base font-normal text-slate-500">{rows.length} 個未完成</span>
       </h1>
+      {projects.length > 1 && (
+        <form className="flex items-center gap-2 text-sm" method="get">
+          <select aria-label="專案篩選" name="project" defaultValue={projectFilter ?? ""} className="rounded border bg-white px-2 py-1">
+            <option value="">所有專案</option>
+            {projects.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+          <button className="rounded border bg-white px-2 py-1">篩選</button>
+        </form>
+      )}
       {rows.length > 0 && (
         <a href="/api/account/my-tasks" download className="inline-block text-sm text-slate-600 hover:underline">⬇️ 匯出 CSV</a>
       )}
