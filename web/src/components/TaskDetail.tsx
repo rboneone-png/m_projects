@@ -150,6 +150,8 @@ export default function TaskDetail(props: {
             <h1 className="order-1 px-1 text-2xl font-bold break-words">{task.title}</h1>
           )}
 
+          <p className="order-1 px-1 text-xs text-slate-500" data-testid="task-created">建立於 <LocalTime iso={task.createdAt} /></p>
+
           <section className="order-3 space-y-2 rounded-lg border bg-white p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">描述</h2>

@@ -19,6 +19,12 @@ export default function MechChanges({ changes: initial, projects, initialProject
   const [creating, setCreating] = useState(!!initialProjectId);
   const [ckNo, setCkNo] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [fStatus, setFStatus] = useState("");
+  const [fProject, setFProject] = useState("");
+  const [fq, setFq] = useState("");
+  const needle = fq.trim().toLowerCase();
+  const shown = changes.filter((c) => (!fStatus || c.status === fStatus) && (!fProject || c.projectCode === fProject) && (!needle || `${c.no} ${c.content} ${c.reason} ${c.by}`.toLowerCase().includes(needle)));
+  const codes = [...new Set(changes.map((c) => c.projectCode))].sort();
 
   const patch = async (c: Change, body: Partial<Pick<Change, "ctype" | "status" | "approver" | "ck">>) => {
     setError("");
@@ -43,13 +49,19 @@ export default function MechChanges({ changes: initial, projects, initialProject
         </div>
         <p className="mb-3 text-sm text-slate-500">規格凍結後的修改一律登錄。時程超過 {limits.days} 天、成本超過 {limits.cost.toLocaleString()} 元或需要修模，須由主管/業務核准。每筆變更另有 {CHANGE_CHECKS.length} 項確認（變更管理檢查），按「確認項目」勾選。</p>
         {error && <div role="alert" className="mb-2 text-sm text-red-700">⚠️ {error}</div>}
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm" role="search">
+          <input type="search" aria-label="搜尋變更" placeholder="搜尋編號、內容、原因、提出人" value={fq} onChange={(e) => setFq(e.target.value)} className="min-w-40 flex-1 rounded border bg-white px-2 py-1" />
+          <select aria-label="狀態篩選" value={fStatus} onChange={(e) => setFStatus(e.target.value)} className="rounded border bg-white px-2 py-1"><option value="">所有狀態</option>{CHANGE_STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+          <select aria-label="專案篩選" value={fProject} onChange={(e) => setFProject(e.target.value)} className="rounded border bg-white px-2 py-1"><option value="">所有專案</option>{codes.map((c) => <option key={c}>{c}</option>)}</select>
+          <span className="text-xs text-slate-500" data-testid="change-count">{shown.length}/{changes.length} 筆</span>
+        </div>
         <div className="overflow-x-auto">
           <table className="min-w-[1100px] w-full text-sm">
             <thead className="text-left text-xs text-slate-500">
               <tr><th className="p-2">編號</th><th>專案</th><th>日期</th><th>提出人</th><th>類型</th><th>變更內容 / 原因</th><th className="text-right">天</th><th className="text-right">成本</th><th>修模</th><th>核准層級</th><th>狀態</th><th>核准人</th><th>必要確認</th></tr>
             </thead>
             <tbody>
-              {changes.map((c) => (
+              {shown.map((c) => (
                 <tr key={c.id} data-testid="change-row" className="border-t align-top">
                   <td className="p-2 font-mono">{c.no}</td>
                   <td className="font-mono">{c.projectCode}</td>

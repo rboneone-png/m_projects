@@ -20,6 +20,18 @@ export default function MechWorkload({ rows, depts, overload }: { rows: Row[]; d
     router.refresh();
     return true;
   };
+  const exportCsv = () => {
+    const q2 = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [["人員", "部門", "PM 案數", "負責案數", "合計", "逾期", "狀態"], ...rows.map((r) => [r.name, r.dept, r.pm, r.owner, r.total, r.red, r.total > overload ? "超載" : "正常"])];
+    const blob = new Blob(["\ufeff" + lines.map((l) => l.map(q2).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mech-workload.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   const add = async () => { if (await call("/api/mech/people", "POST", { name, dept })) { setName(""); setDept(""); } };
   const deptOpts = (cur: string) => [...depts, ...(cur && !depts.includes(cur) ? [cur] : [])];
   const sel = "rounded border bg-white px-2 py-1 text-sm";
@@ -38,7 +50,7 @@ export default function MechWorkload({ rows, depts, overload }: { rows: Row[]; d
       </section>
 
       <section className="rounded-lg border bg-white p-4" aria-label="人力負荷">
-        <h2 className="mb-1 font-semibold">人力負荷</h2>
+        <div className="mb-1 flex items-center justify-between gap-2"><h2 className="font-semibold">人力負荷</h2><button type="button" onClick={exportCsv} className="rounded border px-2 py-0.5 text-xs hover:bg-slate-50">⬇️ 匯出 CSV</button></div>
         <p className="mb-3 text-sm text-slate-500">統計「進行中」與「等待外部」的案子，PM 與負責人各算一案。超過 {overload} 案標示超載，先調整優先順序再接新案。</p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">

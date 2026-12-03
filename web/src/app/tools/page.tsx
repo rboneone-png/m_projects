@@ -19,13 +19,20 @@ const TOOLS = [
   },
 ];
 
-export default async function ToolsPage() {
+export default async function ToolsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   if (!(await getCurrentUser())) redirect("/login?next=/tools");
+  const q = ((await searchParams).q ?? "").trim().toLowerCase();
+  const tools = TOOLS.filter((t) => !q || `${t.name} ${t.desc}`.toLowerCase().includes(q));
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">工具</h1>
+      <form action="/tools" role="search" className="flex gap-2 text-sm">
+        <input name="q" type="search" aria-label="搜尋工具" defaultValue={q} placeholder="搜尋工具" className="min-w-0 flex-1 rounded border bg-white px-2 py-1.5 sm:max-w-xs" />
+        <button className="rounded border bg-white px-3 py-1.5">搜尋</button>
+      </form>
+      {tools.length === 0 && <p className="text-sm text-slate-500" data-testid="no-tools">沒有符合的工具</p>}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {TOOLS.map((t) => (
+        {tools.map((t) => (
           <li key={t.href}>
             <Link href={t.href} className="block rounded border bg-white p-4 hover:shadow">
               <div className="font-semibold">{t.name}</div>

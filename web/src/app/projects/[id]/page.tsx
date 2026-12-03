@@ -57,7 +57,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const labels = await listLabels(id);
   const views = await listViews(user.id, id);
   const templates = await listTemplates(id);
-  const members = project.members.map(({ user: { lastSeenAt, ...u }, role }) => ({ ...u, role, lastSeen: lastSeenAt ? lastSeenAt.toISOString() : null }));
+  const openBy = new Map<string, number>();
+  for (const t of project.tasks) if (t.assigneeId && t.status !== "done") openBy.set(t.assigneeId, (openBy.get(t.assigneeId) ?? 0) + 1);
+  const members = project.members.map(({ user: { lastSeenAt, ...u }, role }) => ({ ...u, role, lastSeen: lastSeenAt ? lastSeenAt.toISOString() : null, open: openBy.get(u.id) ?? 0 }));
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
