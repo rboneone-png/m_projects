@@ -6,7 +6,7 @@ const R = Math.random().toString(36).slice(2, 8);
 const auth = async (page: import("@playwright/test").Page, email: string) =>
   page.context().addCookies([{ name: "session", value: (await loginCookie(email)).split("=")[1], url: APP }]);
 
-test("機構件看板：停留天數、匯出目前清單、按 / 聚焦搜尋；專案頁只看未完成與展開收合", async ({ page }) => {
+test("機構件看板：停留天數、匯出目前清單、清除篩選；專案頁只看未完成與展開收合", async ({ page }) => {
   const u = await createUser({ name: "看板人" });
   const cookie = await loginCookie(u.email);
   const r = await api("POST", "/api/mech/projects", { cookie, body: { name: `停留${R}`, grade: "B", due: "2099-01-01" } });
@@ -16,14 +16,15 @@ test("機構件看板：停留天數、匯出目前清單、按 / 聚焦搜尋�
   const card = page.getByTestId("mech-card").filter({ hasText: `停留${R}` });
   await expect(card.getByTestId("stay")).toHaveText("停留 5 天");
 
-  await page.keyboard.press("/");
-  await expect(page.getByLabel("搜尋專案")).toBeFocused();
   await page.getByLabel("搜尋專案").fill(`停留${R}`);
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /匯出目前清單/ }).click()]);
   expect(dl.suggestedFilename()).toBe("mech-board.csv");
   const body = await readFile((await dl.path())!, "utf8");
   expect(body).toContain(`停留${R}`);
   expect(body.split("\r\n").length).toBe(2); // 標題 + 1 筆（已套用搜尋）
+  await page.getByRole("button", { name: "清除篩選" }).click();
+  await expect(page.getByLabel("搜尋專案")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "清除篩選" })).toHaveCount(0);
 
   await page.goto(`/mech/${r.body.id}`);
   await expect(page.getByTestId("stay-days")).toHaveText("停留本關卡 5 天");

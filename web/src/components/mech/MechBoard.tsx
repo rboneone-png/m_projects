@@ -66,18 +66,6 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key === "/" && !(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable))) {
-        e.preventDefault();
-        document.getElementById("mech-search")?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   const move = async (id: string, target: number, force?: { reason: string }) => {
     setError("");
     setBusy(true);
@@ -101,7 +89,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2" role="search">
-        <input id="mech-search" type="search" aria-label="搜尋專案" placeholder="搜尋編號、名稱、備註（按 / 快速搜尋）" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1 rounded border bg-white px-3 py-1.5 text-sm" />
+        <input type="search" aria-label="搜尋專案" placeholder="搜尋編號、名稱、備註" value={q} onChange={(e) => setQ(e.target.value)} className="min-w-40 flex-1 rounded border bg-white px-3 py-1.5 text-sm" />
         <select aria-label="等級" value={grade} onChange={(e) => setGrade(e.target.value)} className={sel}>
           <option value="">全部等級</option>
           {["A", "B", "C"].map((g) => <option key={g}>{g}</option>)}
@@ -121,6 +109,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
           <option value="progress">依必要確認完成度（低→高）</option>
         </select>
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} /> 隱藏已完成</label>
+        {(q || grade || person || lt || !hideDone || sort !== "due") && <button type="button" onClick={() => { setQ(""); setGrade(""); setPerson(""); setLt(""); setHideDone(true); setSort("due"); }} className="rounded border bg-white px-3 py-1.5 text-sm">清除篩選</button>}
         <button type="button" onClick={exportCsv} className="rounded border bg-white px-3 py-1.5 text-sm">⬇️ 匯出目前清單</button>
         <button type="button" onClick={() => setCreating(true)} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white">＋ 新增專案</button>
       </div>
