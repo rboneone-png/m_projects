@@ -375,6 +375,25 @@ export default function TaskDetail(props: {
             </button>
             <button
               type="button"
+              data-testid="copy-md"
+              onClick={async () => {
+                const lines = [`## ${task.title}`, "", `- 狀態：${STATUS[task.status] ?? task.status}`, `- 優先級：${PRIORITY[task.priority] ?? task.priority}`];
+                if (task.dueDate) lines.push(`- 截止日：${task.dueDate}`);
+                if (task.description.trim()) lines.push("", task.description.trim());
+                if (checklist.length) lines.push("", ...checklist.map((c) => `- [${c.done ? "x" : " "}] ${c.text}`));
+                try {
+                  await navigator.clipboard.writeText(lines.join("\n"));
+                  setNotice("已複製成 Markdown");
+                } catch {
+                  setError("無法自動複製");
+                }
+              }}
+              className="block text-xs text-slate-500 hover:text-slate-900"
+            >
+              📋 複製為 Markdown
+            </button>
+            <button
+              type="button"
               disabled={busy}
               aria-pressed={watching}
               onClick={() => call(`/api/tasks/${task.id}/watch`, watching ? "DELETE" : "PUT")}
