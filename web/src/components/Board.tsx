@@ -2,7 +2,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
-import { isOverdue } from "@/lib/dates";
+import { isOverdue, overdueDays } from "@/lib/dates";
 import { labelStyle, type LabelInfo } from "@/lib/labelColors";
 import { filterToParams, isFilterActive, matchTask, parseFilter, parseSort, sortTasks, type TaskFilter } from "@/lib/taskFilter";
 
@@ -408,7 +408,7 @@ export default function Board({
                         {t.dueDate && (
                           <span className={overdue ? "text-red-600" : "text-slate-500"}>
                             {t.dueDate}
-                            {overdue && " 逾期"}
+                            {overdue && <span data-testid="overdue-days"> 逾期 {overdueDays(t.dueDate, t.status)} 天</span>}
                           </span>
                         )}
                       </div>

@@ -22,6 +22,8 @@ export type DashboardData = {
   /** 所有任務已記錄的實際工時總和（小時）與有預估又有實際的任務之預估總和，用來看估得準不準 */
   actualHours: number;
   estimateOfActual: number;
+  /** 各標籤的未完成任務數（多到少，最多 10 個）；沒有標籤的任務不算 */
+  labels: { name: string; color: string; count: number }[];
 };
 
 /** 儀表板數字：全部由資料庫計算。時間依 REMINDER_TZ。 */
@@ -33,7 +35,7 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
   const since = new Date(now.getTime() - (WEEKS * 7 + 1) * DAY); // 多抓一天，時區邊界再用日期字串過濾
 
   const [tasks, members, doneEvents] = await Promise.all([
-    db.task.findMany({ where: { projectId }, select: { status: true, dueDate: true, assigneeId: true, estimateHours: true, actualHours: true } }),
+    db.task.findMany({ where: { projectId }, select: { status: true, dueDate: true, assigneeId: true, estimateHours: true, actualHours: true, labels: { select: { label: { select: { name: true, color: true } } } } } }),
     db.projectMember.findMany({ where: { projectId }, include: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
     db.taskActivity.findMany({
       where: { task: { projectId }, field: "status", toValue: "done", createdAt: { gte: since } },
@@ -71,6 +73,17 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
   const unassigned = openOf((t) => !t.assigneeId);
   if (unassigned.onTrack + unassigned.overdue > 0) workload.push({ name: "未指派", ...unassigned });
 
+  const labelCount = new Map<string, { name: string; color: string; count: number }>();
+  for (const t of tasks) {
+    if (t.status === "done") continue;
+    for (const { label } of t.labels) {
+      const e = labelCount.get(label.name) ?? { name: label.name, color: label.color, count: 0 };
+      e.count++;
+      labelCount.set(label.name, e);
+    }
+  }
+  const labels = [...labelCount.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 10);
+
   const sevenDaysAgo = now.getTime() - 7 * DAY;
   return {
     total: tasks.length,
@@ -81,6 +94,7 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
     status,
     weekly,
     workload,
+    labels,
     actualHours: Math.round(tasks.reduce((n, t) => n + (t.actualHours ?? 0), 0) * 100) / 100,
     estimateOfActual: Math.round(tasks.filter((t) => t.actualHours !== null).reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100,
     openHours: Math.round(tasks.filter((t) => t.status !== "done").reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100,

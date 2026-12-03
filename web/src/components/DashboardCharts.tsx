@@ -319,3 +319,37 @@ export function WorkloadChart({ d }: { d: DashboardData }) {
     </Card>
   );
 }
+
+/** 標籤分佈：每個標籤還有幾個未完成任務 */
+export function LabelsChart({ d }: { d: DashboardData }) {
+  const max = Math.max(...d.labels.map((l) => l.count), 1);
+  return (
+    <Card
+      title="標籤分佈"
+      subtitle="各標籤尚未完成的任務數（最多 10 個）"
+      table={
+        <table className="text-sm">
+          <tbody className="tabular-nums">
+            {d.labels.map((l) => (
+              <tr key={l.name}><td className="pr-4">{l.name}</td><td className="text-right">{l.count}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      }
+    >
+      {d.labels.length === 0 ? (
+        <p className="text-sm text-slate-400">未完成的任務還沒有標籤</p>
+      ) : (
+        <ul className="space-y-1.5" data-testid="labels-chart">
+          {d.labels.map((l) => (
+            <li key={l.name} className="flex items-center gap-2 text-sm" data-testid="label-row">
+              <span className="w-24 shrink-0 truncate text-slate-600" title={l.name}>{l.name}</span>
+              <div className="h-3 rounded-r bg-slate-400" style={{ width: `${(l.count / max) * 60}%`, minWidth: 4 }} />
+              <span className="tabular-nums text-xs">{l.count}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}

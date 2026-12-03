@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getRole } from "@/lib/permissions";
 import { getDashboard } from "@/lib/dashboard";
-import { StatTiles, StatusChart, WeeklyChart, WorkloadChart } from "@/components/DashboardCharts";
+import { StatTiles, StatusChart, WeeklyChart, WorkloadChart, LabelsChart } from "@/components/DashboardCharts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "專案儀表板 · M Projects" };
@@ -38,6 +38,7 @@ export default async function DashboardPage({ params }: { params: Promise<{ id: 
       <div className="grid gap-4 md:grid-cols-2">
         <StatusChart d={d} />
         <WorkloadChart d={d} />
+        <LabelsChart d={d} />
       </div>
       <WeeklyChart d={d} />
     </div>
