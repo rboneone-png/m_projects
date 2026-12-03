@@ -530,6 +530,8 @@ model MechStage {
   goal    String @default("")
   pass    String @default("")
   signers String @default("[]") // JSON：要簽核的單位名稱
+  days    Int    @default(14) // 預設天數（自動排程用）
+  pre     String @default("") // 前置關卡 idx（逗號分隔）；空白＝前一關
 }
 
 // 檢核模板；建立專案時依等級複製成該專案自己的檢核項目（之後改模板不影響既有專案）
@@ -564,6 +566,8 @@ model MechProject {
   checks    MechCheck[]
   logs      MechLog[]
   changes   MechChange[]
+  tasks     MechTask[]
+  plan      String      @default("{}") // JSON：各關卡計畫起迄 { "<stage>": { s, e } }
 }
 
 model MechCheck {
@@ -614,4 +618,27 @@ model MechChange {
   createdAt DateTime    @default(now())
 
   @@index([projectId])
+}
+
+// 專案的工作項目（甘特圖用），可設前置項目
+model MechTask {
+  id        String      @id @default(cuid())
+  projectId String
+  project   MechProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  order     Int
+  name      String
+  s         String      @default("") // 開始 YYYY-MM-DD
+  e         String      @default("") // 結束
+  owner     String      @default("")
+  done      Boolean     @default(false)
+  pre       String      @default("") // 前置項目 id（逗號分隔）
+
+  @@index([projectId])
+}
+
+// 人員名單（PM／負責人候選、部門、人力負荷）
+model MechPerson {
+  id   String @id @default(cuid())
+  name String @unique
+  dept String @default("")
 }

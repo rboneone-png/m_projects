@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { withMech } from "@/lib/mech/api";
+import { ensureMechPeople } from "@/lib/mech/service";
 import { createMechProject, nextMechCode } from "@/lib/mech/data";
 import { GRADES } from "@/lib/mech/gate";
 
@@ -25,6 +26,7 @@ export const POST = withMech(async (user, req) => {
   if (await db.mechProject.findUnique({ where: { code: finalCode }, select: { id: true } })) {
     return NextResponse.json({ error: "這個專案編號已存在，請換一個" }, { status: 409 });
   }
+  await ensureMechPeople([rest.pm, rest.owner]);
   const p = await createMechProject({ code: finalCode, ...rest }, user.name);
   return NextResponse.json({ id: p.id, code: p.code }, { status: 201 });
 });

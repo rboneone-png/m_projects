@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { withMech } from "@/lib/mech/api";
-import { addMechLog, getMechProject } from "@/lib/mech/service";
+import { addMechLog, ensureMechPeople, getMechProject } from "@/lib/mech/service";
 import { GRADES } from "@/lib/mech/gate";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -35,6 +35,7 @@ export const PATCH = withMech<Ctx>(async (user, req, { params }) => {
   const data = Patch.parse(await readJson(req));
   if (data.status && before.status === "已完成" && data.status !== "進行中") data.status = "進行中";
   const p = await db.mechProject.update({ where: { id }, data });
+  await ensureMechPeople([data.pm, data.owner]);
   if (data.status && data.status !== before.status) await addMechLog(id, `狀態 ${before.status} → ${data.status}`, user.name);
   if (data.due !== undefined && data.due !== before.due) await addMechLog(id, `預計完成日 ${before.due || "（無）"} → ${data.due || "（無）"}`, user.name);
   return NextResponse.json({ id: p.id });

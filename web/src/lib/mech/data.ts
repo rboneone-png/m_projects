@@ -17,7 +17,7 @@ export async function ensureMechSeeded() {
 export async function loadStages() {
   await ensureMechSeeded();
   const rows = await db.mechStage.findMany({ orderBy: { idx: "asc" } });
-  return rows.map((s) => ({ idx: s.idx, code: s.code, name: s.name, gate: s.gate, goal: s.goal, pass: s.pass, signers: parseSigners(s.signers) }));
+  return rows.map((s) => ({ idx: s.idx, code: s.code, name: s.name, gate: s.gate, goal: s.goal, pass: s.pass, days: s.days, pre: s.pre, signers: parseSigners(s.signers) }));
 }
 export type StageInfo = Awaited<ReturnType<typeof loadStages>>[number];
 export const asGateStages = (s: StageInfo[]): GateStage[] => s.map(({ idx, code, name, signers }) => ({ idx, code, name, signers }));
