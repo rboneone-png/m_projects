@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import GateDialog, { type UnmetInfo } from "./GateDialog";
 
 export type BoardProject = {
@@ -20,6 +20,23 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
   const [person, setPerson] = useState("");
   const [lt, setLt] = useState("");
   const [hideDone, setHideDone] = useState(true);
+  const [sort, setSort] = useState("due");
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem("mech-board-filter") ?? "{}");
+      if (typeof s.grade === "string") setGrade(s.grade);
+      if (typeof s.person === "string") setPerson(s.person);
+      if (typeof s.lt === "string") setLt(s.lt);
+      if (typeof s.sort === "string") setSort(s.sort);
+      if (typeof s.hideDone === "boolean") setHideDone(s.hideDone);
+    } catch {}
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try { localStorage.setItem("mech-board-filter", JSON.stringify({ grade, person, lt, sort, hideDone })); } catch {}
+  }, [restored, grade, person, lt, sort, hideDone]);
   const [creating, setCreating] = useState(false);
   const [gate, setGate] = useState<{ id: string; target: number; unmet: UnmetInfo } | null>(null);
   const [error, setError] = useState("");
@@ -29,7 +46,13 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
   const needle = q.trim().toLowerCase();
   const list = projects
     .filter((p) => !(hideDone && p.status === "已完成") && (!grade || p.grade === grade) && (!person || p.pm === person || p.owner === person) && (!lt || p.light === lt) && (!needle || `${p.code} ${p.name} ${p.note} ${p.pm} ${p.owner}`.toLowerCase().includes(needle)))
-    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+    .sort((a, b) =>
+      sort === "code" ? a.code.localeCompare(b.code)
+      : sort === "name" ? a.name.localeCompare(b.name, "zh-Hant")
+      : sort === "progress" ? (a.reqTotal ? a.reqDone / a.reqTotal : 1) - (b.reqTotal ? b.reqDone / b.reqTotal : 1)
+      : (a.due || "9999").localeCompare(b.due || "9999"));
+  const active = projects.filter((p) => p.status !== "已完成");
+  const count = (l: string) => active.filter((p) => p.light === l).length;
 
   const move = async (id: string, target: number, force?: { reason: string }) => {
     setError("");
@@ -67,8 +90,20 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
           <option value="">全部燈號</option>
           {(["red", "yellow", "green"] as const).map((l) => <option key={l} value={l}>{LIGHT_LABEL[l]}燈</option>)}
         </select>
+        <select aria-label="排序" value={sort} onChange={(e) => setSort(e.target.value)} className={sel}>
+          <option value="due">依到期日</option>
+          <option value="code">依編號</option>
+          <option value="name">依名稱</option>
+          <option value="progress">依必要確認完成度（低→高）</option>
+        </select>
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} /> 隱藏已完成</label>
         <button type="button" onClick={() => setCreating(true)} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white">＋ 新增專案</button>
+      </div>
+      <div className="flex flex-wrap gap-2 text-xs" data-testid="light-summary">
+        {(["red", "yellow", "green"] as const).map((l) => (
+          <button key={l} type="button" aria-pressed={lt === l} onClick={() => setLt(lt === l ? "" : l)} className={`rounded-full px-3 py-1 ${LIGHT_CLASS[l]} ${lt === l ? "ring-2 ring-slate-700" : ""}`}>{LIGHT_LABEL[l]}燈 {count(l)}</button>
+        ))}
+        <span className="py-1 text-slate-500">進行中共 {active.length} 案</span>
       </div>
       {error && <div role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
 

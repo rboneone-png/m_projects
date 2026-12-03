@@ -18,17 +18,20 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
   const [stages, p, names] = await Promise.all([
     loadStages(),
     db.mechProject.findUnique({ where: { id }, include: { tasks: { orderBy: { order: "asc" } }, changes: { orderBy: { no: "asc" } }, checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 200 } } }),
-    db.mechProject.findMany({ select: { pm: true, owner: true } }),
+    db.mechProject.findMany({ select: { id: true, code: true, pm: true, owner: true }, orderBy: { code: "asc" } }),
   ]);
   if (!p) notFound();
   const cfg = await loadSettings();
   const today = mechToday();
+  const at = names.findIndex((n) => n.id === id);
+  const nav = { prev: at > 0 ? { id: names[at - 1].id, code: names[at - 1].code } : null, next: at >= 0 && at < names.length - 1 ? { id: names[at + 1].id, code: names[at + 1].code } : null };
   const registered = await db.mechPerson.findMany({ select: { name: true } });
   const people = [...new Set([...names.flatMap((n) => [n.pm, n.owner]), ...registered.map((r) => r.name)].filter(Boolean))].sort();
   return (
     <div className="space-y-3">
       <Link href="/mech" className="text-sm text-slate-500 hover:underline">← 看板</Link>
       <MechProjectView
+        nav={nav}
         admin={await isAdmin((await getCurrentUser())!)}
         stages={stages}
         people={people}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light, remainText } from "@/lib/mech/gate";
+import { addDays } from "@/lib/dates";
 import { mechToday } from "@/lib/mech/service";
 import { loadSettings } from "@/lib/mech/settings";
 
@@ -30,6 +31,8 @@ export default async function MechOverview() {
   const attention = act
     .filter((p) => ["red", "yellow"].includes(light(p.due, p.status, today, cfg.yellow)) || p.status === "等待外部")
     .sort((a, b) => a.due.localeCompare(b.due));
+  const weekEnd = addDays(today, 7);
+  const dueWeek = act.filter((p) => p.due && p.due >= today && p.due <= weekEnd).sort((a, b) => a.due.localeCompare(b.due));
   const maxStage = Math.max(1, ...stages.map((s) => act.filter((p) => p.stage === s.idx).length));
   const byProject = new Map<string, number>();
   for (const c of changes) byProject.set(c.projectId, (byProject.get(c.projectId) ?? 0) + 1);
@@ -73,6 +76,14 @@ export default async function MechOverview() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="rounded-lg border bg-white p-4" aria-label="本週到期">
+        <h2 className="mb-2 font-semibold">本週到期（7 天內）</h2>
+        <ul className="space-y-1 text-sm" data-testid="due-week">
+          {dueWeek.map((p) => <li key={p.id}><span className="font-mono text-slate-500">{p.due.replace(/-/g, "/")}</span> <Link href={`/mech/${p.id}`} className="hover:underline">{p.code} {p.name}</Link> <span className="text-xs text-slate-500">{p.owner || p.pm}</span></li>)}
+          {dueWeek.length === 0 && <li className="text-slate-400">未來 7 天沒有到期的案子</li>}
+        </ul>
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
