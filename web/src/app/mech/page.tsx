@@ -10,7 +10,7 @@ export const metadata = { title: "機構件專案看板 · M Projects" };
 export default async function MechPage() {
   const [stages, rows, code] = await Promise.all([
     loadStages(),
-    db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } } }, orderBy: { createdAt: "asc" } }),
+    db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } } }, orderBy: { createdAt: "asc" } }),
     nextMechCode(),
   ]);
   const today = mechToday();
@@ -21,7 +21,7 @@ export default async function MechPage() {
     const signers = stages.find((s) => s.idx === p.stage)?.signers ?? [];
     return {
       id: p.id, code: p.code, name: p.name, grade: p.grade, stage: p.stage, status: p.status, pm: p.pm, owner: p.owner, due: p.due, note: p.note,
-      reqTotal: cur.length, reqDone: cur.filter((c) => c.done).length,
+      changes: p._count.changes, reqTotal: cur.length, reqDone: cur.filter((c) => c.done).length,
       signTotal: signers.length, signDone: signers.length - missingSigners(sign, gs, p.stage).length,
       light: light(p.due, p.status, today), remain: remainText(p.due, p.status, today),
     };

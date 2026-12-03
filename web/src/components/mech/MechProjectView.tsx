@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import GateDialog, { type UnmetInfo } from "./GateDialog";
@@ -8,14 +9,15 @@ type Stage = { idx: number; code: string; name: string; gate: string; goal: stri
 type Check = { id: string; stage: number; grp: string; text: string; dept: string; req: boolean; done: boolean; ev: string };
 type SignRec = { by: Record<string, string>; date: string; note: string };
 type Project = { id: string; code: string; name: string; grade: string; stage: number; status: string; pm: string; owner: string; start: string; due: string; note: string };
+type ChangeRow = { id: string; no: string; content: string; reason: string; days: number; cost: number; status: string };
 type Log = { id: string; at: string; text: string; userName: string };
 
 const LIGHT_LABEL = { red: "紅", yellow: "黃", green: "綠" } as const;
 const LIGHT_CLASS = { red: "bg-red-100 text-red-700", yellow: "bg-amber-100 text-amber-800", green: "bg-green-100 text-green-800" } as const;
 const field = "mt-0.5 w-full rounded border bg-white px-2 py-1.5 text-sm";
 
-export default function MechProjectView({ stages, people, sign, light, remain, project, checks: initChecks, logs }: {
-  stages: Stage[]; people: string[]; sign: Record<string, SignRec>; light: "red" | "yellow" | "green" | ""; remain: string; project: Project; checks: Check[]; logs: Log[];
+export default function MechProjectView({ stages, people, sign, light, remain, project, checks: initChecks, changes, logs }: {
+  stages: Stage[]; people: string[]; sign: Record<string, SignRec>; light: "red" | "yellow" | "green" | ""; remain: string; project: Project; checks: Check[]; changes: ChangeRow[]; logs: Log[];
 }) {
   const router = useRouter();
   const [p, setP] = useState(project);
@@ -176,6 +178,20 @@ export default function MechProjectView({ stages, people, sign, light, remain, p
             </details>
           );
         })}
+      </section>
+
+      <section className="rounded-lg border bg-white p-4" aria-label="變更申請">
+        <h2 className="mb-2 font-semibold">變更申請（{changes.length}）</h2>
+        {changes.length ? (
+          <table className="w-full text-sm" data-testid="project-changes">
+            <tbody>
+              {changes.map((c) => (
+                <tr key={c.id} className="border-t"><td className="py-1 pr-2 font-mono">{c.no}</td><td>{c.content}<div className="text-xs text-slate-500">{c.reason}</div></td><td className="font-mono">{c.days} 天</td><td className="font-mono">{c.cost.toLocaleString()}</td><td>{c.status}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="text-sm text-slate-500">尚無變更</p>}
+        <Link href={`/mech/changes?project=${p.id}`} className="mt-2 inline-block rounded border px-3 py-1 text-sm">＋ 新增變更申請</Link>
       </section>
 
       <section className="rounded-lg border bg-white p-4" aria-label="紀錄">

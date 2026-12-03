@@ -6,7 +6,7 @@ import GateDialog, { type UnmetInfo } from "./GateDialog";
 
 export type BoardProject = {
   id: string; code: string; name: string; grade: string; stage: number; status: string; pm: string; owner: string; due: string; note: string;
-  reqTotal: number; reqDone: number; signTotal: number; signDone: number; light: "red" | "yellow" | "green" | ""; remain: string;
+  changes: number; reqTotal: number; reqDone: number; signTotal: number; signDone: number; light: "red" | "yellow" | "green" | ""; remain: string;
 };
 type Stage = { idx: number; code: string; name: string };
 
@@ -95,6 +95,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
                       <span>PM {p.pm || "-"}</span><span>負責 {p.owner || "-"}</span><span>到期 {p.due.replace(/-/g, "/") || "-"}</span>
                       <span>必要確認 {p.reqTotal ? `${p.reqDone}/${p.reqTotal}` : "-"}</span>
                       {p.signTotal > 0 && <span>簽核 {p.signDone}/{p.signTotal}</span>}
+                      {p.changes > 0 && <span>變更 {p.changes} 次</span>}
                     </div>
                     {p.note && <div className="mt-1 text-xs text-slate-500 break-words">{p.note}</div>}
                   </article>
