@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light, remainText } from "@/lib/mech/gate";
 import { mechToday } from "@/lib/mech/service";
-import { OVERLOAD } from "@/lib/mech/config";
+import { loadSettings } from "@/lib/mech/settings";
 
 export const metadata = { title: "總覽 · 機構件" };
 
@@ -13,10 +13,11 @@ export default async function MechOverview() {
     db.mechProject.findMany({ orderBy: { code: "asc" } }),
     db.mechChange.findMany({ select: { projectId: true, status: true } }),
   ]);
+  const cfg = await loadSettings();
   const today = mechToday();
   const act = projects.filter((p) => p.status !== "已完成");
-  const nr = act.filter((p) => light(p.due, p.status, today) === "red").length;
-  const ny = act.filter((p) => light(p.due, p.status, today) === "yellow").length;
+  const nr = act.filter((p) => light(p.due, p.status, today, cfg.yellow) === "red").length;
+  const ny = act.filter((p) => light(p.due, p.status, today, cfg.yellow) === "yellow").length;
   const pending = changes.filter((c) => c.status === "待核准").length;
 
   // 人員負荷：進行中／等待外部的案子，PM 與負責人各算一次
@@ -24,10 +25,10 @@ export default async function MechOverview() {
   for (const p of projects.filter((x) => x.status === "進行中" || x.status === "等待外部")) {
     for (const n of [p.pm, p.owner]) if (n) load.set(n, (load.get(n) ?? 0) + 1);
   }
-  const overloaded = [...load.values()].filter((n) => n > OVERLOAD).length;
+  const overloaded = [...load.values()].filter((n) => n > cfg.overload).length;
 
   const attention = act
-    .filter((p) => ["red", "yellow"].includes(light(p.due, p.status, today)) || p.status === "等待外部")
+    .filter((p) => ["red", "yellow"].includes(light(p.due, p.status, today, cfg.yellow)) || p.status === "等待外部")
     .sort((a, b) => a.due.localeCompare(b.due));
   const maxStage = Math.max(1, ...stages.map((s) => act.filter((p) => p.stage === s.idx).length));
   const byProject = new Map<string, number>();
@@ -58,7 +59,7 @@ export default async function MechOverview() {
             <thead className="text-left text-xs text-slate-500"><tr><th className="p-1">編號</th><th>名稱</th><th>階段</th><th>負責人</th><th>預計完成</th><th>狀態</th></tr></thead>
             <tbody data-testid="attention">
               {attention.map((p) => {
-                const l = light(p.due, p.status, today);
+                const l = light(p.due, p.status, today, cfg.yellow);
                 return (
                   <tr key={p.id} className="border-t">
                     <td className="p-1 font-mono"><Link href={`/mech/${p.id}`} className="hover:underline">{p.code}</Link></td>

@@ -642,3 +642,9 @@ model MechPerson {
   name String @unique
   dept String @default("")
 }
+
+// 機構件看板的參數（key/value；沒有就用預設值）
+model MechSetting {
+  key   String @id
+  value String
+}

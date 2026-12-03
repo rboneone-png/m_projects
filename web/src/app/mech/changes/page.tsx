@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { parseCk } from "@/lib/mech/change";
+import { loadSettings } from "@/lib/mech/settings";
 import MechChanges from "@/components/mech/MechChanges";
 
 export const metadata = { title: "變更申請 · 機構件" };
@@ -10,9 +11,11 @@ export default async function ChangesPage({ searchParams }: { searchParams: Prom
     db.mechProject.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
   ]);
   const { project } = await searchParams;
+  const cfg = await loadSettings();
   return (
     <MechChanges
       projects={projects}
+      limits={{ days: cfg.chgDays, cost: cfg.chgCost }}
       initialProjectId={projects.some((p) => p.id === project) ? project : undefined}
       changes={rows.map((c) => ({
         id: c.id, no: c.no, projectCode: c.project.code, date: c.date, by: c.by, ctype: c.ctype, content: c.content, reason: c.reason,
