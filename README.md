@@ -537,7 +537,8 @@ Claude Desktop、Claude Code 等支援 MCP 的 AI 工具，可以直接查詢與
 
 - **金鑰**：登入後到「帳號設定」→「AI 工具存取（MCP）」建立。金鑰（`mpk_…`）**只在建立時顯示一次**，資料庫只存雜湊；每人最多 10 把，可隨時撤銷（立刻失效），列表顯示最後使用時間
 - **權限範圍**：`唯讀`只註冊讀取工具；`可修改`才有新增／修改工具。金鑰代表建立者本人，**每個工具都和網站一樣檢查專案角色**（檢視者只能讀與留言、編輯者可新增修改、非成員一律「找不到」），被移出專案後立刻看不到
-- **工具**：讀取 `list_projects`、`list_members`、`list_tasks`（可依狀態、負責人篩選）、`get_task`、`get_dashboard`；修改 `create_task`、`update_task`、`add_comment`、`add_checklist_items`
+- **工具**：讀取 `list_projects`、`list_members`、`list_tasks`（可依狀態、負責人篩選）、`get_task`、`get_dashboard`、機構件看板 `list_mech_projects`（可依狀態、等級、只看逾期／快到期）、`get_mech_project`（未完成必要項目、缺簽核、最近紀錄、變更單）、`list_mech_changes`（可依狀態）；修改 `create_task`、`update_task`、`add_comment`、`add_checklist_items`
+- 機構件工具全部唯讀（和網站一樣，登入者皆可看）；金鑰選「唯讀」時就只有這些讀取工具
 - 寫入會記在活動紀錄並標示「透過 AI」，並依規則發站內通知；MCP 不呼叫 Claude，所以不計入每人每天的 AI 次數
 - 沒有金鑰、金鑰錯誤或已撤銷回 401；GET／DELETE 回 405
 - **連線方式**
