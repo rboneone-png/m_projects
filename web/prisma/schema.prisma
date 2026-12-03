@@ -14,6 +14,8 @@ model User {
   email              String          @unique
   passwordHash       String? // 只用 Google 登入的帳號沒有密碼
   createdAt          DateTime        @default(now())
+  // 最後一次使用的時間（最多每 5 分鐘更新一次）；成員清單顯示用
+  lastSeenAt         DateTime?
   sessions           Session[]
   memberships        ProjectMember[]
   tasks              Task[]
@@ -73,6 +75,8 @@ model Project {
   archivedAt    DateTime?
   // 「進行中」欄的 WIP 上限（同時進行的任務數）；null＝不限制。只是提醒，超過時看板標題變紅，不會擋住操作
   wipLimit      Int?
+  // 專案顏色標記（lib/projectColors.ts 的 key）；null＝預設
+  color         String?
   // 每週自動產生週報並通知成員（擁有者設定）
   weeklyReport  Boolean         @default(false)
   // 每天檢查風險（逾期、快到期還沒開始、沒人負責的高優先），有風險才產生提醒並通知擁有者與編輯者

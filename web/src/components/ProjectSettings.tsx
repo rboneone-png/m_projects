@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ShareLink from "./ShareLink";
+import { PROJECT_COLORS } from "@/lib/projectColors";
 
 const LIMITS = { name: 100, description: 1000 };
 
@@ -13,10 +14,12 @@ export default function ProjectSettings({
   sharePath,
   archived: initialArchived,
   wipLimit: initialWip,
+  color: initialColor,
 }: {
   project: { id: string; name: string; description: string };
   archived: boolean;
   wipLimit: number | null;
+  color: string | null;
   taskCount: number;
   sharePath: string | null;
 }) {
@@ -29,6 +32,21 @@ export default function ProjectSettings({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [archived, setArchived] = useState(initialArchived);
+
+  const [color, setColor] = useState(initialColor);
+  const pickColor = async (key: string | null) => {
+    setError("");
+    const prev = color;
+    setColor(key);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ color: key }) });
+      if (!res.ok) throw new Error();
+      router.refresh();
+    } catch {
+      setColor(prev);
+      setError("儲存顏色失敗");
+    }
+  };
 
   const [wip, setWip] = useState(initialWip === null ? "" : String(initialWip));
   const saveWip = async () => {
@@ -172,6 +190,16 @@ export default function ProjectSettings({
           {notice && <span role="status" className="text-sm text-green-700">✓ {notice}</span>}
         </div>
       </form>
+
+      <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="專案顏色">
+        <h2 className="font-semibold">專案顏色</h2>
+        <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="選擇專案顏色">
+          <button type="button" role="radio" aria-checked={color === null} aria-label="無顏色" onClick={() => pickColor(null)} className={`h-7 rounded border px-2 text-xs ${color === null ? "ring-2 ring-slate-900" : ""}`}>無</button>
+          {Object.entries(PROJECT_COLORS).map(([key, c]) => (
+            <button key={key} type="button" role="radio" aria-checked={color === key} aria-label={`顏色${c.label}`} onClick={() => pickColor(key)} style={{ backgroundColor: c.hex }} className={`h-7 w-7 rounded-full ${color === key ? "ring-2 ring-slate-900 ring-offset-2" : ""}`} />
+          ))}
+        </div>
+      </section>
 
       <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="進行中上限">
         <h2 className="font-semibold">進行中任務上限（WIP）</h2>

@@ -7,6 +7,8 @@ import { parseDateOnly, todayIn } from "@/lib/dates";
 import { reminderTimeZone } from "@/lib/reminders";
 import NewProjectForm from "@/components/NewProjectForm";
 import StarButton from "@/components/StarButton";
+import ProjectFilter from "@/components/ProjectFilter";
+import { colorHex } from "@/lib/projectColors";
 
 export const dynamic = "force-dynamic";
 
@@ -54,9 +56,9 @@ export default async function Home() {
           const st = stat(p.id);
           const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
           return (
-          <li key={p.id} className="relative" data-testid="project-card">
+          <li key={p.id} className="relative" data-testid="project-card" data-name={p.name.toLowerCase()}>
             <StarButton projectId={p.id} initial={starredIds.has(p.id)} className="absolute bottom-3 right-3 z-10" />
-            <Link href={`/projects/${p.id}`} className="block rounded-lg border bg-white p-4 hover:shadow">
+            <Link href={`/projects/${p.id}`} className="block rounded-lg border bg-white p-4 hover:shadow" style={colorHex(p.color) ? { borderLeft: `6px solid ${colorHex(p.color)}` } : undefined}>
               <div className="flex items-center justify-between">
                 <span className="font-medium">{p.name}{p.archivedAt && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-500">已封存</span>}</span>
                 <span className="rounded bg-slate-100 px-2 text-xs text-slate-600">
@@ -97,6 +99,7 @@ export default async function Home() {
         </Link>
       )}
       <NewProjectForm />
+      {memberships.length > 5 && <ProjectFilter />}
       <ul className="space-y-2">
         {activeMemberships.map(renderCard)}
         {memberships.length === 0 && <li className="text-slate-500">還沒有專案，先建立一個。</li>}

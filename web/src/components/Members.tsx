@@ -2,7 +2,17 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-type Member = { id: string; name: string; email: string; role: string };
+type Member = { id: string; name: string; email: string; role: string; lastSeen?: string | null };
+
+/** 「最後上線」文字：從沒上線、剛剛、N 分鐘／小時／天前 */
+export function lastSeenText(iso: string | null | undefined, now = Date.now()) {
+  if (!iso) return "還沒上線過";
+  const min = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (min < 5) return "剛剛在線上";
+  if (min < 60) return `${min} 分鐘前上線`;
+  if (min < 1440) return `${Math.floor(min / 60)} 小時前上線`;
+  return `${Math.floor(min / 1440)} 天前上線`;
+}
 
 const LABEL: Record<string, string> = { owner: "擁有者", editor: "編輯者", viewer: "檢視者" };
 
@@ -40,6 +50,7 @@ export default function Members({
             <div className="min-w-0">
               <div className="truncate font-medium">{m.name}</div>
               <div className="truncate text-slate-500" title={m.email}>{m.email}</div>
+              <div data-testid="last-seen" className="text-xs text-slate-400">{lastSeenText(m.lastSeen)}</div>
             </div>
             {canManage && m.id !== currentUserId ? (
               <div className="flex shrink-0 items-center gap-2">
