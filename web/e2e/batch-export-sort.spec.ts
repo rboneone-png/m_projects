@@ -51,7 +51,7 @@ test("我的任務可依專案篩選；首頁可排序", async ({ page }) => {
   await page.goto("/my-tasks");
   await expect(page.getByText("甲任務")).toBeVisible();
   await page.getByLabel("專案篩選").selectOption(pb.id);
-  await page.getByRole("button", { name: "篩選" }).click();
+  await page.getByRole("button", { name: "套用" }).click();
   await expect(page.getByText("乙任務")).toBeVisible();
   await expect(page.getByText("甲任務")).toHaveCount(0);
 
