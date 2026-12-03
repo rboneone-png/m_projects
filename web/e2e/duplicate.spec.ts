@@ -97,7 +97,7 @@ test("瀏覽器：任務詳情「複製任務」→ 跳到副本；專案設定�
   const s = await setup();
   await page.context().addCookies([{ name: "session", value: s.o.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}/tasks/${s.a}`);
-  await page.getByRole("button", { name: "複製任務" }).click();
+  await page.getByRole("button", { name: "複製任務", exact: true }).click();
   await page.waitForURL((u) => u.pathname.startsWith(`/projects/${s.P}/tasks/`) && !u.pathname.endsWith(s.a));
   await expect(page.getByLabel("標題")).toHaveValue("任務甲（複本）");
 
