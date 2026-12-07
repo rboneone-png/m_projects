@@ -29,6 +29,8 @@ model User {
   reports            ProjectReport[]
   attachments        Attachment[]
   // AI 使用權限（管理者設定）：default 依全站預設｜allowed 開放｜blocked 禁用
+  // 全站角色（管理者設定）：null 沿用舊規則（ADMIN_EMAILS 或最早註冊者是管理者）｜admin 管理者｜user 一般使用者
+  role               String?
   aiAccess           String          @default("default")
   // 每天可用 AI 的次數：null 依全站預設；0 不限
   aiDailyLimit       Int?

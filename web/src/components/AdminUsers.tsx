@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type Row = { id: string; name: string; email: string; admin: boolean; me: boolean };
@@ -14,6 +15,10 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [csv, setCsv] = useState("");
+  const [imp, setImp] = useState<{ created: number; updated: number; errors: { row: number; message: string }[]; dryRun: boolean } | null>(null);
 
   const call = async (url: string, method: string, body?: object) => {
     setError("");
@@ -59,6 +64,47 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
     }
   };
 
+  const addUser = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const d = new FormData(form);
+    const password = String(d.get("password") ?? "");
+    const r = await call("/api/admin/users", "POST", { name: d.get("name"), email: d.get("email"), role: d.get("role"), ...(password ? { password } : {}) });
+    if (r) {
+      form.reset();
+      router.refresh();
+    }
+  };
+
+  const setRole = async (u: Row, role: "admin" | "user") => {
+    if (await call(`/api/admin/users/${u.id}`, "PATCH", { role })) router.refresh();
+  };
+
+  const saveEdit = async (e: React.FormEvent<HTMLFormElement>, u: Row) => {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    if (await call(`/api/admin/users/${u.id}`, "PATCH", { name: d.get("name"), email: d.get("email") })) {
+      setEditing(null);
+      router.refresh();
+    }
+  };
+
+  const remove = async (u: Row) => {
+    if (!confirm(`確定要刪除 ${u.name}（${u.email}）？\n他的帳號、登入狀態與專案成員資格會被移除，無法復原；他留下的任務與留言會保留。`)) return;
+    if (await call(`/api/admin/users/${u.id}`, "DELETE")) router.refresh();
+  };
+
+  const runImport = async (dryRun: boolean) => {
+    const r = await call("/api/admin/users/import", "POST", { csv, dryRun });
+    if (r) {
+      setImp(r);
+      if (!dryRun) {
+        setCsv("");
+        router.refresh();
+      }
+    }
+  };
+
   const copy = async () => {
     if (!issued) return;
     try {
@@ -96,6 +142,33 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
         </section>
       )}
 
+      <section className="space-y-3 rounded-lg border bg-white p-4" aria-label="新增使用者">
+        <h2 className="font-semibold">新增使用者</h2>
+        <form onSubmit={addUser} className="flex flex-wrap items-end gap-3 text-sm">
+          <label className="space-y-1">
+            <span className="block text-slate-500">姓名</span>
+            <input name="name" required maxLength={100} aria-label="新帳號名稱" className={`${field} w-36`} />
+          </label>
+          <label className="min-w-48 flex-1 space-y-1">
+            <span className="block text-slate-500">Email</span>
+            <input name="email" type="email" required aria-label="新帳號信箱" className={`${field} w-full`} />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-slate-500">角色</span>
+            <select name="role" aria-label="新使用者角色" defaultValue="user" className={field}>
+              <option value="user">使用者</option>
+              <option value="admin">管理者</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-slate-500">初始密碼（可不填）</span>
+            <input name="password" type="password" minLength={8} autoComplete="new-password" aria-label="新使用者初始密碼" className={`${field} w-40`} />
+          </label>
+          <button disabled={busy} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">新增</button>
+        </form>
+        <p className="text-xs text-slate-500">沒填密碼的話，新增後在列表按「產生重設連結」傳給對方設定密碼。</p>
+      </section>
+
       <section className="space-y-3 rounded-lg border bg-white p-4" aria-label="邀請新使用者">
         <h2 className="font-semibold">邀請新使用者</h2>
         <form onSubmit={invite} className="flex flex-wrap items-end gap-3 text-sm">
@@ -124,17 +197,60 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
         </label>
       </section>
 
+      <section className="space-y-3 rounded-lg border bg-white p-4" aria-label="匯入匯出">
+        <h2 className="font-semibold">匯入／匯出使用者清單（CSV）</h2>
+        <a href="/api/admin/users/export" download className="inline-block rounded border px-3 py-1.5 text-sm hover:bg-slate-50">⬇️ 匯出使用者清單</a>
+        <p className="text-xs text-slate-500">
+          匯入欄位：姓名、Email（必填）、角色（管理者／使用者，可不填）。Email 已存在就更新姓名與角色，不存在就新增（沒有密碼，之後按「產生重設連結」交給對方）。不會刪除任何人。匯出檔可直接改完再匯入。
+        </p>
+        <input type="file" accept=".csv,.txt" aria-label="選擇使用者 CSV 檔" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} className="block text-sm" />
+        <textarea aria-label="使用者 CSV 內容" value={csv} onChange={(e) => setCsv(e.target.value)} rows={5} placeholder={"姓名,Email,角色\n王小明,ming@example.com,使用者"} className="w-full rounded border px-2 py-1 font-mono text-sm" />
+        <div className="flex gap-2">
+          <button type="button" disabled={busy || !csv.trim()} onClick={() => runImport(true)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">預覽</button>
+          <button type="button" disabled={busy || !csv.trim()} onClick={() => runImport(false)} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">匯入</button>
+        </div>
+        {imp && (
+          <div role="status" data-testid="user-import-result" className="text-sm">
+            {imp.dryRun ? "預覽：" : "已匯入："}新增 {imp.created}、更新 {imp.updated}、略過 {imp.errors.length}
+            {imp.errors.length > 0 && <ul className="mt-1 list-disc pl-5 text-red-700">{imp.errors.map((e, i) => <li key={i}>第 {e.row} 列：{e.message}</li>)}</ul>}
+          </div>
+        )}
+      </section>
+
       <section className="space-y-3 rounded-lg border bg-white p-4" aria-label="使用者列表">
         <h2 className="font-semibold">所有使用者（{users.length}）</h2>
         <ul className="divide-y text-sm">
           {users.map((u) => (
             <li key={u.id} data-testid="user" className="flex flex-wrap items-center gap-3 py-2">
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">
-                  {u.name} {u.admin && <span className="rounded bg-slate-100 px-1.5 text-xs font-normal text-slate-600">管理者</span>}
+              {editing === u.id ? (
+                <form onSubmit={(e) => saveEdit(e, u)} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                  <input name="name" required maxLength={100} defaultValue={u.name} aria-label={`${u.name} 的名稱`} className={`${field} w-36`} />
+                  <input name="email" type="email" required defaultValue={u.email} aria-label={`${u.name} 的信箱`} className={`${field} min-w-48 flex-1`} />
+                  <button disabled={busy} className="rounded bg-slate-900 px-3 py-1.5 text-xs text-white disabled:opacity-50">儲存</button>
+                  <button type="button" onClick={() => setEditing(null)} className="text-xs text-slate-500 hover:text-slate-900">取消</button>
+                </form>
+              ) : (
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">
+                    {u.name} {u.me && <span className="text-xs font-normal text-slate-500">（你）</span>}
+                  </div>
+                  <div className="truncate text-xs text-slate-500" title={u.email}>{u.email}</div>
                 </div>
-                <div className="truncate text-xs text-slate-500" title={u.email}>{u.email}</div>
-              </div>
+              )}
+              <select
+                value={u.admin ? "admin" : "user"}
+                onChange={(e) => setRole(u, e.target.value as "admin" | "user")}
+                disabled={busy || u.me}
+                title={u.me ? "不能變更自己的角色" : "設定角色"}
+                aria-label={`${u.name} 的角色`}
+                className="rounded border bg-white px-2 py-1 text-xs disabled:opacity-60"
+              >
+                <option value="user">使用者</option>
+                <option value="admin">管理者</option>
+              </select>
+              {editing !== u.id && (
+                <button onClick={() => setEditing(u.id)} disabled={busy} aria-label={`編輯 ${u.name}`} className="whitespace-nowrap rounded border px-3 py-1 text-xs hover:bg-slate-50 disabled:opacity-50">編輯</button>
+              )}
               <button
                 onClick={() => reset(u)}
                 disabled={busy}
@@ -143,6 +259,9 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
               >
                 產生重設連結
               </button>
+              {!u.me && (
+                <button onClick={() => remove(u)} disabled={busy} aria-label={`刪除 ${u.name}`} className="whitespace-nowrap rounded border border-red-300 px-3 py-1 text-xs text-red-700 hover:bg-red-50 disabled:opacity-50">刪除</button>
+              )}
             </li>
           ))}
         </ul>
