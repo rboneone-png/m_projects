@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+type Candidate = { id: string; name: string; email: string; jobFunction: string };
 type Member = { id: string; name: string; email: string; role: string; lastSeen?: string | null; open?: number };
 
 /** 「最後上線」文字：從沒上線、剛剛、N 分鐘／小時／天前 */
@@ -21,11 +22,13 @@ export default function Members({
   members,
   canManage,
   currentUserId,
+  candidates = [],
 }: {
   projectId: string;
   members: Member[];
   canManage: boolean;
   currentUserId: string;
+  candidates?: Candidate[];
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -81,14 +84,20 @@ export default function Members({
             if (await call("POST", { email, role })) setEmail("");
           }}
         >
-          <input
-            type="email"
+          <select
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="成員 Email（需已註冊）"
-            className="min-w-0 flex-1 rounded border px-3 py-2 text-sm"
-          />
+            aria-label="選擇要加入的成員"
+            className="min-w-0 flex-1 rounded border bg-white px-3 py-2 text-sm"
+          >
+            <option value="">{candidates.length ? "選擇成員…" : "沒有可加入的使用者"}</option>
+            {candidates.map((c) => (
+              <option key={c.id} value={c.email}>
+                {c.name}{c.jobFunction ? `（${c.jobFunction}）` : ""} · {c.email}
+              </option>
+            ))}
+          </select>
           <select value={role} onChange={(e) => setRole(e.target.value)} className="rounded border px-2 text-sm">
             <option value="editor">編輯者</option>
             <option value="viewer">檢視者</option>
