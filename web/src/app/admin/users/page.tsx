@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { isAdmin } from "@/lib/admin";
+import { adminIds, isAdmin } from "@/lib/admin";
 import { isRegistrationOpen } from "@/lib/registration";
 import AdminNav from "@/components/AdminNav";
 import AdminUsers from "@/components/AdminUsers";
@@ -21,7 +21,8 @@ export default async function AdminUsersPage() {
     }),
     isRegistrationOpen(),
   ]);
-  const rows = await Promise.all(users.map(async (u) => ({ id: u.id, name: u.name, email: u.email, admin: await isAdmin(u), me: u.id === user.id })));
+  const admins = new Set(await adminIds());
+  const rows = users.map((u) => ({ id: u.id, name: u.name, email: u.email, admin: admins.has(u.id), me: u.id === user.id }));
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
