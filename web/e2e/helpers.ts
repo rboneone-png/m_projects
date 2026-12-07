@@ -25,6 +25,16 @@ export async function createUser(opts: { role?: "owner" | "editor" | "viewer"; n
   return { ...user, password };
 }
 
+/** 全站管理者（與 playwright.config.ts 的 ADMIN_EMAILS 相同）；第一次呼叫時建立 */
+export async function adminCookie() {
+  const ADMIN = "admin-e2e@example.com";
+  if (!(await db.user.findUnique({ where: { email: ADMIN } }))) {
+    const c = await createUser({ name: "站長" });
+    await db.user.update({ where: { id: c.id }, data: { email: ADMIN } });
+  }
+  return loginCookie(ADMIN);
+}
+
 export async function seedProjectId() {
   return (await db.project.findFirstOrThrow({ where: { name: "官網改版" } })).id;
 }

@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { PermissionError } from "@/lib/permissions";
+import { requireMechProject } from "@/lib/mech/access";
 import { withMech } from "@/lib/mech/api";
 import { addMechLog, mechToday } from "@/lib/mech/service";
 import { CHANGE_CHECKS, CHANGE_TYPES } from "@/lib/mech/defaults";
@@ -23,6 +24,7 @@ export const PATCH = withMech<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
   const cur = await db.mechChange.findUnique({ where: { id } });
   if (!cur) throw new PermissionError("找不到這張變更單", 404);
+  await requireMechProject(user, cur.projectId);
   const { ck, ...rest } = Patch.parse(await readJson(req));
   const data: Record<string, unknown> = { ...rest };
   if (ck) data.ck = JSON.stringify(ck);
@@ -36,6 +38,7 @@ export const DELETE = withMech<Ctx>(async (user, _req, { params }) => {
   const { id } = await params;
   const cur = await db.mechChange.findUnique({ where: { id } });
   if (!cur) throw new PermissionError("找不到這張變更單", 404);
+  await requireMechProject(user, cur.projectId);
   await db.mechChange.delete({ where: { id } });
   await addMechLog(cur.projectId, `刪除變更申請 ${cur.no}`, user.name);
   return NextResponse.json({ ok: true });

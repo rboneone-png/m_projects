@@ -32,13 +32,14 @@ function parseSigners(json: string): string[] {
 }
 
 /** 依等級複製模板成專案自己的檢核項目；已完成關卡之前的項目一律視為未做（新專案從第一個有項目的關卡開始） */
-export async function createMechProject(input: { code: string; name: string; grade: string; pm: string; owner: string; start: string; due: string }, userName: string) {
+export async function createMechProject(input: { code: string; name: string; grade: string; pm: string; owner: string; start: string; due: string }, userName: string, createdById?: string) {
   await ensureMechSeeded();
   const tpl = await db.mechTemplate.findMany({ where: { grades: { contains: input.grade } }, orderBy: { order: "asc" } });
   const first = tpl.length ? Math.min(...tpl.map((t) => t.stage)) : 0;
   return db.mechProject.create({
     data: {
       ...input,
+      createdById: createdById ?? null,
       stage: first,
       checks: { create: tpl.map((t, order) => ({ stage: t.stage, grp: t.grp, text: t.text, dept: t.dept, req: t.req, order })) },
       logs: { create: { text: "建立專案", userName } },

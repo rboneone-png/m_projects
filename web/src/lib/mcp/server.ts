@@ -14,6 +14,7 @@ import { loadStages } from "@/lib/mech/data";
 import { loadSettings } from "@/lib/mech/settings";
 import { light, remainText, parseSign, missingSigners } from "@/lib/mech/gate";
 import { mechToday } from "@/lib/mech/service";
+import { mechScope } from "@/lib/mech/access";
 
 /**
  * MCP server：讓 Claude Desktop、Claude Code 等支援 MCP 的 AI 工具，用「個人存取金鑰」查詢與操作專案。
@@ -157,7 +158,7 @@ export function buildMcpServer({ user, scope }: Ctx) {
           loadStages(),
           loadSettings(),
           db.mechProject.findMany({
-            where: { ...(status ? { status } : {}), ...(grade ? { grade } : {}) },
+            where: { AND: [status ? { status } : {}, grade ? { grade } : {}, await mechScope(user)] }, // 管理者看全部，其他人只有和自己有關的專案
             include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } } },
             orderBy: { createdAt: "asc" },
           }),
@@ -182,7 +183,7 @@ export function buildMcpServer({ user, scope }: Ctx) {
     ({ codeOrId }) =>
       guarded(async () => {
         const p = await db.mechProject.findFirst({
-          where: { OR: [{ id: codeOrId }, { code: codeOrId }] },
+          where: { AND: [{ OR: [{ id: codeOrId }, { code: codeOrId }] }, await mechScope(user)] },
           include: { checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 10 }, changes: { orderBy: { date: "desc" } } },
         });
         if (!p) throw new PermissionError("找不到機構件專案");
@@ -206,7 +207,7 @@ export function buildMcpServer({ user, scope }: Ctx) {
     { description: "機構件變更申請單；可用 status（待核准／已核准／退回）篩選", inputSchema: { status: z.enum(["待核准", "已核准", "退回"]).optional() }, annotations: READ },
     ({ status }) =>
       guarded(async () => {
-        const rows = await db.mechChange.findMany({ where: status ? { status } : {}, include: { project: { select: { code: true, name: true } } }, orderBy: { date: "desc" }, take: 200 });
+        const rows = await db.mechChange.findMany({ where: { ...(status ? { status } : {}), project: await mechScope(user) }, include: { project: { select: { code: true, name: true } } }, orderBy: { date: "desc" }, take: 200 });
         return rows.map((c) => ({ no: c.no, project: `${c.project.code} ${c.project.name}`, date: c.date, by: c.by, type: c.ctype, content: c.content, reason: c.reason, days: c.days, cost: c.cost, remold: c.remold, status: c.status, approver: c.approver }));
       }),
   );

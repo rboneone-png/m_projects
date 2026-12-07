@@ -4,6 +4,7 @@ import { isAdmin } from "@/lib/admin";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { mechScope } from "@/lib/mech/access";
 import { loadStages } from "@/lib/mech/data";
 import { light, parseSign, remainText } from "@/lib/mech/gate";
 import { mechToday, loadUserNames } from "@/lib/mech/service";
@@ -15,10 +16,11 @@ export const metadata = { title: "機構件專案 · M Projects" };
 
 export default async function MechProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const scope = await mechScope((await getCurrentUser())!);
   const [stages, p, names] = await Promise.all([
     loadStages(),
-    db.mechProject.findUnique({ where: { id }, include: { tasks: { orderBy: { order: "asc" } }, changes: { orderBy: { no: "asc" } }, checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 200 } } }),
-    db.mechProject.findMany({ select: { id: true, code: true, pm: true, owner: true }, orderBy: { code: "asc" } }),
+    db.mechProject.findFirst({ where: { AND: [{ id }, scope] }, include: { tasks: { orderBy: { order: "asc" } }, changes: { orderBy: { no: "asc" } }, checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 200 } } }),
+    db.mechProject.findMany({ where: scope, select: { id: true, code: true, pm: true, owner: true }, orderBy: { code: "asc" } }),
   ]);
   if (!p) notFound();
   const cfg = await loadSettings();

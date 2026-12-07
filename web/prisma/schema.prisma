@@ -572,6 +572,8 @@ model MechProject {
   changes   MechChange[]
   tasks     MechTask[]
   plan      String      @default("{}") // JSON：各關卡計畫起迄 { "<stage>": { s, e } }
+  // 建立者（使用者 id）：非管理者只看得到和自己有關（PM、負責人或自己建立）的專案
+  createdById String?
 }
 
 model MechCheck {

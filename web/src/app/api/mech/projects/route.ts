@@ -25,6 +25,6 @@ export const POST = withMech(async (user, req) => {
   if (await db.mechProject.findUnique({ where: { code: finalCode }, select: { id: true } })) {
     return NextResponse.json({ error: "這個專案編號已存在，請換一個" }, { status: 409 });
   }
-  const p = await createMechProject({ code: finalCode, ...rest }, user.name);
+  const p = await createMechProject({ code: finalCode, ...rest }, user.name, user.id);
   return NextResponse.json({ id: p.id, code: p.code }, { status: 201 });
 });

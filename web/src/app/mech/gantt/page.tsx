@@ -1,3 +1,5 @@
+import { getCurrentUser } from "@/lib/auth";
+import { mechScope } from "@/lib/mech/access";
 import { loadSettings } from "@/lib/mech/settings";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
@@ -9,9 +11,11 @@ import MechGantt, { type GanttProject } from "@/components/mech/MechGantt";
 export const metadata = { title: "甘特圖 · 機構件" };
 
 export default async function GanttPage() {
+  const scope = await mechScope((await getCurrentUser())!);
   const [stages, rows] = await Promise.all([
     loadStages(),
     db.mechProject.findMany({
+      where: scope,
       include: { tasks: { orderBy: { order: "asc" } }, changes: { select: { no: true, date: true, content: true, days: true } }, checks: { select: { stage: true, req: true, done: true } } },
       orderBy: { code: "asc" },
     }),

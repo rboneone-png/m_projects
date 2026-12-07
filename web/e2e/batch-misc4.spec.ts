@@ -57,9 +57,9 @@ test("工具頁：關鍵字搜尋", async ({ page }) => {
 });
 
 test("機構件：變更單篩選、人力負荷 CSV、總覽等級案數與逾期最久", async ({ page }) => {
-  const u = await createUser({ name: "機構人" });
+  const u = await createUser({ name: `機構人${R}` });
   const cookie = await loginCookie(u.email);
-  const mk = (name: string, due: string, grade = "B") => api("POST", "/api/mech/projects", { cookie, body: { name: `${name}${R}`, grade, pm: `PM${R}`, owner: `PM${R}`, due } });
+  const mk = (name: string, due: string, grade = "B") => api("POST", "/api/mech/projects", { cookie, body: { name: `${name}${R}`, grade, pm: u.name, owner: u.name, due } });
   const a = await mk("逾期案", "2019-01-01", "A");
   const b = await mk("正常案", "2099-01-01");
   const base = { by: "甲", ctype: "設計", reason: "r", days: 1, cost: 1, remold: "否" };
@@ -85,7 +85,7 @@ test("機構件：變更單篩選、人力負荷 CSV、總覽等級案數與逾�
   expect(dl.suggestedFilename()).toBe("mech-workload.csv");
   const csv = await readFile((await dl.path())!, "utf8");
   expect(csv).toContain("人員");
-  expect(csv).toContain(`PM${R}`);
+  expect(csv).toContain(`機構人${R}`);
 
   await page.goto("/mech/overview");
   await expect(page.getByTestId("grade-counts")).toContainText("A 級");

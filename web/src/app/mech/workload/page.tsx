@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { mechScope } from "@/lib/mech/access";
 import { isAdmin } from "@/lib/admin";
 import { loadSettings } from "@/lib/mech/settings";
 import { mechToday } from "@/lib/mech/service";
@@ -10,15 +11,17 @@ export const metadata = { title: "人力負荷 · 機構件" };
 
 export default async function WorkloadPage() {
   // 人員＝「管理 → 使用者」的使用者（職能顯示在原本「部門」欄）；案子上還不是使用者的舊名字也列出，負荷才不會被漏掉
-  const [users, projects, cfg, admin] = await Promise.all([
-    db.user.findMany({ select: { id: true, name: true, jobFunction: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
-    db.mechProject.findMany({ where: { status: { in: ["進行中", "等待外部"] } }, select: { pm: true, owner: true, due: true, status: true } }),
+  const me = (await getCurrentUser())!;
+  const admin = await isAdmin(me);
+  // 非管理者只看得到自己的負荷（只算和自己有關的專案）；管理者看全部人
+  const [users, projects, cfg] = await Promise.all([
+    db.user.findMany({ where: admin ? {} : { id: me.id }, select: { id: true, name: true, jobFunction: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+    db.mechProject.findMany({ where: { AND: [{ status: { in: ["進行中", "等待外部"] } }, await mechScope(me)] }, select: { pm: true, owner: true, due: true, status: true } }),
     loadSettings(),
-    getCurrentUser().then((u) => (u ? isAdmin(u) : false)),
   ]);
   const today = mechToday();
   const known = new Set(users.map((u) => u.name));
-  const legacy = [...new Set(projects.flatMap((p) => [p.pm, p.owner]).filter((n) => n && !known.has(n)))];
+  const legacy = !admin ? [] : [...new Set(projects.flatMap((p) => [p.pm, p.owner]).filter((n) => n && !known.has(n)))];
   const people = [
     ...users.map((u) => ({ id: u.id, name: u.name, dept: u.jobFunction, legacy: false })),
     ...legacy.map((n) => ({ id: `legacy:${n}`, name: n, dept: "", legacy: true })),

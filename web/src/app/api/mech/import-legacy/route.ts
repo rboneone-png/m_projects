@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { withMech } from "@/lib/mech/api";
+import { requireAdmin } from "@/lib/admin";
 import { createMechProject, loadStages, nextMechCode } from "@/lib/mech/data";
 import { parseLegacy } from "@/lib/mech/legacy";
 
@@ -10,6 +11,7 @@ const Body = z.object({ data: z.unknown(), dryRun: z.boolean().default(false) })
 
 // 匯入原成品的備份 JSON：專案編號／變更單號已存在的一律略過（不覆蓋）
 export const POST = withMech(async (user, req) => {
+  await requireAdmin(user); // 匯入會新增或覆蓋任何專案，只有管理者能做
   const { data, dryRun } = Body.parse(await readJson(req));
   const stages = await loadStages();
   const parsed = parseLegacy(data, stages.length);

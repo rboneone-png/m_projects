@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie } from "./helpers";
+import { APP, adminCookie, api, createUser, db, loginCookie } from "./helpers";
 import { addDays, autoPlan, cascade, cascadeStages, diffDays, effectivePre, findCycle } from "../src/lib/mech/plan";
 
 test("排程純函式：日期運算、順延、循環偵測、自動排程", () => {
@@ -64,7 +64,8 @@ test("API：工作項目整份儲存（驗證、前置循環、結束早於開�
 
 test("瀏覽器：甘特圖展開、拖曳色條存回日期；人力負荷顯示超載；專案詳情可新增工作項目與自動排程", async ({ page }) => {
   const s = await setup({ name: `甘特案${R}` });
-  await page.context().addCookies([{ name: "session", value: s.cookie.split("=")[1], url: APP }]);
+  // 以管理者身分看（人力負荷與依人員篩選的甘特圖要看到「阿明」這個非使用者姓名）
+  await page.context().addCookies([{ name: "session", value: (await adminCookie()).split("=")[1], url: APP }]);
 
   // 專案詳情：自動排程 + 新增工作項目
   await page.goto(`/mech/${s.pid}`);

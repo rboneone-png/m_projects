@@ -80,8 +80,10 @@ test("設定頁：管理者可修改參數；一般人只能看（欄位停用�
 
 test("匯入匯出：匯出 CSV、預覽不寫入、匯入新增與更新", async () => {
   const u = await createUser({ name: "一般人" });
-  const cookie = await loginCookie(u.email);
+  const plain = await loginCookie(u.email);
+  const cookie = await adminCookie(); // 匯入只有管理者能做
   const code = `IMP-${R}`;
+  expect((await api("POST", "/api/mech/import", { cookie: plain, body: { csv: "專案編號,專案名稱\nX,y", dryRun: true } })).status).toBe(404);
   const csv = `專案編號,專案名稱,等級,階段,狀態,PM,負責人,開始日,預計完成日,備註\n${code},匯入案${R},A,,暫停,小王,小李,2026/1/2,2026-03-04,備註一\n,自動編號${R},C,,,,,,,`;
   const dry = await api("POST", "/api/mech/import", { cookie, body: { csv, dryRun: true } });
   expect(dry.body).toMatchObject({ created: 2, updated: 0, dryRun: true });

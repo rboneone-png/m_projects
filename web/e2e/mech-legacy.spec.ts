@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, createUser, db, loginCookie } from "./helpers";
+import { adminCookie, api, db } from "./helpers";
 import { parseLegacy } from "../src/lib/mech/legacy";
 
 const R = Math.random().toString(36).slice(2, 8);
@@ -28,8 +28,7 @@ test("純函式：舊版 6 階段對應、壞資料處理", () => {
 });
 
 test("匯入原看板備份：逐項還原、略過已存在、變更單綁專案", async () => {
-  const u = await createUser({ name: "匯入者" });
-  const cookie = await loginCookie(u.email);
+  const cookie = await adminCookie(); // 匯入只有管理者能做
   const code = `L-${R}`;
   expect((await api("POST", "/api/mech/import-legacy", { body: { data: backup(code) } })).status).toBe(401);
   const dry = await api("POST", "/api/mech/import-legacy", { cookie, body: { data: backup(code), dryRun: true } });
@@ -52,8 +51,7 @@ test("匯入原看板備份：逐項還原、略過已存在、變更單綁專�
 });
 
 test("匯入舊單機格式（無 tplV）：依模板套檢核，已過關卡視為完成", async () => {
-  const u = await createUser({ name: "匯入者" });
-  const cookie = await loginCookie(u.email);
+  const cookie = await adminCookie(); // 匯入只有管理者能做
   const code = `O-${R}`;
   const r = await api("POST", "/api/mech/import-legacy", { cookie, body: { data: { projects: [{ id: code, name: `單機${R}`, grade: "B", stage: 4, status: "進行中" }] } } });
   expect(r.body.projects).toBe(1);
