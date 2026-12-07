@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-type Row = { id: string; name: string; email: string; admin: boolean; me: boolean };
+type Row = { id: string; name: string; email: string; jobFunction: string; admin: boolean; me: boolean };
 type Issued = { link: string; expiresAt: string; name: string; email: string; kind: "invite" | "reset" };
 
 const fmt = (iso: string) =>
@@ -69,7 +69,7 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
     const form = e.currentTarget;
     const d = new FormData(form);
     const password = String(d.get("password") ?? "");
-    const r = await call("/api/admin/users", "POST", { name: d.get("name"), email: d.get("email"), role: d.get("role"), ...(password ? { password } : {}) });
+    const r = await call("/api/admin/users", "POST", { name: d.get("name"), email: d.get("email"), role: d.get("role"), jobFunction: d.get("jobFunction"), ...(password ? { password } : {}) });
     if (r) {
       form.reset();
       router.refresh();
@@ -83,7 +83,7 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
   const saveEdit = async (e: React.FormEvent<HTMLFormElement>, u: Row) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
-    if (await call(`/api/admin/users/${u.id}`, "PATCH", { name: d.get("name"), email: d.get("email") })) {
+    if (await call(`/api/admin/users/${u.id}`, "PATCH", { name: d.get("name"), email: d.get("email"), jobFunction: d.get("jobFunction") })) {
       setEditing(null);
       router.refresh();
     }
@@ -116,8 +116,10 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
   };
 
   const field = "rounded border bg-white px-3 py-2 text-sm";
+  const jobs = [...new Set(users.map((u) => u.jobFunction).filter(Boolean))].sort();
   return (
     <div className="space-y-4">
+      <datalist id="job-options">{jobs.map((j) => <option key={j} value={j} />)}</datalist>
       <h1 className="text-2xl font-bold">👥 使用者與邀請</h1>
       <p className="text-sm text-slate-500">
         新使用者由你邀請：產生一條一次性連結，用 LINE 等方式傳給對方，對方點開後設定密碼就能使用。不需要寄信。
@@ -161,6 +163,10 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
             </select>
           </label>
           <label className="space-y-1">
+            <span className="block text-slate-500">職能（可不填）</span>
+            <input name="jobFunction" list="job-options" maxLength={40} aria-label="新帳號職能" className={`${field} w-36`} />
+          </label>
+          <label className="space-y-1">
             <span className="block text-slate-500">初始密碼（可不填）</span>
             <input name="password" type="password" minLength={8} autoComplete="new-password" aria-label="新使用者初始密碼" className={`${field} w-40`} />
           </label>
@@ -201,10 +207,10 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
         <h2 className="font-semibold">匯入／匯出使用者清單（CSV）</h2>
         <a href="/api/admin/users/export" download className="inline-block rounded border px-3 py-1.5 text-sm hover:bg-slate-50">⬇️ 匯出使用者清單</a>
         <p className="text-xs text-slate-500">
-          匯入欄位：姓名、Email（必填）、角色（管理者／使用者，可不填）。Email 已存在就更新姓名與角色，不存在就新增（沒有密碼，之後按「產生重設連結」交給對方）。不會刪除任何人。匯出檔可直接改完再匯入。
+          匯入欄位：姓名、Email（必填）、角色（管理者／使用者）、職能（可不填；有這一欄但留空會清除該人的職能）。Email 已存在就更新姓名與角色，不存在就新增（沒有密碼，之後按「產生重設連結」交給對方）。不會刪除任何人。匯出檔可直接改完再匯入。
         </p>
         <input type="file" accept=".csv,.txt" aria-label="選擇使用者 CSV 檔" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} className="block text-sm" />
-        <textarea aria-label="使用者 CSV 內容" value={csv} onChange={(e) => setCsv(e.target.value)} rows={5} placeholder={"姓名,Email,角色\n王小明,ming@example.com,使用者"} className="w-full rounded border px-2 py-1 font-mono text-sm" />
+        <textarea aria-label="使用者 CSV 內容" value={csv} onChange={(e) => setCsv(e.target.value)} rows={5} placeholder={"姓名,Email,角色,職能\n王小明,ming@example.com,使用者,機構設計"} className="w-full rounded border px-2 py-1 font-mono text-sm" />
         <div className="flex gap-2">
           <button type="button" disabled={busy || !csv.trim()} onClick={() => runImport(true)} className="rounded border px-3 py-1.5 text-sm disabled:opacity-50">預覽</button>
           <button type="button" disabled={busy || !csv.trim()} onClick={() => runImport(false)} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">匯入</button>
@@ -226,6 +232,7 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
                 <form onSubmit={(e) => saveEdit(e, u)} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
                   <input name="name" required maxLength={100} defaultValue={u.name} aria-label={`${u.name} 的名稱`} className={`${field} w-36`} />
                   <input name="email" type="email" required defaultValue={u.email} aria-label={`${u.name} 的信箱`} className={`${field} min-w-48 flex-1`} />
+                  <input name="jobFunction" list="job-options" maxLength={40} defaultValue={u.jobFunction} placeholder="職能" aria-label={`${u.name} 的職能`} className={`${field} w-32`} />
                   <button disabled={busy} className="rounded bg-slate-900 px-3 py-1.5 text-xs text-white disabled:opacity-50">儲存</button>
                   <button type="button" onClick={() => setEditing(null)} className="text-xs text-slate-500 hover:text-slate-900">取消</button>
                 </form>
@@ -233,6 +240,7 @@ export default function AdminUsers({ users, registrationOpen }: { users: Row[]; 
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">
                     {u.name} {u.me && <span className="text-xs font-normal text-slate-500">（你）</span>}
+                    {u.jobFunction && <span data-testid="job" className="ml-1 rounded bg-blue-50 px-1.5 text-xs font-normal text-blue-700">{u.jobFunction}</span>}
                   </div>
                   <div className="truncate text-xs text-slate-500" title={u.email}>{u.email}</div>
                 </div>

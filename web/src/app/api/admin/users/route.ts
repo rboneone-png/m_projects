@@ -8,6 +8,7 @@ const Body = z
     name: z.string().trim().min(1, "請填寫姓名").max(100, "姓名最多 100 字"),
     email: z.string().trim().toLowerCase().max(254).regex(/^\S+@\S+\.\S+$/, "請填寫有效的 Email"),
     role: z.enum(["admin", "user"]).default("user"),
+    jobFunction: z.string().trim().max(40, "職能最多 40 字").optional(),
     password: z.string().min(8, "密碼至少 8 個字").max(200, "密碼太長").optional(),
   })
   .strict();

@@ -16,13 +16,13 @@ export default async function AdminUsersPage() {
 
   const [users, registrationOpen] = await Promise.all([
     db.user.findMany({
-      select: { id: true, name: true, email: true, createdAt: true },
+      select: { id: true, name: true, email: true, jobFunction: true, createdAt: true },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }),
     isRegistrationOpen(),
   ]);
   const admins = new Set(await adminIds());
-  const rows = users.map((u) => ({ id: u.id, name: u.name, email: u.email, admin: admins.has(u.id), me: u.id === user.id }));
+  const rows = users.map((u) => ({ id: u.id, name: u.name, email: u.email, jobFunction: u.jobFunction, admin: admins.has(u.id), me: u.id === user.id }));
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">

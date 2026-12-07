@@ -35,17 +35,19 @@ async function assertKeepsAnAdmin(targetId: string, nextRole: SiteRole | "delete
     throw new AdminUserError("網站至少要保留一位管理者", 409);
 }
 
-export async function createUserByAdmin(input: { name: string; email: string; role: SiteRole; password?: string }) {
+export const JOB_MAX = 40;
+
+export async function createUserByAdmin(input: { name: string; email: string; role: SiteRole; jobFunction?: string; password?: string }) {
   if (await db.user.findUnique({ where: { email: input.email }, select: { id: true } }))
     throw new AdminUserError("這個 Email 已經有帳號了", 409);
   const user = await db.user.create({
-    data: { name: input.name, email: input.email, role: input.role, passwordHash: input.password ? await hashPassword(input.password) : null },
-    select: { id: true, name: true, email: true, role: true },
+    data: { name: input.name, email: input.email, role: input.role, jobFunction: input.jobFunction ?? "", passwordHash: input.password ? await hashPassword(input.password) : null },
+    select: { id: true, name: true, email: true, role: true, jobFunction: true },
   });
   return user;
 }
 
-export async function updateUserByAdmin(actorId: string, id: string, patch: { name?: string; email?: string; role?: SiteRole }) {
+export async function updateUserByAdmin(actorId: string, id: string, patch: { name?: string; email?: string; role?: SiteRole; jobFunction?: string }) {
   const target = await db.user.findUnique({ where: { id }, select: { id: true } });
   if (!target) throw new AdminUserError("找不到使用者", 404);
   if (patch.role) {
@@ -56,7 +58,7 @@ export async function updateUserByAdmin(actorId: string, id: string, patch: { na
     const dup = await db.user.findUnique({ where: { email: patch.email }, select: { id: true } });
     if (dup && dup.id !== id) throw new AdminUserError("這個 Email 已經被別人使用", 409);
   }
-  return db.user.update({ where: { id }, data: patch, select: { id: true, name: true, email: true, role: true } });
+  return db.user.update({ where: { id }, data: patch, select: { id: true, name: true, email: true, role: true, jobFunction: true } });
 }
 
 export async function deleteUserByAdmin(actorId: string, id: string) {
@@ -71,7 +73,7 @@ export async function deleteUserByAdmin(actorId: string, id: string) {
   await db.user.delete({ where: { id } }); // 工作階段、成員資格、通知等跟著刪；他留下的任務／留言保留，作者顯示為「已刪除的使用者」
 }
 
-export const USER_CSV_HEADERS = ["姓名", "Email", "角色", "建立時間"];
+export const USER_CSV_HEADERS = ["姓名", "Email", "角色", "職能", "建立時間"];
 export const IMPORT_USER_LIMIT = 500;
 
 export type UserImportResult = { created: number; updated: number; errors: { row: number; message: string }[]; dryRun: boolean };
@@ -86,6 +88,7 @@ export async function importUsers(actorId: string, csv: string, dryRun: boolean)
   const iName = col(["姓名", "名稱", "name"]);
   const iMail = col(["email", "e-mail", "電子郵件", "信箱"]);
   const iRole = col(["角色", "權限", "role"]);
+  const iJob = col(["職能", "職務", "job", "jobfunction"]);
   if (iName < 0 || iMail < 0) throw new AdminUserError("標題列要有「姓名」與「Email」欄");
 
   const users = await db.user.findMany({ select: { id: true, email: true, role: true } });
@@ -101,6 +104,8 @@ export async function importUsers(actorId: string, csv: string, dryRun: boolean)
     const name = (r[iName] ?? "").trim();
     const email = (r[iMail] ?? "").trim().toLowerCase();
     const role = iRole >= 0 ? parseRoleText(r[iRole] ?? "") : undefined;
+    const job = iJob >= 0 ? (r[iJob] ?? "").trim() : undefined; // 欄位有但空白＝清除職能；沒有這欄＝不動
+    if (job !== undefined && job.length > JOB_MAX) { err(`職能最多 ${JOB_MAX} 字`); continue; }
     if (!name || name.length > 100) { err("姓名要 1～100 字"); continue; }
     if (!EMAIL_RE.test(email) || email.length > 254) { err("Email 格式不正確"); continue; }
     if (role === null) { err("角色只能是「管理者」或「使用者」"); continue; }
@@ -108,7 +113,7 @@ export async function importUsers(actorId: string, csv: string, dryRun: boolean)
     seen.add(email);
     const ex = byEmail.get(email);
     if (!ex) {
-      if (!dryRun) await db.user.create({ data: { name, email, role: role ?? "user" } });
+      if (!dryRun) await db.user.create({ data: { name, email, role: role ?? "user", jobFunction: job ?? "" } });
       res.created++;
       continue;
     }
@@ -117,7 +122,7 @@ export async function importUsers(actorId: string, csv: string, dryRun: boolean)
       if (ex.id === actorId) { err("不能把自己降為使用者"); continue; }
       if ([...admins].filter((a) => a !== ex.id).length === 0) { err("網站至少要保留一位管理者"); continue; }
     }
-    if (!dryRun) await db.user.update({ where: { id: ex.id }, data: { name, ...(role ? { role } : {}) } });
+    if (!dryRun) await db.user.update({ where: { id: ex.id }, data: { name, ...(role ? { role } : {}), ...(job !== undefined ? { jobFunction: job } : {}) } });
     if (role === "admin") admins.add(ex.id);
     else if (role === "user") admins.delete(ex.id);
     res.updated++;

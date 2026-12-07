@@ -9,6 +9,7 @@ const Patch = z
     name: z.string().trim().min(1, "請填寫姓名").max(100, "姓名最多 100 字").optional(),
     email: z.string().trim().toLowerCase().max(254).regex(/^\S+@\S+\.\S+$/, "請填寫有效的 Email").optional(),
     role: z.enum(["admin", "user"]).optional(),
+    jobFunction: z.string().trim().max(40, "職能最多 40 字").optional(),
   })
   .strict();
 
