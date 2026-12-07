@@ -7,6 +7,7 @@ import { countUnread } from "@/lib/notificationQueries";
 import { countMyOverdue } from "@/lib/myOverdue";
 import { isAdmin } from "@/lib/admin";
 import Shortcuts from "@/components/Shortcuts";
+import SidebarMech from "@/components/SidebarMech";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
 
@@ -32,7 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {(await isAdmin(user)) && (
                 <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
               )}
-              <Link href="/mech" className="whitespace-nowrap text-sm hover:underline">機構件</Link>
+              <SidebarMech />
               <Link href="/tools" className="whitespace-nowrap text-sm hover:underline">工具</Link>
               <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍<span className="hidden md:inline"> 搜尋</span></Link>
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">

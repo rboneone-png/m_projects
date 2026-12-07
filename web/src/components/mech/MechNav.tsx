@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const TABS = [
+export const MECH_TABS = [
   { href: "/mech", label: "看板" },
   { href: "/mech/overview", label: "總覽" },
   { href: "/mech/gantt", label: "甘特圖" },
@@ -12,12 +12,17 @@ const TABS = [
   { href: "/mech/settings", label: "設定" },
 ];
 
+/** 目前網址是否在這個分頁（看板是 /mech 與它底下沒有專屬分頁的路徑，例如案件詳情） */
+export function mechTabActive(pathname: string, href: string) {
+  return href === "/mech" ? pathname === "/mech" || (pathname.startsWith("/mech/") && !MECH_TABS.some((x) => x.href !== "/mech" && pathname.startsWith(x.href))) : pathname.startsWith(href);
+}
+
 export default function MechNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="機構件選單" className="flex flex-wrap gap-1 text-sm print:hidden md:sticky md:top-4 md:w-32 md:shrink-0 md:flex-col md:flex-nowrap">
-      {TABS.map((t) => {
-        const on = t.href === "/mech" ? pathname === "/mech" || pathname.startsWith("/mech/") && !TABS.some((x) => x.href !== "/mech" && pathname.startsWith(x.href)) : pathname.startsWith(t.href);
+    <nav aria-label="機構件選單" className="flex flex-wrap gap-1 text-sm print:hidden md:hidden">
+      {MECH_TABS.map((t) => {
+        const on = mechTabActive(pathname, t.href);
         return (
           <Link key={t.href} href={t.href} aria-current={on ? "page" : undefined} className={`rounded px-3 py-1.5 ${on ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>
             {t.label}
