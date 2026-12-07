@@ -37,7 +37,7 @@ async function setup(extra: object = {}) {
   return { u, cookie, pid: r.body.id as string };
 }
 
-test("API：工作項目整份儲存（驗證、前置循環、結束早於開始）與關卡計畫；人員改名連動、移除改派", async () => {
+test("API：工作項目整份儲存（驗證、前置循環、結束早於開始）與關卡計畫", async () => {
   const s = await setup();
   const putTasks = (tasks: unknown[]) => api("PUT", `/api/mech/projects/${s.pid}/tasks`, { cookie: s.cookie, body: { tasks } });
   const a = { id: `ta${R}`, name: "設計", s: "2027-01-01", e: "2027-01-10", owner: MING, done: false, pre: [] };
@@ -58,19 +58,8 @@ test("API：工作項目整份儲存（驗證、前置循環、結束早於開�
   expect((await putPlan({ 0: { s: "2027-02-01", e: "2027-01-01" } })).status).toBe(400);
   expect((await putPlan({ x: { s: "", e: "" } })).status).toBe(400);
 
-  // 人員：專案建立時自動加入名單；改名連動；移除可改派
-  const ming = await db.mechPerson.findUniqueOrThrow({ where: { name: MING } });
-  const hua = (await api("POST", "/api/mech/people", { cookie: s.cookie, body: { name: `阿華${R}`, dept: "研發" } })).body.id as string;
-  expect((await api("POST", "/api/mech/people", { cookie: s.cookie, body: { name: `阿華${R}` } })).status).toBe(409);
-  expect((await api("PATCH", `/api/mech/people/${ming.id}`, { cookie: s.cookie, body: { name: `小明${R}` } })).status).toBe(200);
-  const p = await db.mechProject.findUniqueOrThrow({ where: { id: s.pid } });
-  expect([p.pm, p.owner]).toEqual([`小明${R}`, `小明${R}`]);
-  expect((await db.mechTask.findFirstOrThrow({ where: { id: `ta${R}` } })).owner).toBe(`小明${R}`);
-  expect((await api("DELETE", `/api/mech/people/${ming.id}?reassign=${encodeURIComponent(`阿華${R}`)}`, { cookie: s.cookie })).status).toBe(200);
-  const p2 = await db.mechProject.findUniqueOrThrow({ where: { id: s.pid } });
-  expect([p2.pm, p2.owner]).toEqual([`阿華${R}`, `阿華${R}`]);
-  expect(await db.mechPerson.count({ where: { name: `小明${R}` } })).toBe(0);
-  void hua;
+  // 人員不再在機構件內建立：專案用到的姓名只是文字，不會長出人員名單
+  expect(await db.mechPerson.count({ where: { name: MING } })).toBe(0);
 });
 
 test("瀏覽器：甘特圖展開、拖曳色條存回日期；人力負荷顯示超載；專案詳情可新增工作項目與自動排程", async ({ page }) => {
@@ -105,10 +94,10 @@ test("瀏覽器：甘特圖展開、拖曳色條存回日期；人力負荷顯�
   await expect.poll(async () => (await db.mechProject.findUniqueOrThrow({ where: { id: s.pid } })).start).toBe("2027-01-11");
   expect((await db.mechProject.findUniqueOrThrow({ where: { id: s.pid } })).due).toBe("2027-04-10");
 
-  // 人力負荷：同一人當 6 個案子的 PM 與負責人 → 12 > 5 超載
+  // 人力負荷：同一人當 7 個案子（前一個測試建立的 1 個＋這個測試的 6 個）的 PM 與負責人 → 14 > 5 超載
   for (let i = 0; i < 5; i++) await api("POST", "/api/mech/projects", { cookie: s.cookie, body: { name: `多案${i}`, pm: MING, owner: MING, due: "2027-06-01" } });
   await page.goto("/mech/workload");
-  const row = page.getByTestId("person-row").filter({ has: page.getByLabel(`${MING} 姓名`) });
+  const row = page.getByTestId("person-row").filter({ hasText: MING });
   await expect(row.getByTestId("person-state")).toHaveText("超載");
-  await expect(row.getByTestId("person-total")).toHaveText("12");
+  await expect(row.getByTestId("person-total")).toHaveText("14");
 });

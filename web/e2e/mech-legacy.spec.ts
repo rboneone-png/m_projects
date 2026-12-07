@@ -45,7 +45,7 @@ test("匯入原看板備份：逐項還原、略過已存在、變更單綁專�
   expect(p!.logs.map((l) => l.text)).toContain("舊紀錄");
   expect(p!.changes[0]).toMatchObject({ no: `CR-L${R}`, days: 3, status: "已核准" });
   expect(JSON.parse(p!.changes[0].ck)).toEqual([true, false, true, false, false, false]);
-  expect((await db.mechPerson.findUnique({ where: { name: `人${R}` } }))?.dept).toBe("研發");
+  expect(await db.mechPerson.count({ where: { name: `人${R}` } })).toBe(0); // 人員不再在機構件內建立
   const again = await api("POST", "/api/mech/import-legacy", { cookie, body: { data: backup(code) } });
   expect(again.body).toMatchObject({ projects: 0, changes: 0, skipped: 1 });
   expect(await db.mechProject.count({ where: { code } })).toBe(1);

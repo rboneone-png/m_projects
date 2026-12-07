@@ -9,8 +9,8 @@ const cell = "rounded border bg-white px-2 py-1 text-sm";
 const newId = () => "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** 專案詳情：關卡排程（計畫起迄日）與工作項目（可設前置，前置延後時後面自動順延） */
-export default function MechSchedule({ projectId, stages, applicable, stage, status, start, plan: initPlan, tasks: initTasks }: {
-  projectId: string; stages: Stage[]; applicable: number[]; stage: number; status: string; start: string; plan: StagePlan; tasks: Task[];
+export default function MechSchedule({ projectId, people, stages, applicable, stage, status, start, plan: initPlan, tasks: initTasks }: {
+  projectId: string; people: string[]; stages: Stage[]; applicable: number[]; stage: number; status: string; start: string; plan: StagePlan; tasks: Task[];
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState(initPlan);
@@ -110,7 +110,7 @@ export default function MechSchedule({ projectId, stages, applicable, stage, sta
                     <td><input aria-label="工作項目名稱" defaultValue={t.name} maxLength={200} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== t.name && edit(t.id, { name: e.target.value.trim() })} className={`${cell} min-w-40`} /></td>
                     <td><input type="date" aria-label={`${i + 1} 開始日`} defaultValue={t.s} key={`s${t.s}`} onBlur={(e) => e.target.value !== t.s && edit(t.id, { s: e.target.value })} className={cell} /></td>
                     <td><input type="date" aria-label={`${i + 1} 結束日`} defaultValue={t.e} key={`e${t.e}`} onBlur={(e) => e.target.value !== t.e && edit(t.id, { e: e.target.value })} className={cell} /></td>
-                    <td><input aria-label={`${i + 1} 負責人`} list="mech-people" defaultValue={t.owner} onBlur={(e) => e.target.value !== t.owner && edit(t.id, { owner: e.target.value })} className={`${cell} w-28`} /></td>
+                    <td><select aria-label={`${i + 1} 負責人`} value={t.owner} onChange={(e) => e.target.value !== t.owner && edit(t.id, { owner: e.target.value })} className={`${cell} w-28`}><option value="">-</option>{[...people, ...(t.owner && !people.includes(t.owner) ? [t.owner] : [])].map((n) => <option key={n}>{n}</option>)}</select></td>
                     <td><input aria-label={`${i + 1} 前置項目編號`} defaultValue={preText(t)} key={`p${preText(t)}`} onBlur={(e) => { const next = parsePre(e.target.value, t.id); if (next.join() !== t.pre.join()) edit(t.id, { pre: next }); }} className={`${cell} w-20`} /></td>
                     <td><input type="checkbox" aria-label={`${i + 1} 完成`} checked={t.done} onChange={(e) => edit(t.id, { done: e.target.checked })} /></td>
                     <td><button type="button" onClick={() => saveTasks(tasks.filter((x) => x.id !== t.id).map((x) => ({ ...x, pre: x.pre.filter((p) => p !== t.id) })))} className="rounded border px-2 py-0.5 text-xs">刪除</button></td>

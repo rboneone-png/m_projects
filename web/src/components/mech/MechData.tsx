@@ -71,7 +71,7 @@ export default function MechData() {
         {lerr && <p role="alert" className="mt-2 text-sm text-red-700">⚠️ {lerr}</p>}
         {lres && (
           <div role="status" className="mt-2 text-sm" data-testid="legacy-result">
-            {lres.dryRun ? "預覽：" : "已匯入："}專案 {lres.projects}、變更單 {lres.changes}、人員 {lres.people}、略過（已存在）{lres.skipped}
+            {lres.dryRun ? "預覽：" : "已匯入："}專案 {lres.projects}、變更單 {lres.changes}、未對應使用者的姓名 {lres.people}、略過（已存在）{lres.skipped}
             {lres.errors.length > 0 && <ul className="mt-1 list-disc pl-5 text-red-700">{lres.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
           </div>
         )}

@@ -2,17 +2,18 @@ import { loadSettings } from "@/lib/mech/settings";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light, parseSign, remainText, missingSigners } from "@/lib/mech/gate";
-import { mechToday } from "@/lib/mech/service";
+import { loadUserNames, mechToday } from "@/lib/mech/service";
 import MechBoard, { type BoardProject } from "@/components/mech/MechBoard";
 import { nextMechCode } from "@/lib/mech/data";
 
 export const metadata = { title: "機構件專案看板 · M Projects" };
 
 export default async function MechPage() {
-  const [stages, rows, code] = await Promise.all([
+  const [stages, rows, code, userNames] = await Promise.all([
     loadStages(),
     db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } }, logs: { where: { OR: [{ text: { startsWith: "階段 " } }, { text: { contains: "進入 " } }] }, orderBy: { at: "desc" }, take: 1, select: { at: true } } }, orderBy: { createdAt: "asc" } }),
     nextMechCode(),
+    loadUserNames(),
   ]);
   const cfg = await loadSettings();
   const today = mechToday();
@@ -29,5 +30,5 @@ export default async function MechPage() {
       light: light(p.due, p.status, today, cfg.yellow), remain: remainText(p.due, p.status, today),
     };
   });
-  return <MechBoard stages={stages.map((s) => ({ idx: s.idx, code: s.code, name: s.name }))} projects={projects} nextCode={code} />;
+  return <MechBoard stages={stages.map((s) => ({ idx: s.idx, code: s.code, name: s.name }))} projects={projects} nextCode={code} userNames={userNames} />;
 }

@@ -66,6 +66,13 @@ export default function MechProjectView({ stay, nav, admin = false, stages, peop
     router.refresh();
     return true;
   };
+  // 人員選項＝管理裡的使用者；案子上原本的名字（例如舊資料、已刪除的使用者）也保留為選項，才不會被清掉
+  const personOpts = (cur: string) => (
+    <>
+      <option value="">-</option>
+      {[...people, ...(cur && !people.includes(cur) ? [cur] : [])].map((n) => <option key={n}>{n}</option>)}
+    </>
+  );
   const text = (k: keyof Project) => ({
     defaultValue: p[k] as string,
     onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => { if (e.target.value !== p[k]) savePatch({ [k]: e.target.value }); },
@@ -157,12 +164,11 @@ export default function MechProjectView({ stay, nav, admin = false, stages, peop
           <label className="text-sm">等級<select aria-label="等級" value={p.grade} onChange={(e) => savePatch({ grade: e.target.value })} className={field}>{["A", "B", "C"].map((g) => <option key={g}>{g}</option>)}</select></label>
           <label className="text-sm">目前階段<select aria-label="目前階段" value={p.stage} onChange={(e) => moveTo(Number(e.target.value))} className={field}>{stages.map((s) => <option key={s.idx} value={s.idx}>{s.code} {s.name}</option>)}</select></label>
           <label className="text-sm">狀態<select aria-label="狀態" value={p.status} onChange={(e) => savePatch({ status: e.target.value })} className={field}>{["進行中", "等待外部", "暫停", ...(p.status === "已完成" ? ["已完成"] : [])].map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label className="text-sm">PM<input aria-label="PM" list="mech-people" {...text("pm")} className={field} /></label>
-          <label className="text-sm">負責人<input aria-label="負責人" list="mech-people" {...text("owner")} className={field} /></label>
+          <label className="text-sm">PM<select aria-label="PM" value={p.pm} onChange={(e) => savePatch({ pm: e.target.value })} className={field}>{personOpts(p.pm)}</select></label>
+          <label className="text-sm">負責人<select aria-label="負責人" value={p.owner} onChange={(e) => savePatch({ owner: e.target.value })} className={field}>{personOpts(p.owner)}</select></label>
           <label className="text-sm">起始日<input aria-label="起始日" type="date" {...text("start")} className={field} /></label>
           <label className="text-sm">預計完成日<input aria-label="預計完成日" type="date" {...text("due")} className={field} /></label>
         </div>
-        <datalist id="mech-people">{people.map((n) => <option key={n} value={n} />)}</datalist>
         <label className="mt-3 block text-sm">備註／進度說明<textarea aria-label="備註" {...text("note")} rows={2} maxLength={2000} className={field} /></label>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {p.status !== "已完成" && <button type="button" disabled={busy} onClick={() => moveTo("complete")} className="rounded bg-slate-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">✅ 完成本關卡</button>}

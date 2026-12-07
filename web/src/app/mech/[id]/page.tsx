@@ -6,7 +6,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light, parseSign, remainText } from "@/lib/mech/gate";
-import { mechToday } from "@/lib/mech/service";
+import { mechToday, loadUserNames } from "@/lib/mech/service";
 import MechSchedule from "@/components/mech/MechSchedule";
 import { planOf } from "@/lib/mech/projectPlan";
 import MechProjectView from "@/components/mech/MechProjectView";
@@ -25,8 +25,7 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
   const today = mechToday();
   const at = names.findIndex((n) => n.id === id);
   const nav = { prev: at > 0 ? { id: names[at - 1].id, code: names[at - 1].code } : null, next: at >= 0 && at < names.length - 1 ? { id: names[at + 1].id, code: names[at + 1].code } : null };
-  const registered = await db.mechPerson.findMany({ select: { name: true } });
-  const people = [...new Set([...names.flatMap((n) => [n.pm, n.owner]), ...registered.map((r) => r.name)].filter(Boolean))].sort();
+  const people = await loadUserNames(); // 人員選項＝管理裡的使用者；案子上舊的名字由元件保留顯示
   return (
     <div className="space-y-3">
       <Link href="/mech" className="text-sm text-slate-500 hover:underline">← 看板</Link>
@@ -45,6 +44,7 @@ export default async function MechProjectPage({ params }: { params: Promise<{ id
         logs={p.logs.map((l) => ({ id: l.id, at: l.at.toISOString(), text: l.text, userName: l.userName }))}
       />
       <MechSchedule
+        people={people}
         projectId={p.id}
         stages={stages.map((s) => ({ idx: s.idx, code: s.code, name: s.name, days: s.days, pre: s.pre }))}
         applicable={[...new Set(p.checks.map((c) => c.stage))].sort((a, b) => a - b)}
