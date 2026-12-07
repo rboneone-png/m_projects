@@ -15,7 +15,7 @@ const TABS = [
 export default function MechNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="機構件選單" className="flex flex-wrap gap-1 text-sm print:hidden">
+    <nav aria-label="機構件選單" className="flex flex-wrap gap-1 text-sm print:hidden md:sticky md:top-4 md:w-32 md:shrink-0 md:flex-col md:flex-nowrap">
       {TABS.map((t) => {
         const on = t.href === "/mech" ? pathname === "/mech" || pathname.startsWith("/mech/") && !TABS.some((x) => x.href !== "/mech" && pathname.startsWith(x.href)) : pathname.startsWith(t.href);
         return (
