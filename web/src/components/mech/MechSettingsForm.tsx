@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import MechConfigIO from "@/components/mech/MechConfigIO";
 
 type Cfg = { yellow: number; overload: number; chgDays: number; chgCost: number; needEv: boolean; depts: string[] };
 type Stage = { idx: number; code: string; name: string; gate: string; goal: string; pass: string; signers: string[]; days: number; pre: string; projects: number };
@@ -111,6 +112,7 @@ export default function MechSettingsForm({ admin, cfg, stages, templates }: { ad
           <button type="button" disabled={!admin || !newStage.trim()} onClick={async () => { if (await send("/api/mech/stages", "POST", { name: newStage.trim() }, "已新增關卡")) setNewStage(""); }} className="rounded border px-3 py-1 text-sm disabled:opacity-50">新增關卡</button>
         </div>
       </section>
+      {admin && <MechConfigIO />}
     </div>
   );
 }
