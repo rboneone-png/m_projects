@@ -29,8 +29,12 @@ test("瀏覽器：/ 搜尋、n 聚焦新增任務、g h／g m 跳頁、? 說明�
 
   await page.goto(`/projects/${p.id}`);
   await expect(page.getByPlaceholder("新增任務")).toBeVisible();
-  await page.keyboard.press("n");
-  await expect(page.getByPlaceholder("新增任務")).toBeFocused();
+  // 快速鍵要等頁面 hydration 完成才生效：沒聚焦就再按一次
+  await expect(async () => {
+    await page.locator("h1").click();
+    await page.keyboard.press("n");
+    await expect(page.getByPlaceholder("新增任務")).toBeFocused({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.type("n/?gm"); // 在輸入框裡打這些字元：不能觸發任何快速鍵
   await expect(page.getByPlaceholder("新增任務")).toHaveValue("n/?gm");
   expect(new URL(page.url()).pathname).toBe(`/projects/${p.id}`);

@@ -59,6 +59,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const templates = await listTemplates(id);
   const openBy = new Map<string, number>();
   for (const t of project.tasks) if (t.assigneeId && t.status !== "done") openBy.set(t.assigneeId, (openBy.get(t.assigneeId) ?? 0) + 1);
+  // 只有擁有者會用到「加入成員」下拉：列出還沒加入這個專案的已註冊使用者
+  const candidates = canManage(role)
+    ? (await db.user.findMany({ where: { id: { notIn: project.members.map((m) => m.userId) } }, select: { id: true, name: true, email: true, jobFunction: true }, orderBy: [{ name: "asc" }, { email: "asc" }] }))
+    : [];
   const members = project.members.map(({ user: { lastSeenAt, ...u }, role }) => ({ ...u, role, lastSeen: lastSeenAt ? lastSeenAt.toISOString() : null, open: openBy.get(u.id) ?? 0 }));
 
   return (
@@ -95,7 +99,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           members={members.map((m) => ({ id: m.id, name: m.name }))}
           currentUserId={user.id}
         />
-        <Members projectId={project.id} members={members} canManage={canManage(role)} currentUserId={user.id} />
+        <Members projectId={project.id} members={members} canManage={canManage(role)} currentUserId={user.id} candidates={candidates} />
       </section>
       <aside className="w-full lg:w-96">
         <AgentChat projectId={project.id} canEdit={canEdit(role)} />
