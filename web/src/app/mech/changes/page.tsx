@@ -1,3 +1,5 @@
+import { getCurrentUser } from "@/lib/auth";
+import { mechScope } from "@/lib/mech/access";
 import { db } from "@/lib/db";
 import { parseCk } from "@/lib/mech/change";
 import { loadSettings } from "@/lib/mech/settings";
@@ -6,9 +8,10 @@ import MechChanges from "@/components/mech/MechChanges";
 export const metadata = { title: "變更申請 · 機構件" };
 
 export default async function ChangesPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
+  const scope = await mechScope((await getCurrentUser())!);
   const [rows, projects] = await Promise.all([
-    db.mechChange.findMany({ include: { project: { select: { code: true } } }, orderBy: { no: "desc" } }),
-    db.mechProject.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+    db.mechChange.findMany({ where: { project: scope }, include: { project: { select: { code: true } } }, orderBy: { no: "desc" } }),
+    db.mechProject.findMany({ where: scope, select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
   ]);
   const { project } = await searchParams;
   const cfg = await loadSettings();

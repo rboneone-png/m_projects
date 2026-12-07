@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { withMech } from "@/lib/mech/api";
+import { requireAdmin } from "@/lib/admin";
 import { createMechProject, loadStages, nextMechCode } from "@/lib/mech/data";
 import { parseProjectsCsv } from "@/lib/mech/csvio";
 
@@ -10,6 +11,7 @@ const Body = z.object({ csv: z.string().max(1_000_000), dryRun: z.boolean().defa
 
 // 以專案編號為準：編號已存在就更新基本欄位（不動檢核與簽核），不存在就新增（沒填編號則自動編）
 export const POST = withMech(async (user, req) => {
+  await requireAdmin(user); // 匯入會新增或覆蓋任何專案，只有管理者能做
   const { csv, dryRun } = Body.parse(await readJson(req));
   const stages = await loadStages();
   const { rows, errors } = parseProjectsCsv(csv, stages);

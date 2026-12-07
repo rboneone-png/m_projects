@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie, mailsTo } from "./helpers";
+import { APP, adminCookie, api, createUser, db, loginCookie, mailsTo } from "./helpers";
 
 const MCP = `${APP}/api/mcp`;
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -340,7 +340,7 @@ test("機構件唯讀工具：列出、篩選、詳情、變更單；找不到�
   const s = await setup();
   const R = Math.random().toString(36).slice(2, 7).toUpperCase();
   const code = `MCP-${R}`;
-  const p = await db.mechProject.create({ data: { code, name: `機構${R}`, grade: "A", status: "進行中", due: "2000-01-01" } });
+  const p = await db.mechProject.create({ data: { code, name: `機構${R}`, grade: "A", status: "進行中", due: "2000-01-01", pm: "Vivi" } }); // PM 是檢視者 Vivi：他看得到、其他人看不到
   await db.mechChange.create({ data: { no: `CR-${R}`, projectId: p.id, date: "2026-01-01", content: "改孔位", status: "待核准" } });
   const c = await connect(await s.token("viewer", "read"));
   const list = await call(c, "list_mech_projects", { grade: "A", onlyLate: true });
@@ -350,4 +350,14 @@ test("機構件唯讀工具：列出、篩選、詳情、變更單；找不到�
   expect(await call(c, "get_mech_project", { codeOrId: code })).toMatchObject({ code, changes: [{ no: `CR-${R}`, status: "待核准" }] });
   expect(await call(c, "get_mech_project", { codeOrId: "nope" })).toEqual({ error: "找不到機構件專案" });
   expect((await call(c, "list_mech_changes", { status: "待核准" })).some((x: { no: string }) => x.no === `CR-${R}`)).toBe(true);
+
+  // 可見範圍：和自己無關的人看不到；管理者看全部
+  const out = await connect(await s.token("outsider", "read"));
+  expect((await call(out, "list_mech_projects")).some((x: { code: string }) => x.code === code)).toBe(false);
+  expect(await call(out, "get_mech_project", { codeOrId: code })).toEqual({ error: "找不到機構件專案" });
+  expect((await call(out, "list_mech_changes")).some((x: { no: string }) => x.no === `CR-${R}`)).toBe(false);
+  const adm = await api("POST", "/api/account/tokens", { cookie: await adminCookie(), body: { name: "管理者金鑰", scope: "read" } });
+  const ac = await connect(adm.body.token);
+  expect((await call(ac, "list_mech_projects")).some((x: { code: string }) => x.code === code)).toBe(true);
+  expect(await call(ac, "get_mech_project", { codeOrId: code })).toMatchObject({ code });
 });

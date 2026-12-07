@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getCurrentUser } from "@/lib/auth";
+import { mechScope } from "@/lib/mech/access";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
 import { light, remainText } from "@/lib/mech/gate";
@@ -9,10 +11,11 @@ import { loadSettings } from "@/lib/mech/settings";
 export const metadata = { title: "總覽 · 機構件" };
 
 export default async function MechOverview() {
+  const scope = await mechScope((await getCurrentUser())!);
   const [stages, projects, changes] = await Promise.all([
     loadStages(),
-    db.mechProject.findMany({ orderBy: { code: "asc" } }),
-    db.mechChange.findMany({ select: { projectId: true, status: true } }),
+    db.mechProject.findMany({ where: scope, orderBy: { code: "asc" } }),
+    db.mechChange.findMany({ where: { project: scope }, select: { projectId: true, status: true } }),
   ]);
   const cfg = await loadSettings();
   const today = mechToday();

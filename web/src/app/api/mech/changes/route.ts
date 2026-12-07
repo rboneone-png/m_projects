@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
-import { PermissionError } from "@/lib/permissions";
+import { requireMechProject } from "@/lib/mech/access";
 import { withMech } from "@/lib/mech/api";
 import { addMechLog } from "@/lib/mech/service";
 import { CHANGE_TYPES } from "@/lib/mech/defaults";
@@ -29,7 +29,7 @@ async function freshNo() {
 
 export const POST = withMech(async (user, req) => {
   const b = Body.parse(await readJson(req));
-  if (!(await db.mechProject.findUnique({ where: { id: b.projectId }, select: { id: true } }))) throw new PermissionError("找不到這個專案", 404);
+  await requireMechProject(user, b.projectId); // 看不到的專案當作不存在
   // 編號撞號（同時有人送出）就重試
   for (let i = 0; i < 5; i++) {
     try {

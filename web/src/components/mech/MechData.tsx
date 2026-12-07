@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 type Result = { created: number; updated: number; errors: { row: number; message: string }[]; dryRun: boolean };
-export default function MechData() {
+export default function MechData({ admin }: { admin: boolean }) {
   const router = useRouter();
   const [csv, setCsv] = useState("");
   const [res, setRes] = useState<Result | null>(null);
@@ -40,8 +40,10 @@ export default function MechData() {
           <a href="/api/mech/export?type=projects" className="rounded border px-3 py-1.5 hover:bg-slate-50">⬇️ 專案清單</a>
           <a href="/api/mech/export?type=changes" className="rounded border px-3 py-1.5 hover:bg-slate-50">⬇️ 變更單清單</a>
         </div>
-        <p className="mt-2 text-xs text-slate-500">檔案為 UTF-8（含 BOM），Excel 可直接開啟。</p>
+        <p className="mt-2 text-xs text-slate-500">檔案為 UTF-8（含 BOM），Excel 可直接開啟。只會匯出你看得到的專案。</p>
       </section>
+      {!admin && <p className="rounded-lg border bg-white p-4 text-sm text-slate-500" data-testid="import-admin-only">匯入（CSV 與原看板備份）只有管理者能使用。</p>}
+      {admin && <>
       <section className="rounded-lg border bg-white p-4" aria-label="匯入">
         <h2 className="mb-1 font-semibold">匯入專案（CSV）</h2>
         <p className="mb-2 text-xs text-slate-500">欄位：專案編號、專案名稱（必填）、等級（A/B/C）、階段（名稱或代號）、狀態、PM、負責人、開始日、預計完成日、備註。專案編號已存在就更新基本欄位，不存在就新增；沒填編號則自動編號。可從 Excel 直接複製貼上，或選擇檔案。</p>
@@ -76,6 +78,7 @@ export default function MechData() {
           </div>
         )}
       </section>
+      </>}
     </div>
   );
 }

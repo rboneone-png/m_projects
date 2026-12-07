@@ -1,3 +1,5 @@
+import { getCurrentUser } from "@/lib/auth";
+import { mechScope } from "@/lib/mech/access";
 import { loadSettings } from "@/lib/mech/settings";
 import { db } from "@/lib/db";
 import { loadStages } from "@/lib/mech/data";
@@ -9,9 +11,10 @@ import { nextMechCode } from "@/lib/mech/data";
 export const metadata = { title: "機構件專案看板 · M Projects" };
 
 export default async function MechPage() {
+  const scope = await mechScope((await getCurrentUser())!); // 非管理者只看得到和自己有關的專案
   const [stages, rows, code, userNames] = await Promise.all([
     loadStages(),
-    db.mechProject.findMany({ include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } }, logs: { where: { OR: [{ text: { startsWith: "階段 " } }, { text: { contains: "進入 " } }] }, orderBy: { at: "desc" }, take: 1, select: { at: true } } }, orderBy: { createdAt: "asc" } }),
+    db.mechProject.findMany({ where: scope, include: { checks: { select: { stage: true, req: true, done: true } }, _count: { select: { changes: true } }, logs: { where: { OR: [{ text: { startsWith: "階段 " } }, { text: { contains: "進入 " } }] }, orderBy: { at: "desc" }, take: 1, select: { at: true } } }, orderBy: { createdAt: "asc" } }),
     nextMechCode(),
     loadUserNames(),
   ]);
