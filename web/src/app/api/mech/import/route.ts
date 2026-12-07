@@ -4,7 +4,6 @@ import { db } from "@/lib/db";
 import { readJson } from "@/lib/api";
 import { withMech } from "@/lib/mech/api";
 import { createMechProject, loadStages, nextMechCode } from "@/lib/mech/data";
-import { ensureMechPeople } from "@/lib/mech/service";
 import { parseProjectsCsv } from "@/lib/mech/csvio";
 
 const Body = z.object({ csv: z.string().max(1_000_000), dryRun: z.boolean().default(false) }).strict();
@@ -19,7 +18,6 @@ export const POST = withMech(async (user, req) => {
   let created = 0, updated = 0;
   if (!dryRun) {
     for (const r of rows) {
-      await ensureMechPeople([r.pm, r.owner]);
       const id = r.code ? existing.get(r.code) : undefined;
       if (id) {
         await db.mechProject.update({ where: { id }, data: { name: r.name, grade: r.grade, status: r.status, pm: r.pm, owner: r.owner, start: r.start, due: r.due, note: r.note, ...(r.stage !== null ? { stage: r.stage } : {}) } });

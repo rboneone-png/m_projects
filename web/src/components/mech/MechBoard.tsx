@@ -13,7 +13,7 @@ type Stage = { idx: number; code: string; name: string };
 const LIGHT_LABEL = { red: "紅", yellow: "黃", green: "綠" } as const;
 const LIGHT_CLASS = { red: "bg-red-100 text-red-700", yellow: "bg-amber-100 text-amber-800", green: "bg-green-100 text-green-800" } as const;
 
-export default function MechBoard({ stages, projects, nextCode }: { stages: Stage[]; projects: BoardProject[]; nextCode: string }) {
+export default function MechBoard({ stages, projects, nextCode, userNames }: { stages: Stage[]; projects: BoardProject[]; nextCode: string; userNames: string[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [grade, setGrade] = useState("");
@@ -157,7 +157,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
         })}
       </div>
 
-      {creating && <NewProjectDialog nextCode={nextCode} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); router.refresh(); }} />}
+      {creating && <NewProjectDialog nextCode={nextCode} userNames={userNames} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); router.refresh(); }} />}
       {gate && gateProject && (
         <GateDialog
           busy={busy}
@@ -172,7 +172,7 @@ export default function MechBoard({ stages, projects, nextCode }: { stages: Stag
   );
 }
 
-function NewProjectDialog({ nextCode, onClose, onCreated }: { nextCode: string; onClose: () => void; onCreated: () => void }) {
+function NewProjectDialog({ nextCode, userNames, onClose, onCreated }: { nextCode: string; userNames: string[]; onClose: () => void; onCreated: () => void }) {
   const [f, setF] = useState({ code: nextCode, name: "", grade: "B", pm: "", owner: "", start: new Date().toISOString().slice(0, 10), due: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -201,12 +201,12 @@ function NewProjectDialog({ nextCode, onClose, onCreated }: { nextCode: string; 
           <label>專案編號<input aria-label="專案編號" value={f.code} onChange={set("code")} required className={inp} /></label>
           <label>等級<select aria-label="等級" value={f.grade} onChange={set("grade")} className={inp}><option>A</option><option>B</option><option>C</option></select></label>
           <label className="col-span-2">專案名稱<input aria-label="專案名稱" value={f.name} onChange={set("name")} required maxLength={200} className={inp} /></label>
-          <label>PM<input aria-label="PM" value={f.pm} onChange={set("pm")} className={inp} /></label>
-          <label>負責人<input aria-label="負責人" value={f.owner} onChange={set("owner")} className={inp} /></label>
+          <label>PM<select aria-label="PM" value={f.pm} onChange={set("pm")} className={inp}><option value="">-</option>{userNames.map((n) => <option key={n}>{n}</option>)}</select></label>
+          <label>負責人<select aria-label="負責人" value={f.owner} onChange={set("owner")} className={inp}><option value="">-</option>{userNames.map((n) => <option key={n}>{n}</option>)}</select></label>
           <label>起始日<input aria-label="起始日" type="date" value={f.start} onChange={set("start")} className={inp} /></label>
           <label>預計完成日<input aria-label="預計完成日" type="date" value={f.due} onChange={set("due")} required className={inp} /></label>
         </div>
-        <p className="text-xs text-slate-500">建立後會依等級自動產生各關卡的檢核項目。</p>
+        <p className="text-xs text-slate-500">建立後會依等級自動產生各關卡的檢核項目。PM、負責人的選項來自「管理 → 使用者」。</p>
         {error && <div role="alert" className="text-sm text-red-700">⚠️ {error}</div>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded border px-3 py-1.5 text-sm">取消</button>

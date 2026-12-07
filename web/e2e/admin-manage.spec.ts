@@ -205,3 +205,48 @@ test("瀏覽器：新增時填職能、列表顯示標籤、編輯修改", async
   await page.getByRole("button", { name: "儲存" }).click();
   await expect(row().getByTestId("job")).toHaveText("品保");
 });
+
+test("機構件人員＝管理裡的使用者：下拉選項來自使用者；使用者改名連動案子；人力負荷以使用者為準；機構件不能再增刪人員", async ({ page, context }) => {
+  const admin = await adminCookie();
+  const x = R();
+  const u = await createUser({ name: `機構人${x}` });
+  await db.user.update({ where: { id: u.id }, data: { jobFunction: "模具" } });
+  const code = `PX-${x}`;
+  const proj = await db.mechProject.create({ data: { code, name: `人員案${x}`, pm: `機構人${x}`, owner: `舊名${x}`, due: "2099-01-01", tasks: { create: [{ name: "工作", s: "2099-01-01", e: "2099-01-02", owner: `機構人${x}`, order: 0 }] } } });
+
+  await context.addCookies([{ name: "session", value: admin.split("=")[1], url: APP }]);
+  // 專案詳情：PM／負責人是下拉選單，選項是使用者；案子上舊名字保留為選項
+  await page.goto(`/mech/${proj.id}`);
+  const pm = page.getByLabel("PM", { exact: true });
+  await expect(pm.locator("option", { hasText: `機構人${x}` })).toHaveCount(1);
+  await expect(page.getByLabel("負責人", { exact: true })).toHaveValue(`舊名${x}`);
+  await expect(page.getByLabel("負責人", { exact: true }).locator("option", { hasText: `機構人${x}` })).toHaveCount(1);
+  const other = await createUser({ name: `另一位${x}` });
+  await page.reload();
+  await page.getByLabel("負責人", { exact: true }).selectOption(`另一位${x}`);
+  await expect.poll(async () => (await db.mechProject.findUniqueOrThrow({ where: { id: proj.id } })).owner).toBe(`另一位${x}`);
+  void other;
+
+  // 看板的新增專案：PM 是下拉選單
+  await page.goto("/mech");
+  await page.getByRole("button", { name: /新增專案/ }).click();
+  await expect(page.getByRole("form", { name: "新增專案" }).getByLabel("PM").locator("option", { hasText: `機構人${x}` })).toHaveCount(1);
+  await page.getByRole("button", { name: "取消" }).click();
+
+  // 人力負荷：列出使用者與職能；案子上不是使用者的名字標「非使用者」；沒有新增／移除人員
+  await page.goto("/mech/workload");
+  await db.mechProject.update({ where: { id: proj.id }, data: { owner: `舊名${x}` } });
+  await page.reload();
+  const row = page.getByTestId("person-row").filter({ hasText: `機構人${x}` });
+  await expect(row).toContainText("模具");
+  await expect(row.getByTestId("person-total")).toHaveText("1");
+  await expect(page.getByTestId("person-row").filter({ hasText: `舊名${x}` })).toContainText("非使用者");
+  await expect(page.getByRole("button", { name: "新增人員" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "移除" })).toHaveCount(0);
+  expect((await api("POST", "/api/mech/people", { cookie: admin, body: { name: "x" } })).status).toBe(404); // API 已移除
+
+  // 使用者改名 → 案子 PM／工作項目負責人跟著改
+  expect((await api("PATCH", `/api/admin/users/${u.id}`, { cookie: admin, body: { name: `新名${x}` } })).status).toBe(200);
+  expect((await db.mechProject.findUniqueOrThrow({ where: { id: proj.id } })).pm).toBe(`新名${x}`);
+  expect((await db.mechTask.findFirstOrThrow({ where: { projectId: proj.id } })).owner).toBe(`新名${x}`);
+});

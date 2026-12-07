@@ -24,8 +24,10 @@ export const POST = withMech(async (user, req) => {
     if (!haveP.has(c.code) && !importedCodes.has(c.code)) { errors.push(`變更單 ${c.no} 找不到專案「${c.code}」，已略過`); return false; }
     return true;
   });
-  const newPeople = Object.keys(parsed.people);
-  if (dryRun) return NextResponse.json({ projects: newProjects.length, changes: newChanges.length, people: newPeople.length, skipped: skippedP, errors, dryRun });
+  // 人員不再在機構件內建立：PM／負責人姓名照原樣保留在案子上；統計「還不是使用者」的名字，提醒到「管理 → 使用者」新增
+  const userNames = new Set((await db.user.findMany({ select: { name: true } })).map((u) => u.name));
+  const unknownNames = [...new Set(newProjects.flatMap((p) => [p.pm, p.owner]).filter((n) => n && !userNames.has(n)))];
+  if (dryRun) return NextResponse.json({ projects: newProjects.length, changes: newChanges.length, people: unknownNames.length, skipped: skippedP, errors, dryRun });
 
   for (const p of newProjects) {
     const code = p.code || (await nextMechCode());
@@ -49,9 +51,5 @@ export const POST = withMech(async (user, req) => {
     const { code, ...rest } = c;
     await db.mechChange.create({ data: { ...rest, ck: JSON.stringify(c.ck), projectId: haveP.get(code)! } });
   }
-  const have = new Set((await db.mechPerson.findMany({ select: { name: true } })).map((p) => p.name));
-  const persons = new Set([...newPeople, ...newProjects.flatMap((p) => [p.pm, p.owner])].filter(Boolean));
-  const fresh = [...persons].filter((n) => !have.has(n));
-  if (fresh.length) await db.mechPerson.createMany({ data: fresh.map((name) => ({ name, dept: parsed.people[name] ?? "" })) });
-  return NextResponse.json({ projects: newProjects.length, changes: newChanges.length, people: fresh.length, skipped: skippedP, errors, dryRun });
+  return NextResponse.json({ projects: newProjects.length, changes: newChanges.length, people: unknownNames.length, skipped: skippedP, errors, dryRun });
 });
