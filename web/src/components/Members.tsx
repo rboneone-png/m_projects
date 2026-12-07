@@ -33,6 +33,7 @@ export default function Members({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("editor");
+  const [q, setQ] = useState("");
   const [error, setError] = useState("");
 
   const call = async (method: "POST" | "DELETE", body: object) => {
@@ -41,6 +42,20 @@ export default function Members({
     if (!res.ok) return setError((await res.json()).error ?? "發生錯誤");
     router.refresh();
     return true;
+  };
+
+  // 關鍵字（空白分隔、全部都要符合）比對姓名、職能、Email；大小寫不分
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = candidates.filter((c) => {
+    const hay = `${c.name} ${c.jobFunction} ${c.email}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+  // 篩到只剩一位就自動選好；選中的人被篩掉了就清空
+  const pick = (text: string) => {
+    setQ(text);
+    const w = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const m = candidates.filter((c) => w.every((x) => `${c.name} ${c.jobFunction} ${c.email}`.toLowerCase().includes(x)));
+    setEmail(m.length === 1 ? m[0].email : m.some((c) => c.email === email) ? email : "");
   };
 
   return (
@@ -81,9 +96,20 @@ export default function Members({
           className="mt-3 flex flex-wrap gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await call("POST", { email, role })) setEmail("");
+            if (await call("POST", { email, role })) {
+              setEmail("");
+              setQ("");
+            }
           }}
         >
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => pick(e.target.value)}
+            placeholder="輸入關鍵字篩選（姓名、職能、Email）"
+            aria-label="搜尋要加入的成員"
+            className="min-w-40 flex-1 rounded border bg-white px-3 py-2 text-sm"
+          />
           <select
             required
             value={email}
@@ -91,8 +117,8 @@ export default function Members({
             aria-label="選擇要加入的成員"
             className="min-w-0 flex-1 rounded border bg-white px-3 py-2 text-sm"
           >
-            <option value="">{candidates.length ? "選擇成員…" : "沒有可加入的使用者"}</option>
-            {candidates.map((c) => (
+            <option value="">{!candidates.length ? "沒有可加入的使用者" : shown.length ? `選擇成員…（${shown.length} 位）` : "沒有符合的使用者"}</option>
+            {shown.map((c) => (
               <option key={c.id} value={c.email}>
                 {c.name}{c.jobFunction ? `（${c.jobFunction}）` : ""} · {c.email}
               </option>
