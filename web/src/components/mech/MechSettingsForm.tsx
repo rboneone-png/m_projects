@@ -13,8 +13,11 @@ export default function MechSettingsForm({ admin, cfg, stages, templates }: { ad
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [newDept, setNewDept] = useState("");
-  const [newStage, setNewStage] = useState("");
   const [armDel, setArmDel] = useState<number | null>(null);
+  const [armTpl, setArmTpl] = useState<string | null>(null);
+  const [addingTo, setAddingTo] = useState<number | null>(null);
+  const [nt, setNt] = useState({ text: "", grp: "", dept: "", req: true, grades: "AB" });
+  const [ns, setNs] = useState({ name: "", code: "", gate: "" });
 
   const send = async (url: string, method: string, body?: object, msg?: string) => {
     setError("");
@@ -65,7 +68,7 @@ export default function MechSettingsForm({ admin, cfg, stages, templates }: { ad
 
       <section className="rounded-lg border bg-white p-4" aria-label="關卡與檢核模板">
         <h2 className="mb-1 font-semibold">關卡與檢核模板</h2>
-        <p className="mb-3 text-xs text-slate-500">展開每個關卡可修改名稱、簽核單位、通過條件、前置關卡與檢核項目。「必要」項目與關卡簽核未完成時，案子不能放行到下一關；A / B / C 決定哪些等級的案子要有這一項，某等級在某關卡完全沒有項目時，該等級的案子會自動略過這個關卡。模板修改只影響之後新增的案子，既有案子可在案子裡由管理者按「同步最新模板」。關卡順序牽涉既有專案資料，所以只能新增在最後，也只能刪除沒有被使用的最後一個關卡。</p>
+        <p className="mb-3 text-xs text-slate-500">展開每個關卡可修改名稱、簽核單位、通過條件、前置關卡與檢核項目（直接改欄位離開後自動儲存）；可新增關卡（加在最後）與檢核項目，刪除關卡（只能刪最後一個、且沒有專案使用）與檢核項目。「必要」項目與關卡簽核未完成時，案子不能放行到下一關；A / B / C 決定哪些等級的案子要有這一項，某等級在某關卡完全沒有項目時，該等級的案子會自動略過這個關卡。模板修改只影響之後新增的案子，既有案子可在案子裡由管理者按「同步最新模板」。關卡順序牽涉既有專案資料，所以只能新增在最後，也只能刪除沒有被使用的最後一個關卡。</p>
         {stages.map((st) => {
           const items = templates.filter((t) => t.stage === st.idx);
           const pres = st.pre.split(",").filter(Boolean).map(Number);
@@ -94,23 +97,54 @@ export default function MechSettingsForm({ admin, cfg, stages, templates }: { ad
                   {["A", "B", "C"].map((g) => (
                     <label key={g} className="flex items-center gap-1 text-sm"><input type="checkbox" disabled={!admin} aria-label={`適用 ${g} 級`} checked={t.grades.includes(g)} onChange={(e) => { const next = ["A", "B", "C"].filter((x) => (x === g ? e.target.checked : t.grades.includes(x))).join(""); if (next) patchTpl(t.id, { grades: next }); }} />{g}</label>
                   ))}
-                  <button type="button" disabled={!admin} onClick={() => send(`/api/mech/templates/${t.id}`, "DELETE")} className="rounded border px-2 py-0.5 text-xs">刪除</button>
+                  <button type="button" disabled={!admin} aria-label={`刪除檢核項目 ${t.text}`} onClick={() => { if (armTpl !== t.id) return setArmTpl(t.id); setArmTpl(null); send(`/api/mech/templates/${t.id}`, "DELETE", undefined, "已刪除檢核項目"); }} className={`rounded border px-2 py-0.5 text-xs ${armTpl === t.id ? "border-red-600 text-red-700" : ""}`}>{armTpl === t.id ? "再按一次確認" : "刪除"}</button>
                 </div>
               ))}
               {items.length === 0 && <div className="text-xs text-slate-500">這個關卡沒有檢核項目</div>}
               <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" disabled={!admin} onClick={() => send("/api/mech/templates", "POST", { stage: st.idx, text: "新檢核項目", req: true, grades: "AB" })} className="rounded border px-3 py-1 text-sm">＋ 新增檢核項目</button>
+                <button type="button" disabled={!admin} onClick={() => { setAddingTo(addingTo === st.idx ? null : st.idx); setNt({ text: "", grp: "", dept: "", req: true, grades: "AB" }); }} className="rounded border px-3 py-1 text-sm">＋ 新增檢核項目</button>
                 {st.idx === stages[stages.length - 1].idx && (
-                  <button type="button" disabled={!admin} onClick={() => { if (armDel !== st.idx) return setArmDel(st.idx); setArmDel(null); send(`/api/mech/stages/${st.idx}`, "DELETE"); }} className={`rounded border px-3 py-1 text-sm ${armDel === st.idx ? "border-red-600 text-red-700" : ""}`}>{armDel === st.idx ? "再按一次確認刪除" : "刪除關卡"}</button>
+                  <button type="button" disabled={!admin} onClick={() => { if (armDel !== st.idx) return setArmDel(st.idx); setArmDel(null); send(`/api/mech/stages/${st.idx}`, "DELETE"); }} className={`rounded border px-3 py-1 text-sm ${armDel === st.idx ? "border-red-600 text-red-700" : ""}`}>{armDel === st.idx ? `再按一次確認刪除（連同 ${items.length} 個檢核項目）` : "刪除關卡"}</button>
                 )}
               </div>
+              {admin && addingTo === st.idx && (
+                <form
+                  aria-label={`${st.code} 新增檢核項目`}
+                  className="mt-2 flex flex-wrap items-end gap-2 rounded border bg-slate-50 p-2 text-sm"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (await send("/api/mech/templates", "POST", { stage: st.idx, ...nt }, "已新增檢核項目")) { setAddingTo(null); }
+                  }}
+                >
+                  <label className="min-w-52 flex-1 text-xs">檢核項目<input aria-label="新檢核項目內容" required maxLength={500} value={nt.text} onChange={(e) => setNt({ ...nt, text: e.target.value })} className={`mt-0.5 w-full ${cell}`} /></label>
+                  <label className="text-xs">群組<input aria-label="新檢核項目群組" maxLength={60} value={nt.grp} onChange={(e) => setNt({ ...nt, grp: e.target.value })} className={`mt-0.5 block w-28 ${cell}`} /></label>
+                  <label className="text-xs">負責部門<select aria-label="新檢核項目部門" value={nt.dept} onChange={(e) => setNt({ ...nt, dept: e.target.value })} className={`mt-0.5 block ${cell}`}><option value="">-</option>{cfg.depts.map((d) => <option key={d}>{d}</option>)}</select></label>
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={nt.req} onChange={(e) => setNt({ ...nt, req: e.target.checked })} />必要</label>
+                  {["A", "B", "C"].map((g) => (
+                    <label key={g} className="flex items-center gap-1"><input type="checkbox" aria-label={`新項目適用 ${g} 級`} checked={nt.grades.includes(g)} onChange={(e) => { const next = ["A", "B", "C"].filter((x) => (x === g ? e.target.checked : nt.grades.includes(x))).join(""); if (next) setNt({ ...nt, grades: next }); }} />{g}</label>
+                  ))}
+                  <button className="rounded bg-slate-900 px-3 py-1.5 text-white">新增</button>
+                  <button type="button" onClick={() => setAddingTo(null)} className="text-slate-500 hover:text-slate-900">取消</button>
+                </form>
+              )}
             </details>
           );
         })}
-        <div className="mt-3 flex flex-wrap gap-2">
-          <input aria-label="新關卡名稱" placeholder="新關卡名稱" value={newStage} disabled={!admin} onChange={(e) => setNewStage(e.target.value)} className={`min-w-52 ${cell}`} />
-          <button type="button" disabled={!admin || !newStage.trim()} onClick={async () => { if (await send("/api/mech/stages", "POST", { name: newStage.trim() }, "已新增關卡")) setNewStage(""); }} className="rounded border px-3 py-1 text-sm disabled:opacity-50">新增關卡</button>
-        </div>
+        {admin && (
+          <form
+            aria-label="新增關卡"
+            className="mt-3 flex flex-wrap items-end gap-2 text-sm"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await send("/api/mech/stages", "POST", { name: ns.name.trim(), ...(ns.code.trim() ? { code: ns.code.trim() } : {}), ...(ns.gate.trim() ? { gate: ns.gate.trim() } : {}) }, "已新增關卡（加在最後）")) setNs({ name: "", code: "", gate: "" });
+            }}
+          >
+            <label className="text-xs">新關卡名稱<input aria-label="新關卡名稱" required maxLength={60} value={ns.name} onChange={(e) => setNs({ ...ns, name: e.target.value })} className={`mt-0.5 block min-w-48 ${cell}`} /></label>
+            <label className="text-xs">代號（可不填，自動 G+序號）<input aria-label="新關卡代號" maxLength={10} value={ns.code} onChange={(e) => setNs({ ...ns, code: e.target.value })} className={`mt-0.5 block w-28 ${cell}`} /></label>
+            <label className="text-xs">關卡名稱（檢查點，可不填）<input aria-label="新關卡檢查點" maxLength={60} value={ns.gate} onChange={(e) => setNs({ ...ns, gate: e.target.value })} className={`mt-0.5 block w-40 ${cell}`} /></label>
+            <button className="rounded border px-3 py-1.5">新增關卡</button>
+          </form>
+        )}
       </section>
       {admin && <MechConfigIO />}
     </div>
