@@ -34,11 +34,11 @@ export default function NotificationBell({ initial }: { initial: number }) {
   return (
     <Link
       href="/notifications"
-      className="relative text-lg leading-none"
+      className="relative text-lg leading-none md:w-fit"
       aria-label={unread ? `通知（${unread} 則未讀）` : "通知"}
       title="通知"
     >
-      🔔
+      🔔<span className="hidden text-sm md:inline"> 通知</span>
       {unread > 0 && (
         <span className="absolute -right-2 -top-2 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4 text-white">
           {unread > 99 ? "99+" : unread}
