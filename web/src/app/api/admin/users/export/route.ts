@@ -7,6 +7,6 @@ import { ROLE_LABELS, USER_CSV_HEADERS, withAdminUsers } from "@/lib/adminUsers"
 export const GET = withAdminUsers(async () => {
   const [users, admins] = await Promise.all([db.user.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] }), adminIds()]);
   const set = new Set(admins);
-  const body = toCsv([USER_CSV_HEADERS, ...users.map((u) => [u.name, u.email, ROLE_LABELS[set.has(u.id) ? "admin" : "user"], u.createdAt.toISOString().slice(0, 10)])]);
+  const body = toCsv([USER_CSV_HEADERS, ...users.map((u) => [u.name, u.email, ROLE_LABELS[set.has(u.id) ? "admin" : "user"], u.jobFunction, u.createdAt.toISOString().slice(0, 10)])]);
   return new Response(body, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="users.csv"' } });
 });

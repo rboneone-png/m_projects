@@ -105,8 +105,8 @@ test("API：匯出 CSV 與匯入（預覽不寫入、新增／更新、錯誤列
   expect(exp.status).toBe(200);
   expect(exp.headers.get("content-disposition")).toContain("users.csv");
   const text = await exp.text();
-  expect(text).toContain("姓名,Email,角色,建立時間");
-  expect(text).toContain(`${ADMIN},管理者`);
+  expect(text).toContain("姓名,Email,角色,職能,建立時間");
+  expect(text).toContain(`${ADMIN},管理者,`);
   expect(text).not.toMatch(/scrypt/); // 不含密碼雜湊
 
   const x = R();
@@ -161,4 +161,47 @@ test("瀏覽器：新增、改角色、編輯、刪除使用者，並看得到�
   await page.getByLabel("使用者 CSV 內容").fill(`姓名,Email,角色\n預覽,pv-${x}@example.com,使用者`);
   await page.getByRole("button", { name: "預覽" }).click();
   await expect(page.getByTestId("user-import-result")).toContainText("新增 1、更新 0、略過 0");
+});
+
+test("職能：新增時設定、修改、清除；超過 40 字 400；匯出匯入帶職能（有欄但留空＝清除，沒有這欄＝不動）", async () => {
+  const admin = await adminCookie();
+  const x = R();
+  const e = `job-${x}@example.com`;
+  const c = await api("POST", "/api/admin/users", { cookie: admin, body: { name: "有職能", email: e, jobFunction: "  機構設計  " } });
+  expect(c.body.jobFunction).toBe("機構設計");
+  expect((await api("POST", "/api/admin/users", { cookie: admin, body: { name: "太長", email: `l-${x}@example.com`, jobFunction: "長".repeat(41) } })).status).toBe(400);
+  expect((await api("PATCH", `/api/admin/users/${c.body.id}`, { cookie: admin, body: { jobFunction: "品保" } })).body.jobFunction).toBe("品保");
+  expect((await api("PATCH", `/api/admin/users/${c.body.id}`, { cookie: admin, body: { name: "改名" } })).body.jobFunction).toBe("品保"); // 沒帶就不動
+  const plain = await loginCookie((await createUser()).email);
+  expect((await api("PATCH", `/api/admin/users/${c.body.id}`, { cookie: plain, body: { jobFunction: "駭客" } })).status).toBe(404);
+
+  const exp = await (await fetch(`${APP}/api/admin/users/export`, { headers: { cookie: admin } })).text();
+  expect(exp).toContain(`改名,${e},使用者,品保,`);
+
+  // 匯入：有職能欄 → 更新；留空 → 清除
+  await api("POST", "/api/admin/users/import", { cookie: admin, body: { csv: `姓名,Email,職能\n改名,${e},模具\n新人,n-${x}@example.com,製程` } });
+  expect((await db.user.findUniqueOrThrow({ where: { email: e } })).jobFunction).toBe("模具");
+  expect((await db.user.findUniqueOrThrow({ where: { email: `n-${x}@example.com` } })).jobFunction).toBe("製程");
+  await api("POST", "/api/admin/users/import", { cookie: admin, body: { csv: `姓名,Email\n改名,${e}` } });
+  expect((await db.user.findUniqueOrThrow({ where: { email: e } })).jobFunction).toBe("模具"); // 沒有職能欄：不動
+  await api("POST", "/api/admin/users/import", { cookie: admin, body: { csv: `姓名,Email,職能\n改名,${e},` } });
+  expect((await db.user.findUniqueOrThrow({ where: { email: e } })).jobFunction).toBe(""); // 有欄但留空：清除
+});
+
+test("瀏覽器：新增時填職能、列表顯示標籤、編輯修改", async ({ page, context }) => {
+  await adminCookie();
+  await context.addCookies([{ name: "session", value: (await loginCookie(ADMIN)).split("=")[1], url: APP }]);
+  const x = R();
+  const email = `jf-${x}@example.com`;
+  await page.goto("/admin/users");
+  await page.getByLabel("新帳號名稱").fill(`職能${x}`);
+  await page.getByLabel("新帳號信箱").fill(email);
+  await page.getByLabel("新帳號職能").fill("機構設計");
+  await page.getByRole("region", { name: "新增使用者" }).getByRole("button", { name: "新增", exact: true }).click();
+  const row = () => page.getByTestId("user").filter({ hasText: `職能${x}` });
+  await expect(row().getByTestId("job")).toHaveText("機構設計");
+  await row().getByRole("button", { name: `編輯 職能${x}` }).click();
+  await page.getByLabel(`職能${x} 的職能`).fill("品保");
+  await page.getByRole("button", { name: "儲存" }).click();
+  await expect(row().getByTestId("job")).toHaveText("品保");
 });
