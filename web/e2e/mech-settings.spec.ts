@@ -107,3 +107,95 @@ test("匯入匯出：匯出 CSV、預覽不寫入、匯入新增與更新", asyn
   expect((await fetch(`${APP}/api/mech/export?type=changes`, { headers: { cookie } })).status).toBe(200);
   expect((await fetch(`${APP}/api/mech/export?type=projects`)).status).toBe(401);
 });
+
+test("關卡與模板：新增（含代號、代號不能重複）、修改、刪除；刪除關卡只能刪最後一個且沒有專案使用，會連同模板一起刪", async () => {
+  const admin = await adminCookie();
+  const plain = await loginCookie((await createUser({ name: "一般人" })).email);
+  await api("POST", "/api/mech/projects", { cookie: admin, body: { name: `種子${R}`, due: "2099-01-01" } }); // 確保預設資料已建立
+  const before = await db.mechStage.findMany({ orderBy: { idx: "asc" } });
+  const code = `T${R}`.slice(0, 8);
+  try {
+    // 新增關卡
+    const c = await api("POST", "/api/mech/stages", { cookie: admin, body: { name: `新關${R}`, code, gate: "檢查點" } });
+    expect(c.status).toBe(201);
+    const idx = c.body.idx as number;
+    expect(await db.mechStage.findUniqueOrThrow({ where: { idx } })).toMatchObject({ code, name: `新關${R}`, gate: "檢查點" });
+    expect((await api("POST", "/api/mech/stages", { cookie: admin, body: { name: "重複代號", code } })).status).toBe(409);
+    // 修改（代號不可撞別人）
+    expect((await api("PATCH", `/api/mech/stages/${idx}`, { cookie: admin, body: { name: `改名${R}` } })).status).toBe(200);
+    expect((await api("PATCH", `/api/mech/stages/${idx}`, { cookie: admin, body: { code: before[0].code } })).status).toBe(409);
+    expect((await db.mechStage.findUniqueOrThrow({ where: { idx } })).name).toBe(`改名${R}`);
+    // 新增、修改、刪除模板項目
+    const t = await api("POST", "/api/mech/templates", { cookie: admin, body: { stage: idx, text: `項目${R}`, grp: "群", dept: "研發", req: false, grades: "C" } });
+    expect(t.status).toBe(201);
+    expect((await api("PATCH", `/api/mech/templates/${t.body.id}`, { cookie: admin, body: { text: `改項目${R}`, req: true } })).status).toBe(200);
+    expect(await db.mechTemplate.findUniqueOrThrow({ where: { id: t.body.id } })).toMatchObject({ text: `改項目${R}`, req: true, grades: "C" });
+    const t2 = await api("POST", "/api/mech/templates", { cookie: admin, body: { stage: idx, text: `另一項${R}` } });
+    expect((await api("DELETE", `/api/mech/templates/${t2.body.id}`, { cookie: admin })).status).toBe(200);
+    expect((await api("DELETE", `/api/mech/templates/${t2.body.id}`, { cookie: admin })).status).toBe(404);
+    expect((await api("DELETE", `/api/mech/templates/${t.body.id}`, { cookie: plain })).status).toBe(404); // 非管理者
+
+    // 刪除關卡：非最後一個不行、非管理者不行
+    expect((await api("DELETE", `/api/mech/stages/${before[before.length - 1].idx}`, { cookie: admin })).status).toBe(400);
+    expect((await api("DELETE", `/api/mech/stages/${idx}`, { cookie: plain })).status).toBe(404);
+    // 有專案停在這一關就不能刪
+    const p = await db.mechProject.create({ data: { code: `DEL-${R}`, name: `停在新關${R}`, stage: idx } });
+    expect((await api("DELETE", `/api/mech/stages/${idx}`, { cookie: admin })).status).toBe(400);
+    await db.mechProject.delete({ where: { id: p.id } });
+    // 可以刪：連同它的模板項目一起刪
+    expect((await api("DELETE", `/api/mech/stages/${idx}`, { cookie: admin })).status).toBe(200);
+    expect(await db.mechStage.findUnique({ where: { idx } })).toBeNull();
+    expect(await db.mechTemplate.count({ where: { stage: idx } })).toBe(0);
+  } finally {
+    await db.mechTemplate.deleteMany({ where: { stage: { gt: before[before.length - 1].idx } } });
+    await db.mechStage.deleteMany({ where: { idx: { gt: before[before.length - 1].idx } } });
+  }
+  expect(await db.mechStage.count()).toBe(before.length);
+});
+
+test("設定頁：新增關卡與檢核項目（表單）、修改、刪除（需再按一次確認）", async ({ page, context }) => {
+  const admin = await adminCookie();
+  await api("POST", "/api/mech/projects", { cookie: admin, body: { name: `種子2${R}`, due: "2099-01-01" } });
+  const before = await db.mechStage.count();
+  const lastIdx = (await db.mechStage.findFirstOrThrow({ orderBy: { idx: "desc" } })).idx;
+  await context.addCookies([{ name: "session", value: admin.replace(/^session=/, ""), url: APP }]);
+  try {
+    await page.goto("/mech/settings");
+    const form = page.getByRole("form", { name: "新增關卡" });
+    await form.getByLabel("新關卡名稱").fill(`介面關${R}`);
+    await form.getByRole("button", { name: "新增關卡" }).click();
+    await expect.poll(() => db.mechStage.count()).toBe(before + 1);
+    const idx = lastIdx + 1;
+    const stage = page.getByTestId(`setting-stage-${idx}`);
+    await stage.locator("summary").click();
+
+    // 新增檢核項目（表單）
+    await stage.getByRole("button", { name: "＋ 新增檢核項目" }).click();
+    await stage.getByLabel("新檢核項目內容").fill(`介面項${R}`);
+    await stage.getByLabel("新項目適用 C 級").check();
+    await stage.getByRole("button", { name: "新增", exact: true }).click();
+    await expect(stage.getByTestId("tpl-row")).toHaveCount(1);
+    expect(await db.mechTemplate.findFirstOrThrow({ where: { stage: idx } })).toMatchObject({ text: `介面項${R}`, grades: "ABC" });
+
+    // 修改（離開欄位自動儲存）
+    const input = stage.getByTestId("tpl-row").getByLabel("檢核項目", { exact: true });
+    await input.fill(`改過${R}`);
+    await input.blur();
+    await expect.poll(async () => (await db.mechTemplate.findFirstOrThrow({ where: { stage: idx } })).text).toBe(`改過${R}`);
+
+    // 刪除檢核項目：第一次按只是確認
+    const del = stage.getByTestId("tpl-row").getByRole("button", { name: /刪除檢核項目/ });
+    await del.click();
+    expect(await db.mechTemplate.count({ where: { stage: idx } })).toBe(1);
+    await del.click();
+    await expect(stage.getByTestId("tpl-row")).toHaveCount(0);
+
+    // 刪除關卡
+    await stage.getByRole("button", { name: "刪除關卡" }).click();
+    await stage.getByRole("button", { name: /再按一次確認刪除/ }).click();
+    await expect.poll(() => db.mechStage.count()).toBe(before);
+  } finally {
+    await db.mechTemplate.deleteMany({ where: { stage: { gt: lastIdx } } });
+    await db.mechStage.deleteMany({ where: { idx: { gt: lastIdx } } });
+  }
+});

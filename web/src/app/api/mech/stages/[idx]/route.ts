@@ -33,19 +33,20 @@ export const PATCH = withMech<Ctx>(async (user, req, { params }) => {
   await requireAdmin(user);
   const cur = await stageOr404((await params).idx);
   const { signers, ...rest } = Patch.parse(await readJson(req));
+  if (rest.code && (await db.mechStage.findFirst({ where: { code: rest.code, idx: { not: cur.idx } } }))) return NextResponse.json({ error: `代號「${rest.code}」已被其他關卡使用` }, { status: 409 });
   if (rest.pre !== undefined && rest.pre.split(",").filter(Boolean).some((n) => Number(n) === cur.idx)) throw new TaskInputError("關卡不能以自己當前置");
   await db.mechStage.update({ where: { idx: cur.idx }, data: { ...rest, ...(signers ? { signers: JSON.stringify([...new Set(signers)]) } : {}) } });
   return NextResponse.json({ ok: true });
 });
 
-// 只能刪除最後一個、而且沒有任何專案或檢核項目使用的關卡
+// 只能刪除最後一個、而且沒有任何專案或檢核項目使用的關卡（關卡順序牽涉既有專案資料）；它的模板項目會一起刪除
 export const DELETE = withMech<Ctx>(async (user, _req, { params }) => {
   await requireAdmin(user);
   const cur = await stageOr404((await params).idx);
   const last = await db.mechStage.findFirst({ orderBy: { idx: "desc" } });
   if (last?.idx !== cur.idx) throw new TaskInputError("只能刪除最後一個關卡");
-  const used = (await db.mechProject.count({ where: { stage: cur.idx } })) + (await db.mechCheck.count({ where: { stage: cur.idx } })) + (await db.mechTemplate.count({ where: { stage: cur.idx } }));
-  if (used) throw new TaskInputError("這個關卡還有專案、檢核項目或模板在使用，不能刪除");
-  await db.mechStage.delete({ where: { idx: cur.idx } });
+  const used = (await db.mechProject.count({ where: { stage: cur.idx } })) + (await db.mechCheck.count({ where: { stage: cur.idx } }));
+  if (used) throw new TaskInputError("還有專案停在這個關卡，或專案裡已有這個關卡的檢核項目，不能刪除");
+  await db.$transaction([db.mechTemplate.deleteMany({ where: { stage: cur.idx } }), db.mechStage.delete({ where: { idx: cur.idx } })]);
   return NextResponse.json({ ok: true });
 });
