@@ -36,6 +36,7 @@ test("任務詳情：同一欄的上一個／下一個", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/tasks/${t3.id}$`)); // 跳過別欄的任務
   await expect(page.getByTestId("task-nav").getByRole("link", { name: "下一個 ▶" })).toHaveCount(0);
   await page.getByTestId("task-nav").getByRole("link", { name: "◀ 上一個" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${t2.id}$`)); // 等第一次換頁完成再點第二次
   await page.getByTestId("task-nav").getByRole("link", { name: "◀ 上一個" }).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${t1.id}$`));
 });

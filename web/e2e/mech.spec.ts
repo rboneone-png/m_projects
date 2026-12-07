@@ -101,7 +101,7 @@ test("瀏覽器：看板新增專案、卡片出現在第一關；詳情頁勾�
   await card.getByRole("link", { name: "瀏覽器專案" }).click();
   await expect(page.getByTestId("mech-project")).toBeVisible();
   const first = page.getByTestId("check-row").first();
-  await first.getByRole("checkbox").check();
+  await first.getByRole("checkbox").click(); // click：被擋時會自己取消勾選，check() 會誤判
   await expect(page.getByText("請先填寫證據，才能勾選完成")).toBeVisible();
   await expect(first.getByRole("checkbox")).not.toBeChecked();
   await first.getByPlaceholder("證據").fill("報告 R-1");
