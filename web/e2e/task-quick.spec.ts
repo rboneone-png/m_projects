@@ -14,8 +14,9 @@ test("任務詳情：截止日快速按鈕（今天／明天）與清除；檢�
   await page.getByTestId("due-presets").getByRole("button", { name: "今天" }).click();
   await expect(page.getByLabel(/截止日/)).toHaveValue(today);
   await page.getByTestId("due-presets").getByRole("button", { name: "下週一" }).click();
-  await expect.poll(async () => new Date((await page.getByLabel(/截止日/).inputValue()) + "T00:00:00Z").getUTCDay()).toBe(1);
-  expect((await page.getByLabel(/截止日/).inputValue()) > today).toBe(true);
+  // 今天若剛好是週一，要先等值真的換成「下週一」（晚於今天）再檢查星期
+  await expect.poll(async () => (await page.getByLabel(/截止日/).inputValue()) > today).toBe(true);
+  expect(new Date((await page.getByLabel(/截止日/).inputValue()) + "T00:00:00Z").getUTCDay()).toBe(1);
 
   await context.clearCookies();
   await context.addCookies([{ name: "session", value: (await loginCookie(viewer.email)).split("=")[1], url: APP }]);

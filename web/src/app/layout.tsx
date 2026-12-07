@@ -20,12 +20,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}` }} />
       </head>
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
-        <header className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:px-6">
+      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased md:flex">
+        {/* 電腦寬度：固定在左側的功能選單；手機寬度：維持頂端橫列 */}
+        <header className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:px-6 md:sticky md:top-0 md:h-screen md:w-48 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-6 md:overflow-y-auto md:border-b-0 md:border-r md:px-4 md:py-5">
           <Link href="/" className="shrink-0 font-semibold">M Projects</Link>
           {/* 手機寬度間距縮小，連結多了也不會撐出橫向捲動 */}
-          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-            <ThemeToggle />
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1 md:flex-col md:items-stretch md:gap-3">
+            <div className="md:order-last md:mt-2"><ThemeToggle /></div>
           {user && (
             <>
               {(await isAdmin(user)) && (
@@ -33,7 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               )}
               <Link href="/mech" className="whitespace-nowrap text-sm hover:underline">機構件</Link>
               <Link href="/tools" className="whitespace-nowrap text-sm hover:underline">工具</Link>
-              <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍</Link>
+              <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍<span className="hidden md:inline"> 搜尋</span></Link>
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">
                 我的任務
                 {overdueCount > 0 && (
@@ -42,12 +43,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </Link>
               <NotificationBell initial={await countUnread(user.id)} />
               <Link href="/settings" className="max-w-24 truncate text-sm hover:underline sm:max-w-none" title="帳號設定">{user.name}</Link>
-              <LogoutButton />
+              <div className="md:mt-auto md:flex md:flex-col md:gap-3"><LogoutButton /></div>
             </>
           )}
           </div>
         </header>
-        <main className="px-4 py-6 sm:p-6">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-6 sm:p-6">{children}</main>
         {user && <Shortcuts />}
       </body>
     </html>
