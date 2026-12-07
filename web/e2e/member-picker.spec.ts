@@ -19,6 +19,17 @@ test("專案成員：擁有者用下拉選單加入已註冊的使用者（已�
   await expect(picker.locator("option", { hasText: editor.email })).toHaveCount(0); // 已在專案的不列出
   await expect(picker.locator("option", { hasText: owner.email })).toHaveCount(0);
 
+  // 關鍵字（空白分隔、全部符合）：比對姓名、職能、Email；只剩一位自動選好
+  const search = page.getByLabel("搜尋要加入的成員");
+  await search.fill(`${R.toLowerCase()} 機構`);
+  await expect(picker.locator("option")).toHaveCount(2); // 提示列＋唯一符合者
+  await expect(picker).toHaveValue(cand.email);
+  await search.fill(`${R} 不存在的詞`);
+  await expect(picker.locator("option")).toHaveText(["沒有符合的使用者"]);
+  await search.fill(`別人${R}`);
+  await expect(picker.locator("option", { hasText: other.email })).toHaveCount(1);
+  await search.fill(`候選${R}`);
+
   await picker.selectOption({ label: `候選${R}（機構設計） · ${cand.email}` });
   await page.getByRole("button", { name: "加入" }).click();
   await expect(page.getByText(cand.email, { exact: true }).first()).toBeVisible();
