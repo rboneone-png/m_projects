@@ -4,7 +4,7 @@ import { StatTiles, StatusChart, WeeklyChart, WorkloadChart, LabelsChart, DoneBy
 import type { Scope } from "@/components/views/ActivityView";
 
 /** 儀表板：單一專案或「所有專案」共用 */
-export default async function DashboardView({ scope }: { scope: Scope }) {
+export default async function DashboardView({ scope, filter }: { scope: Scope; filter?: React.ReactNode }) {
   const project = scope.project;
   const d = await getDashboard(scope.ids);
   return (
@@ -23,7 +23,7 @@ export default async function DashboardView({ scope }: { scope: Scope }) {
           </div>
         ) : (
           <div className="flex gap-3 text-sm">
-            <span className="text-slate-500">合計你參與的所有專案</span>
+            {filter}
             {d.overdue > 0 && <Link href="/my-tasks" className="text-slate-600 hover:underline">查看我的任務 →</Link>}
           </div>
         )}

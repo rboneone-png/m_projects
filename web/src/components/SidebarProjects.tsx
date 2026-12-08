@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 const ITEMS: { href: string; label: string; file?: boolean }[] = [
   { href: "/all/activity", label: "📰 動態" },
@@ -16,6 +16,8 @@ const ITEMS: { href: string; label: string; file?: boolean }[] = [
 /** 左側選單：「我的專案」與它底下整合所有專案的功能（動態、行事曆、儀表板、週報、匯出入、備份）。手機寬度不顯示。 */
 export default function SidebarProjects() {
   const pathname = usePathname();
+  const project = useSearchParams().get("project");
+  const withProject = (href: string) => (project && pathname.startsWith("/all/") ? `${href}${href.includes("?") ? "&" : "?"}project=${encodeURIComponent(project)}` : href);
   return (
     <div className="hidden flex-col md:flex">
       <Link href="/" className="whitespace-nowrap text-sm hover:underline">我的專案</Link>
@@ -24,7 +26,7 @@ export default function SidebarProjects() {
           const on = !i.file && pathname.startsWith(i.href);
           const cls = `rounded px-2 py-1 ${on ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`;
           return i.file ? (
-            <a key={i.href} href={i.href} className={cls}>{i.label}</a>
+            <a key={i.href} href={withProject(i.href)} className={cls}>{i.label}</a>
           ) : (
             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined} className={cls}>{i.label}</Link>
           );

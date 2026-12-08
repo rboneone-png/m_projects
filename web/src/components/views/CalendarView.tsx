@@ -8,12 +8,13 @@ import { monthGrid, parseMonth, shiftMonth } from "@/lib/calendar";
 const PRIO_BAR: Record<string, string> = { high: "border-red-400", medium: "border-amber-400", low: "border-slate-300" };
 
 /** 行事曆：單一專案或「所有專案」共用。base 是這個行事曆自己的路徑（切月份、篩選用相對連結，不需要）。 */
-export default async function CalendarView({ scope, userId, sp }: { scope: Scope; userId: string; sp: { m?: string; mine?: string; hideDone?: string } }) {
+export default async function CalendarView({ scope, userId, sp, filter }: { scope: Scope; userId: string; sp: { m?: string; mine?: string; hideDone?: string; project?: string }; filter?: React.ReactNode }) {
   const project = scope.project;
   const today = todayIn(reminderTimeZone());
   const mine = sp.mine === "1", hideDone = sp.hideDone === "1";
   const ym = parseMonth(sp.m) ?? today.slice(0, 7);
-  const keep = `${mine ? "&mine=1" : ""}${hideDone ? "&hideDone=1" : ""}`;
+  const proj = sp.project ? `&project=${sp.project}` : "";
+  const keep = `${mine ? "&mine=1" : ""}${hideDone ? "&hideDone=1" : ""}${proj}`;
   const weeks = monthGrid(ym);
   const from = weeks[0][0].date;
   const to = weeks[weeks.length - 1][6].date;
@@ -48,13 +49,14 @@ export default async function CalendarView({ scope, userId, sp }: { scope: Scope
       )}
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">🗓️ {project ? "行事曆" : "行事曆（所有專案）"}</h1>
-        <div className="flex items-center gap-1 text-sm">
+        <div className="flex flex-wrap items-center gap-1 text-sm">
+          {filter}
           <Link href={`?m=${shiftMonth(ym, -1)}${keep}`} aria-label="上個月" className="rounded border bg-white px-2 py-1 hover:bg-slate-50">←</Link>
           <span className="px-2 font-medium" data-testid="month">{y} 年 {Number(m)} 月</span>
           <Link href={`?m=${shiftMonth(ym, 1)}${keep}`} aria-label="下個月" className="rounded border bg-white px-2 py-1 hover:bg-slate-50">→</Link>
           <Link href={keep ? `?${keep.slice(1)}` : "?"} className="ml-1 rounded border bg-white px-2 py-1 hover:bg-slate-50">今天</Link>
-          <Link href={`?m=${ym}${mine ? "" : "&mine=1"}${hideDone ? "&hideDone=1" : ""}`} aria-pressed={mine} className={`ml-2 rounded border px-2 py-1 ${mine ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>只看我的</Link>
-          <Link href={`?m=${ym}${mine ? "&mine=1" : ""}${hideDone ? "" : "&hideDone=1"}`} aria-pressed={hideDone} className={`rounded border px-2 py-1 ${hideDone ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>隱藏已完成</Link>
+          <Link href={`?m=${ym}${mine ? "" : "&mine=1"}${hideDone ? "&hideDone=1" : ""}${proj}`} aria-pressed={mine} className={`ml-2 rounded border px-2 py-1 ${mine ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>只看我的</Link>
+          <Link href={`?m=${ym}${mine ? "&mine=1" : ""}${hideDone ? "" : "&hideDone=1"}${proj}`} aria-pressed={hideDone} className={`rounded border px-2 py-1 ${hideDone ? "bg-slate-900 text-white" : "bg-white hover:bg-slate-50"}`}>隱藏已完成</Link>
         </div>
       </div>
 
