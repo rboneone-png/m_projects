@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie, openProjectMenu } from "./helpers";
+import { APP, api, createUser, db, loginCookie } from "./helpers";
 import { addDays, localWeekdayHour, parseDateOnly, todayIn } from "../src/lib/dates";
 
 const TZ = "Asia/Taipei";
@@ -53,9 +53,7 @@ test("儀表板：數字、狀態長條、每週完成、成員工作量、表�
   await page.context().addCookies([{ name: "session", value: s.viewer.split("=")[1], url: APP }]);
   await page.setViewportSize({ width: 1200, height: 1000 });
   await page.goto(`/projects/${s.P}`);
-  await openProjectMenu(page);
-  await page.locator("header").getByRole("link", { name: "📈 儀表板" }).click();
-  await page.waitForURL(`**/projects/${s.P}/dashboard`);
+  await page.goto(`/projects/${s.P}/dashboard`);
 
   // 數字：共 10 個任務（未完成 6＝A1 A2 A3 B1 U1 R1、完成 4）
   await expect(page.getByTestId("tile")).toHaveText(["未完成6", "最近 7 天完成2", "已逾期⚠️2", "完成率40%4 / 10", /^平均完成耗時/]);

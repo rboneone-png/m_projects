@@ -36,7 +36,7 @@ export async function loadProjectForExport(projectId: string) {
 }
 type Loaded = Awaited<ReturnType<typeof loadProjectForExport>>;
 
-export function tasksCsv(p: Loaded) {
+function tasksCsvRows(p: Loaded) {
   const rows: (string | number | null)[][] = [["標題", "狀態", "優先級", "負責人", "截止日", "預估工時", "標籤", "檢查清單", "留言數", "附件數", "建立時間", "描述"]];
   for (const t of p.tasks) {
     rows.push([
@@ -54,8 +54,10 @@ export function tasksCsv(p: Loaded) {
       t.description,
     ]);
   }
-  return toCsv(rows);
+  return rows;
 }
+
+export const tasksCsv = (p: Loaded) => toCsv(tasksCsvRows(p));
 
 /** 專案 Markdown：依狀態分段，每個任務一行（含檢查清單），方便貼到文件或 wiki */
 export function projectMarkdown(p: Loaded) {
@@ -103,4 +105,30 @@ export function projectJson(p: Loaded) {
     null,
     2,
   );
+}
+
+/** 「所有專案」匯出：把使用者參與的每個專案依名稱排好，逐一載入 */
+export async function loadAllForExport(projectIds: string[]) {
+  const list = await Promise.all(projectIds.map((id) => loadProjectForExport(id)));
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** 所有專案合成一張任務表：多一欄「專案」放在最前面 */
+export function allTasksCsv(ps: Loaded[]) {
+  const rows: (string | number | null)[][] = [];
+  for (const p of ps) {
+    const parsed = tasksCsvRows(p);
+    if (rows.length === 0) rows.push(["專案", ...parsed[0]]);
+    for (const r of parsed.slice(1)) rows.push([p.name, ...r]);
+  }
+  if (rows.length === 0) rows.push(["專案", "標題"]);
+  return toCsv(rows);
+}
+
+export function allMarkdown(ps: Loaded[]) {
+  return ps.map((p) => projectMarkdown(p)).join("\n---\n\n");
+}
+
+export function allJson(ps: Loaded[]) {
+  return JSON.stringify({ format: "m-projects-export-all", version: 1, exportedAt: iso(new Date()), projects: ps.map((p) => JSON.parse(projectJson(p))) }, null, 2);
 }

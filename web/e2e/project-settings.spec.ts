@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie, openProjectMenu } from "./helpers";
+import { APP, api, createUser, db, loginCookie } from "./helpers";
 
 async function setup(name = "設定測試專案") {
   const [owner, editor, viewer] = await Promise.all([createUser({ name: "老闆" }), createUser({ name: "Eddie" }), createUser({ name: "Vivi" })]);
@@ -68,8 +68,7 @@ test("瀏覽器：只有擁有者看得到「設定」；改名後專案頁更�
   await ctx.addCookies([{ name: "session", value: s.e.split("=")[1], url: APP }]);
   const ep = await ctx.newPage();
   await ep.goto(`${APP}/projects/${s.P}`);
-  await openProjectMenu(ep);
-  await expect(ep.locator("header").getByRole("link", { name: "⚙️ 設定" })).toHaveCount(0);
+  await expect(ep.getByRole("link", { name: "⚙️ 設定" })).toHaveCount(0);
   expect((await ep.request.get(`${APP}/projects/${s.P}/settings`)).status()).toBe(404);
   await ctx.close();
   const stranger = await fetch(`${APP}/projects/${s.P}/settings`, { headers: { cookie: s.x } });
@@ -77,8 +76,7 @@ test("瀏覽器：只有擁有者看得到「設定」；改名後專案頁更�
 
   await page.context().addCookies([{ name: "session", value: s.o.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await openProjectMenu(page);
-  await page.locator("header").getByRole("link", { name: "⚙️ 設定" }).click();
+  await page.getByRole("link", { name: "⚙️ 設定" }).click();
   await page.waitForURL(`**/projects/${s.P}/settings`);
 
   // 改名

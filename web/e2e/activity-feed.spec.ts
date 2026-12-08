@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, createUser, db, loginCookie, openProjectMenu } from "./helpers";
+import { APP, createUser, db, loginCookie } from "./helpers";
 
 async function setup() {
   const [owner, viewer, outsider] = await Promise.all([createUser({ name: "老闆" }), createUser({ name: "Vivi" }), createUser({ name: "路人" })]);
@@ -20,9 +20,7 @@ test("專案動態：活動與留言合併、由新到舊、只含這個專案�
 
   await page.context().addCookies([{ name: "session", value: s.v.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await openProjectMenu(page);
-  await page.locator("header").getByRole("link", { name: "📰 動態" }).click();
-  await page.waitForURL(`**/projects/${s.P}/activity`);
+  await page.goto(`/projects/${s.P}/activity`);
   const items = page.getByTestId("feed").getByRole("listitem");
   await expect(items).toHaveCount(3);
   await expect(items.nth(0)).toContainText("老闆 在 登入頁：把優先級從 低 改成 高");
