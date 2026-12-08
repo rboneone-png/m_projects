@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie, openProjectMenu } from "./helpers";
+import { APP, api, createUser, db, loginCookie } from "./helpers";
 import { normalizeDate, parseCsv, parseTaskRows } from "../src/lib/csv";
 
 const members = [{ id: "u1", name: "阿明", email: "ming@example.com" }, { id: "u2", name: "小華", email: "hua@example.com" }];
@@ -128,9 +128,9 @@ test("瀏覽器：選檔案 → 預覽（錯誤與警告）→ 匯入 → 看板
 
   await page.context().addCookies([{ name: "session", value: s.o.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await openProjectMenu(page);
-  await page.locator("header").getByRole("link", { name: "⬆️ 匯入 CSV" }).click();
-  await page.waitForURL(`**/projects/${s.P}/import`);
+  await page.goto(`/all/import`);
+  await expect(page.getByTestId("import-projects")).toContainText("匯入專案");
+  await page.goto(`/all/import?project=${s.P}`);
   await page.getByLabel("CSV 檔案").setInputFiles(file);
   await expect(page.getByTestId("preview-summary")).toContainText("可匯入 2 筆");
   await expect(page.getByTestId("preview-summary")).toContainText("1 筆有問題");
@@ -149,9 +149,10 @@ test("瀏覽器：選檔案 → 預覽（錯誤與警告）→ 匯入 → 看板
   const ctx = await browser.newContext();
   await ctx.addCookies([{ name: "session", value: s.v.split("=")[1], url: APP }]);
   const vp = await ctx.newPage();
-  await vp.goto(`${APP}/projects/${s.P}`);
-  await openProjectMenu(vp);
-  await expect(vp.locator("header").getByRole("link", { name: "⬆️ 匯入 CSV" })).toHaveCount(0);
+  await vp.goto(`${APP}/all/import`); // 檢視者：清單裡沒有這個專案
+  await expect(vp.getByTestId("import-projects")).not.toContainText("匯入專案");
+  expect((await vp.goto(`${APP}/all/import?project=${s.P}`))!.status()).toBe(200);
+  await expect(vp.getByLabel("CSV 檔案")).toHaveCount(0);
   expect((await vp.goto(`${APP}/projects/${s.P}/import`))!.status()).toBe(404);
   await ctx.close();
 });

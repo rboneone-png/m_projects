@@ -35,21 +35,58 @@ test("左側選單：M Projects 只是標題，「我的專案」是獨立項目
   await expect(page.getByRole("heading", { name: "我的專案" })).toBeVisible();
 });
 
-test("左側「我的專案」：預設收合、可展開，專案頁的功能（動態、匯出、設定…）在這裡；專案頁標題旁不再有這些按鈕", async ({ page, context }) => {
-  const u = await createUser({ name: "側欄專案" });
-  const p = await db.project.create({ data: { name: "側欄測試專案", members: { create: [{ userId: u.id, role: "owner" }] } } });
-  await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
-  await page.goto(`/projects/${p.id}`);
-  const side = page.locator("header");
-  await expect(side.getByRole("navigation", { name: "我的專案選單" })).toHaveCount(0);
-  await expect(page.locator("main").getByRole("link", { name: "📰 動態" })).toBeHidden();
-  await side.getByRole("button", { name: "展開我的專案選單" }).click();
-  const nav = side.getByRole("navigation", { name: "我的專案選單" });
-  await expect(nav.getByRole("link")).toHaveText(["📋 任務", "📰 動態", "🗓️ 行事曆", "📈 儀表板", "📊 週報", "⬇️ 匯出 CSV", "⬆️ 匯入 CSV", "📝 匯出 Markdown", "💾 備份 JSON", "⚙️ 設定"]);
-  await nav.getByRole("link", { name: "📰 動態" }).click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${p.id}/activity$`));
-  await page.reload();
-  await expect(side.getByRole("button", { name: "收合我的專案選單" })).toBeVisible();
-  await side.getByRole("button", { name: "收合我的專案選單" }).click();
-  await expect(side.getByRole("navigation", { name: "我的專案選單" })).toHaveCount(0);
+test("左側「我的專案」底下是整合所有專案的功能：動態、行事曆、儀表板、週報、匯出入、備份", async ({ page, context }) => {
+  const u = await createUser({ name: "整合" });
+  const r = Math.random().toString(36).slice(2, 7);
+  const [pa, pb] = await Promise.all([
+    db.project.create({ data: { name: `甲${r}`, members: { create: [{ userId: u.id, role: "owner" }] } } }),
+    db.project.create({ data: { name: `乙${r}`, members: { create: [{ userId: u.id, role: "owner" }] } } }),
+  ]);
+  const today = new Date();
+  await db.task.create({ data: { projectId: pa.id, title: `甲任務${r}`, dueDate: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 15)) } });
+  await db.task.create({ data: { projectId: pb.id, title: `乙任務${r}`, dueDate: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 16)) } });
+  const other = await db.project.create({ data: { name: `外人專案${r}`, tasks: { create: { title: `外人任務${r}` } } } });
+  const cookie = (await loginCookie(u.email)).split("=")[1];
+  await context.addCookies([{ name: "session", value: cookie, url: APP }]);
+  await page.goto("/");
+  const nav = page.locator("header").getByRole("navigation", { name: "所有專案的功能" });
+  await expect(nav.getByRole("link")).toHaveText(["📰 動態", "🗓️ 行事曆", "📈 儀表板", "📊 週報", "⬇️ 匯出 CSV", "⬆️ 匯入 CSV", "📝 匯出 Markdown", "💾 備份 JSON"]);
+
+  await nav.getByRole("link", { name: "🗓️ 行事曆" }).click();
+  await expect(page).toHaveURL(/\/all\/calendar$/);
+  await expect(page.getByRole("link", { name: `[甲${r}] 甲任務${r}` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `[乙${r}] 乙任務${r}` })).toBeVisible();
+  await expect(page.getByText(`外人任務${r}`)).toHaveCount(0);
+
+  await nav.getByRole("link", { name: "📈 儀表板" }).click();
+  await expect(page).toHaveURL(/\/all\/dashboard$/);
+  await expect(page.getByRole("heading", { name: "📈 儀表板" })).toBeVisible();
+
+  await nav.getByRole("link", { name: "📊 週報" }).click();
+  await expect(page.getByRole("heading", { name: /週報（所有專案）/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: `甲${r}` })).toBeVisible();
+
+  // 匯出：只含自己參與的專案
+  const cj = `session=${cookie}`;
+  const csv = await (await fetch(`${APP}/api/export?format=csv`, { headers: { cookie: cj } })).text();
+  expect(csv).toContain(`甲任務${r}`);
+  expect(csv).toContain(`乙任務${r}`);
+  expect(csv).not.toContain(`外人任務${r}`);
+  expect(csv.split("\n")[0]).toContain("專案");
+  const json = JSON.parse(await (await fetch(`${APP}/api/export?format=json`, { headers: { cookie: cj } })).text());
+  expect(json.projects.map((p: { project: { name: string } }) => p.project.name).sort()).toEqual([`乙${r}`, `甲${r}`].sort());
+  const md = await (await fetch(`${APP}/api/export?format=md`, { headers: { cookie: cj } })).text();
+  expect(md).toContain(`# 甲${r}`);
+  expect((await fetch(`${APP}/api/export?format=csv`)).status).toBe(401);
+  void other;
+
+  // 匯入：先選專案
+  await nav.getByRole("link", { name: "⬆️ 匯入 CSV" }).click();
+  await expect(page.getByTestId("import-projects")).toContainText(`甲${r}`);
+  await expect(page.getByTestId("import-projects")).not.toContainText(`外人專案${r}`);
+
+  // 手機寬度沒有側欄：專案頁維持單一專案的按鈕
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/projects/${pa.id}`);
+  await expect(page.getByRole("link", { name: "📰 動態" })).toBeVisible();
 });

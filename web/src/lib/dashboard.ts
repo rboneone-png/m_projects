@@ -31,14 +31,15 @@ export type DashboardData = {
 };
 
 /** 儀表板數字：全部由資料庫計算。時間依 REMINDER_TZ。 */
-export async function getDashboard(projectId: string, now = new Date()): Promise<DashboardData> {
+export async function getDashboard(projectIdIn: string | string[], now = new Date()): Promise<DashboardData> {
+  const projectId = Array.isArray(projectIdIn) ? { in: projectIdIn } : projectIdIn;
   const tz = reminderTimeZone();
   const today = todayIn(tz, now);
   const monday = addDays(today, -((localWeekdayHour(tz, now).weekday + 6) % 7));
   const weekStarts = Array.from({ length: WEEKS }, (_, i) => addDays(monday, -7 * (WEEKS - 1 - i)));
   const since = new Date(now.getTime() - (WEEKS * 7 + 1) * DAY); // 多抓一天，時區邊界再用日期字串過濾
 
-  const [tasks, members, doneEvents] = await Promise.all([
+  const [tasks, membersRaw, doneEvents] = await Promise.all([
     db.task.findMany({ where: { projectId }, select: { status: true, dueDate: true, assigneeId: true, estimateHours: true, actualHours: true, labels: { select: { label: { select: { name: true, color: true } } } } } }),
     db.projectMember.findMany({ where: { projectId }, include: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } }),
     db.taskActivity.findMany({
@@ -70,6 +71,8 @@ export async function getDashboard(projectId: string, now = new Date()): Promise
     const hours = Math.round(mine.reduce((n, t) => n + (t.estimateHours ?? 0), 0) * 100) / 100;
     return { onTrack: mine.length - overdue, overdue, hours };
   };
+  // 多個專案時同一個人可能在好幾個專案裡，只算一次
+  const members = [...new Map(membersRaw.map((m) => [m.userId, m])).values()];
   const workload = members
     .map((m) => ({ name: m.user.name, ...openOf((t) => t.assigneeId === m.userId) }))
     .filter((w) => w.onTrack + w.overdue > 0)
