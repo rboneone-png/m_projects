@@ -66,6 +66,18 @@ test("左側「我的專案」底下是整合所有專案的功能：動態、�
   await expect(page.getByRole("heading", { name: /週報（所有專案）/ })).toBeVisible();
   await expect(page.getByRole("link", { name: `甲${r}` })).toBeVisible();
 
+  // 專案篩選：選單一專案就只看它（行事曆、匯出都跟著）
+  await page.goto("/all/calendar");
+  await page.getByLabel("專案篩選").selectOption(pb.id);
+  await expect(page).toHaveURL(new RegExp(`project=${pb.id}`));
+  await expect(page.getByRole("link", { name: `[乙${r}] 乙任務${r}` })).toBeVisible();
+  await expect(page.getByRole("link", { name: `[甲${r}] 甲任務${r}` })).toHaveCount(0);
+  await expect(page.locator("header").getByRole("link", { name: "⬇️ 匯出 CSV" })).toHaveAttribute("href", `/api/export?format=csv&project=${pb.id}`);
+  await page.goto(`/all/dashboard?project=${pa.id}`);
+  await expect(page.getByLabel("專案篩選")).toHaveValue(pa.id);
+  await page.goto(`/all/activity?project=${other.id}`); // 不是自己的專案：忽略篩選，不會露出別人的資料
+  await expect(page.getByLabel("專案篩選")).toHaveValue("");
+
   // 匯出：只含自己參與的專案
   const cj = `session=${cookie}`;
   const csv = await (await fetch(`${APP}/api/export?format=csv`, { headers: { cookie: cj } })).text();
@@ -77,6 +89,11 @@ test("左側「我的專案」底下是整合所有專案的功能：動態、�
   expect(json.projects.map((p: { project: { name: string } }) => p.project.name).sort()).toEqual([`乙${r}`, `甲${r}`].sort());
   const md = await (await fetch(`${APP}/api/export?format=md`, { headers: { cookie: cj } })).text();
   expect(md).toContain(`# 甲${r}`);
+  const only = await (await fetch(`${APP}/api/export?format=csv&project=${pb.id}`, { headers: { cookie: cj } })).text();
+  expect(only).toContain(`乙任務${r}`);
+  expect(only).not.toContain(`甲任務${r}`);
+  expect((await fetch(`${APP}/api/export?format=csv&project=${other.id}`, { headers: { cookie: cj } })).status).toBe(200);
+  expect(await (await fetch(`${APP}/api/export?format=csv&project=${other.id}`, { headers: { cookie: cj } })).text()).not.toContain(`外人任務${r}`);
   expect((await fetch(`${APP}/api/export?format=csv`)).status).toBe(401);
   void other;
 

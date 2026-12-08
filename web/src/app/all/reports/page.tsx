@@ -2,8 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { myProjectIds } from "@/lib/myProjects";
+import { allScope } from "@/lib/myProjects";
 import { parseStats } from "@/lib/reports";
+import ProjectScopeSelect from "@/components/ProjectScopeSelect";
 import Markdown from "@/components/Markdown";
 import LocalTime from "@/components/LocalTime";
 
@@ -11,10 +12,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "週報 · M Projects" };
 
 /** 所有專案的週報：每個專案最近一份，由新到舊；要產生新的或看歷史，進該專案的週報頁 */
-export default async function AllReportsPage() {
+export default async function AllReportsPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const ids = await myProjectIds(user.id);
+  const { ids, projects: mine, selected } = await allScope(user.id, (await searchParams).project);
   const projects = await db.project.findMany({
     where: { id: { in: ids } },
     select: { id: true, name: true, reports: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, content: true, stats: true, createdAt: true, kind: true } } },
@@ -25,6 +26,7 @@ export default async function AllReportsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-2xl font-bold">📊 週報（所有專案）</h1>
+      <ProjectScopeSelect projects={mine} selected={selected} />
       <p className="text-sm text-slate-500">每個專案最近的一份報告；要產生新的週報或看歷史，點專案名稱進入該專案的週報。</p>
       {withReport.map((p) => {
         const r = p.reports[0];

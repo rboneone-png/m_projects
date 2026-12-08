@@ -5,7 +5,7 @@ import LocalTime from "@/components/LocalTime";
 export type Scope = { ids: string[]; project?: { id: string; name: string } };
 
 /** 動態：單一專案或「所有專案」（scope.project 沒有值）共用 */
-export default async function ActivityView({ scope, sp }: { scope: Scope; sp: { before?: string; kind?: string; actor?: string } }) {
+export default async function ActivityView({ scope, sp, filter }: { scope: Scope; sp: { before?: string; kind?: string; actor?: string; project?: string }; filter?: React.ReactNode }) {
   const project = scope.project;
   const raw = sp.before;
   const parsed = raw ? new Date(raw) : null;
@@ -23,7 +23,10 @@ export default async function ActivityView({ scope, sp }: { scope: Scope; sp: { 
       )}
       <h1 className="text-2xl font-bold">📰 {project ? "專案動態" : "動態"}</h1>
       <p className="text-sm text-slate-500">{project ? "這個專案" : "你參與的所有專案，"}所有任務的變更與留言，由新到舊。</p>
+      <div className="flex flex-wrap items-center gap-2">
+      {filter}
       <form method="get" className="flex flex-wrap items-center gap-2 text-sm" role="search">
+        {sp.project && <input type="hidden" name="project" value={sp.project} />}
         <select aria-label="動態類型" name="kind" defaultValue={sp.kind ?? ""} className="rounded border bg-white px-2 py-1">
           <option value="">全部動態</option>
           <option value="comment">只看留言</option>
@@ -35,6 +38,7 @@ export default async function ActivityView({ scope, sp }: { scope: Scope; sp: { 
         </select>
         <button className="rounded border bg-white px-2 py-1">套用</button>
       </form>
+      </div>
       <ul className="divide-y rounded-lg border bg-white" data-testid="feed">
         {items.map((i) => (
           <li key={i.key} className="space-y-0.5 px-3 py-2 text-sm">
@@ -52,7 +56,7 @@ export default async function ActivityView({ scope, sp }: { scope: Scope; sp: { 
         {items.length === 0 && <li className="px-3 py-6 text-center text-slate-400">還沒有任何動態</li>}
       </ul>
       {feed.next && (
-        <Link href={`?before=${encodeURIComponent(feed.next)}${sp.kind ? `&kind=${sp.kind}` : ""}${sp.actor ? `&actor=${encodeURIComponent(sp.actor)}` : ""}`} className="block rounded border bg-white py-2 text-center text-sm hover:bg-slate-50">載入更早的動態</Link>
+        <Link href={`?before=${encodeURIComponent(feed.next)}${sp.project ? `&project=${sp.project}` : ""}${sp.kind ? `&kind=${sp.kind}` : ""}${sp.actor ? `&actor=${encodeURIComponent(sp.actor)}` : ""}`} className="block rounded border bg-white py-2 text-center text-sm hover:bg-slate-50">載入更早的動態</Link>
       )}
     </div>
   );
