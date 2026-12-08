@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie } from "./helpers";
+import { APP, api, createUser, db, loginCookie, openProjectMenu } from "./helpers";
 import { monthGrid, parseMonth, shiftMonth } from "../src/lib/calendar";
 import { addDays, parseDateOnly, todayIn } from "../src/lib/dates";
 
@@ -124,7 +124,8 @@ test("行事曆：任務出現在截止日、未排期清單、換月、權限",
 
   await page.context().addCookies([{ name: "session", value: s.v.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await page.getByRole("link", { name: "🗓️ 行事曆" }).click();
+  await openProjectMenu(page);
+  await page.locator("header").getByRole("link", { name: "🗓️ 行事曆" }).click();
   await page.waitForURL(`**/projects/${s.P}/calendar`);
 
   const day = page.locator(`[data-date="${mid}"]`);
