@@ -152,3 +152,11 @@ export function mockLog(): MockEntry[] {
   if (!fs.existsSync(f)) return [];
   return fs.readFileSync(f, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
 }
+
+/** 展開左側選單的「我的專案」（預設收合）；已展開就不動 */
+export async function openProjectMenu(page: import("@playwright/test").Page) {
+  const btn = page.locator("header").getByRole("button", { name: "展開我的專案選單" });
+  if (await btn.count()) await btn.click();
+  // 等到身分載入完（匯入、設定等項目依身分顯示）
+  await page.locator('header nav[aria-label="我的專案選單"]:not([data-role=""])').waitFor();
+}

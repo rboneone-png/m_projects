@@ -7,6 +7,7 @@ import { countUnread } from "@/lib/notificationQueries";
 import { countMyOverdue } from "@/lib/myOverdue";
 import { isAdmin } from "@/lib/admin";
 import Shortcuts from "@/components/Shortcuts";
+import SidebarProjects from "@/components/SidebarProjects";
 import SidebarMech from "@/components/SidebarMech";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
@@ -38,7 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="md:order-last md:mt-2"><ThemeToggle /></div>
           {user && (
             <>
-              <Link href="/" className="hidden whitespace-nowrap text-sm hover:underline md:block">我的專案</Link>
+              <SidebarProjects />
               {(await isAdmin(user)) && (
                 <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
               )}

@@ -72,7 +72,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{project.name}</h1>
             <StarButton projectId={project.id} initial={!!(await db.projectStar.findUnique({ where: { userId_projectId: { userId: user.id, projectId: id } }, select: { userId: true } }))} />
-            <Link href={`/projects/${project.id}/activity`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📰 動態</Link>
+            {/* 電腦寬度：這些功能在左側選單「我的專案」裡；手機沒有側欄，維持在這裡 */}
+            <div className="contents md:hidden">
+<Link href={`/projects/${project.id}/activity`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📰 動態</Link>
             <Link href={`/projects/${project.id}/calendar`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">🗓️ 行事曆</Link>
             <Link href={`/projects/${project.id}/dashboard`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📈 儀表板</Link>
             <Link href={`/projects/${project.id}/reports`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">📊 週報</Link>
@@ -83,6 +85,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             {role === "owner" && (
               <Link href={`/projects/${project.id}/settings`} className="rounded border bg-white px-2 py-0.5 text-sm hover:bg-slate-50">⚙️ 設定</Link>
             )}
+            </div>
           </div>
           {project.archivedAt && <p role="status" className="mb-1 rounded bg-slate-100 px-2 py-1 text-sm text-slate-600" data-testid="archived-banner">📦 這個專案已封存：不會再發出提醒、週報與風險提醒，資料完整保留。擁有者可以到「設定」取消封存。</p>}
           {project.description && <div className="text-slate-600" data-testid="project-description"><Markdown>{project.description}</Markdown></div>}

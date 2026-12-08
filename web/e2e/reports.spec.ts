@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie, mockLog } from "./helpers";
+import { APP, api, createUser, db, loginCookie, mockLog, openProjectMenu } from "./helpers";
 import { addDays, parseDateOnly, todayIn } from "../src/lib/dates";
 
 const DAY = 86_400_000;
@@ -108,7 +108,8 @@ test("瀏覽器：從專案頁進入、產生週報、顯示數字與內容（�
   });
   await page.context().addCookies([{ name: "session", value: s.a.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await page.getByRole("link", { name: "📊 週報" }).click();
+  await openProjectMenu(page);
+  await page.locator("header").getByRole("link", { name: "📊 週報" }).click();
   await page.waitForURL(`**/projects/${s.P}/reports`);
   await expect(page.getByText("還沒有週報，按右上角產生第一份。")).toBeVisible();
 

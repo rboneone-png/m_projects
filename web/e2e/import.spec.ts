@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie } from "./helpers";
+import { APP, api, createUser, db, loginCookie, openProjectMenu } from "./helpers";
 import { normalizeDate, parseCsv, parseTaskRows } from "../src/lib/csv";
 
 const members = [{ id: "u1", name: "阿明", email: "ming@example.com" }, { id: "u2", name: "小華", email: "hua@example.com" }];
@@ -128,7 +128,8 @@ test("瀏覽器：選檔案 → 預覽（錯誤與警告）→ 匯入 → 看板
 
   await page.context().addCookies([{ name: "session", value: s.o.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await page.getByRole("link", { name: "⬆️ 匯入 CSV" }).click();
+  await openProjectMenu(page);
+  await page.locator("header").getByRole("link", { name: "⬆️ 匯入 CSV" }).click();
   await page.waitForURL(`**/projects/${s.P}/import`);
   await page.getByLabel("CSV 檔案").setInputFiles(file);
   await expect(page.getByTestId("preview-summary")).toContainText("可匯入 2 筆");
@@ -149,7 +150,8 @@ test("瀏覽器：選檔案 → 預覽（錯誤與警告）→ 匯入 → 看板
   await ctx.addCookies([{ name: "session", value: s.v.split("=")[1], url: APP }]);
   const vp = await ctx.newPage();
   await vp.goto(`${APP}/projects/${s.P}`);
-  await expect(vp.getByRole("link", { name: "⬆️ 匯入 CSV" })).toHaveCount(0);
+  await openProjectMenu(vp);
+  await expect(vp.locator("header").getByRole("link", { name: "⬆️ 匯入 CSV" })).toHaveCount(0);
   expect((await vp.goto(`${APP}/projects/${s.P}/import`))!.status()).toBe(404);
   await ctx.close();
 });

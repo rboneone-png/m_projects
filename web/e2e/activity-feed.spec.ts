@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, createUser, db, loginCookie } from "./helpers";
+import { APP, createUser, db, loginCookie, openProjectMenu } from "./helpers";
 
 async function setup() {
   const [owner, viewer, outsider] = await Promise.all([createUser({ name: "老闆" }), createUser({ name: "Vivi" }), createUser({ name: "路人" })]);
@@ -20,7 +20,8 @@ test("專案動態：活動與留言合併、由新到舊、只含這個專案�
 
   await page.context().addCookies([{ name: "session", value: s.v.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await page.getByRole("link", { name: "📰 動態" }).click();
+  await openProjectMenu(page);
+  await page.locator("header").getByRole("link", { name: "📰 動態" }).click();
   await page.waitForURL(`**/projects/${s.P}/activity`);
   const items = page.getByTestId("feed").getByRole("listitem");
   await expect(items).toHaveCount(3);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, createUser, db, loginCookie } from "./helpers";
+import { APP, createUser, db, loginCookie, openProjectMenu } from "./helpers";
 
 async function setup() {
   const [owner, viewer, outsider] = await Promise.all([createUser({ name: "老闆" }), createUser({ name: "Vivi" }), createUser({ name: "路人" })]);
@@ -56,6 +56,8 @@ test("瀏覽器：專案頁有匯出連結", async ({ page }) => {
   const s = await setup();
   await page.context().addCookies([{ name: "session", value: s.v.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}`);
-  await expect(page.getByRole("link", { name: "⬇️ 匯出 CSV" })).toHaveAttribute("href", `/api/projects/${s.P}/export?format=csv`);
-  await expect(page.getByRole("link", { name: "💾 備份 JSON" })).toBeVisible();
+  await openProjectMenu(page);
+  await expect(page.locator("header").getByRole("link", { name: "⬇️ 匯出 CSV" })).toHaveAttribute("href", `/api/projects/${s.P}/export?format=csv`);
+  await openProjectMenu(page);
+  await expect(page.locator("header").getByRole("link", { name: "💾 備份 JSON" })).toBeVisible();
 });
