@@ -61,6 +61,16 @@ test("左側「我的專案」底下是整合所有專案的功能：動態、�
   await nav.getByRole("link", { name: "📈 儀表板" }).click();
   await expect(page).toHaveURL(/\/all\/dashboard$/);
   await expect(page.getByRole("heading", { name: "📈 儀表板" })).toBeVisible();
+  // 底部「人員與專案清單」預設收合，展開後列出專案與人員
+  const roster = page.getByTestId("roster");
+  await expect(roster).not.toHaveAttribute("open", "");
+  await expect(roster.getByRole("region", { name: "專案清單" })).toBeHidden();
+  await roster.getByText("人員與專案清單").click();
+  await expect(roster.getByRole("region", { name: "專案清單" }).getByRole("link", { name: `甲${r}` })).toBeVisible();
+  await expect(roster.getByRole("region", { name: "專案清單" }).getByRole("link", { name: `乙${r}` })).toBeVisible();
+  await expect(roster.getByRole("region", { name: "人員清單" })).toContainText("整合");
+  await roster.getByText("人員與專案清單").click();
+  await expect(roster.getByRole("region", { name: "專案清單" })).toBeHidden();
 
   await nav.getByRole("link", { name: "📊 週報" }).click();
   await expect(page.getByRole("heading", { name: /週報（所有專案）/ })).toBeVisible();
