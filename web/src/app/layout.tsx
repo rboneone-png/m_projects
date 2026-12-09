@@ -39,13 +39,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="md:order-last md:mt-2"><ThemeToggle /></div>
           {user && (
             <>
-              <SidebarProjects />
-              {(await isAdmin(user)) && (
-                <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
-              )}
-              <SidebarMech />
-              <Link href="/tools" className="whitespace-nowrap text-sm hover:underline">工具</Link>
-              <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍<span className="hidden md:inline"> 搜尋</span></Link>
               <Link href="/my-tasks" className="whitespace-nowrap text-sm hover:underline">
                 我的任務
                 {overdueCount > 0 && (
@@ -53,6 +46,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 )}
               </Link>
               <NotificationBell initial={await countUnread(user.id)} />
+              <SidebarProjects />
+              <SidebarMech />
+              <Link href="/tools" className="whitespace-nowrap text-sm hover:underline">工具</Link>
+              {(await isAdmin(user)) && (
+                <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
+              )}
+              <Link href="/search" aria-label="搜尋" title="搜尋" className="text-sm hover:underline">🔍<span className="hidden md:inline"> 搜尋</span></Link>
               <Link href="/settings" className="max-w-24 truncate text-sm hover:underline sm:max-w-none" title="帳號設定">{user.name}</Link>
               <div className="md:mt-auto md:flex md:flex-col md:gap-3"><LogoutButton /></div>
             </>
