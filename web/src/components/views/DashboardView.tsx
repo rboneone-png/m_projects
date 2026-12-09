@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { getDashboard } from "@/lib/dashboard";
-import { toDateOnly, todayIn } from "@/lib/dates";
-import { reminderTimeZone } from "@/lib/reminders";
 import { StatTiles, StatusChart, WeeklyChart, WorkloadChart, LabelsChart, DoneByMemberChart } from "@/components/DashboardCharts";
 import type { Scope } from "@/components/views/ActivityView";
 
@@ -10,23 +8,16 @@ import type { Scope } from "@/components/views/ActivityView";
 export default async function DashboardView({ scope, filter }: { scope: Scope; filter?: React.ReactNode }) {
   const project = scope.project;
   const d = await getDashboard(scope.ids);
-  const today = todayIn(reminderTimeZone());
-  const [projects, tasks, members] = await Promise.all([
+  const [projects, members] = await Promise.all([
     db.project.findMany({ where: { id: { in: scope.ids } }, select: { id: true, name: true, archivedAt: true }, orderBy: { name: "asc" } }),
-    db.task.findMany({ where: { projectId: { in: scope.ids } }, select: { projectId: true, status: true, dueDate: true, assigneeId: true } }),
     db.projectMember.findMany({ where: { projectId: { in: scope.ids } }, select: { userId: true, role: true, projectId: true, user: { select: { name: true } } } }),
   ]);
-  const overdue = (t: (typeof tasks)[number]) => t.status !== "done" && !!t.dueDate && toDateOnly(t.dueDate) < today;
-  const projectRows = projects.map((p) => {
-    const ts = tasks.filter((t) => t.projectId === p.id);
-    return { id: p.id, name: p.name, archived: !!p.archivedAt, members: members.filter((m) => m.projectId === p.id).length, open: ts.filter((t) => t.status !== "done").length, overdue: ts.filter(overdue).length, done: ts.filter((t) => t.status === "done").length };
+  // 接案人員＝專案裡角色是編輯者的成員；PM＝角色是檢視者的成員
+  const roster = projects.map((p) => {
+    const ms = members.filter((m) => m.projectId === p.id);
+    const names = (role: string) => ms.filter((m) => m.role === role).map((m) => m.user.name).sort((x, y) => x.localeCompare(y));
+    return { id: p.id, name: p.name, archived: !!p.archivedAt, contractors: names("editor"), pms: names("viewer") };
   });
-  const people = [...new Map(members.map((m) => [m.userId, m.user.name])).entries()]
-    .map(([id, name]) => {
-      const mine = tasks.filter((t) => t.assigneeId === id);
-      return { id, name, projects: members.filter((m) => m.userId === id).length, open: mine.filter((t) => t.status !== "done").length, overdue: mine.filter(overdue).length, done: mine.filter((t) => t.status === "done").length };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       {project && (
@@ -57,39 +48,21 @@ export default async function DashboardView({ scope, filter }: { scope: Scope; f
       </div>
       <WeeklyChart d={d} />
       <details className="rounded-lg border bg-white" data-testid="roster">
-        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">👥 人員與專案清單 <span className="font-normal text-slate-500">（{people.length} 人、{projectRows.length} 個專案）</span></summary>
-        <div className="grid gap-4 border-t p-3 md:grid-cols-2">
-          <section aria-label="專案清單" className="overflow-x-auto">
-            <h2 className="mb-1 text-sm font-semibold">專案</h2>
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-2">專案</th><th className="px-2 text-right">成員</th><th className="px-2 text-right">未完成</th><th className="px-2 text-right">逾期</th><th className="pl-2 text-right">完成</th></tr></thead>
-              <tbody>
-                {projectRows.map((p) => (
-                  <tr key={p.id} className="border-t">
-                    <td className="py-1 pr-2"><Link href={`/projects/${p.id}`} className="text-blue-700 hover:underline">{p.name}</Link>{p.archived && <span className="ml-1 text-xs text-slate-400">已封存</span>}</td>
-                    <td className="px-2 text-right">{p.members}</td><td className="px-2 text-right">{p.open}</td>
-                    <td className={`px-2 text-right ${p.overdue > 0 ? "text-red-600" : ""}`}>{p.overdue}</td><td className="pl-2 text-right">{p.done}</td>
-                  </tr>
-                ))}
-                {projectRows.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-slate-400">沒有專案</td></tr>}
-              </tbody>
-            </table>
-          </section>
-          <section aria-label="人員清單" className="overflow-x-auto">
-            <h2 className="mb-1 text-sm font-semibold">人員</h2>
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-2">人員</th><th className="px-2 text-right">專案</th><th className="px-2 text-right">未完成</th><th className="px-2 text-right">逾期</th><th className="pl-2 text-right">完成</th></tr></thead>
-              <tbody>
-                {people.map((p) => (
-                  <tr key={p.id} className="border-t">
-                    <td className="py-1 pr-2">{p.name}</td><td className="px-2 text-right">{p.projects}</td><td className="px-2 text-right">{p.open}</td>
-                    <td className={`px-2 text-right ${p.overdue > 0 ? "text-red-600" : ""}`}>{p.overdue}</td><td className="pl-2 text-right">{p.done}</td>
-                  </tr>
-                ))}
-                {people.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-slate-400">沒有人員</td></tr>}
-              </tbody>
-            </table>
-          </section>
+        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">👥 人員與專案清單 <span className="font-normal text-slate-500">（{roster.length} 個專案）</span></summary>
+        <div className="overflow-x-auto border-t p-3">
+          <table className="w-full text-sm" aria-label="人員與專案清單">
+            <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-3">專案名稱</th><th className="px-3">接案人員</th><th className="pl-3">PM</th></tr></thead>
+            <tbody>
+              {roster.map((p) => (
+                <tr key={p.id} className="border-t align-top">
+                  <td className="py-1.5 pr-3"><Link href={`/projects/${p.id}`} className="text-blue-700 hover:underline">{p.name}</Link>{p.archived && <span className="ml-1 text-xs text-slate-400">已封存</span>}</td>
+                  <td className="px-3 py-1.5" data-col="contractors">{p.contractors.join("、") || <span className="text-slate-300">—</span>}</td>
+                  <td className="py-1.5 pl-3" data-col="pm">{p.pms.join("、") || <span className="text-slate-300">—</span>}</td>
+                </tr>
+              ))}
+              {roster.length === 0 && <tr><td colSpan={3} className="py-3 text-center text-slate-400">沒有專案</td></tr>}
+            </tbody>
+          </table>
         </div>
       </details>
     </div>

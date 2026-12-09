@@ -38,8 +38,9 @@ test("左側選單：M Projects 只是標題，「我的專案」是獨立項目
 test("左側「我的專案」底下是整合所有專案的功能：動態、行事曆、儀表板、週報、匯出入、備份", async ({ page, context }) => {
   const u = await createUser({ name: "整合" });
   const r = Math.random().toString(36).slice(2, 7);
+  const [con, pm] = await Promise.all([createUser({ name: `接案${r}` }), createUser({ name: `經理${r}` })]);
   const [pa, pb] = await Promise.all([
-    db.project.create({ data: { name: `甲${r}`, members: { create: [{ userId: u.id, role: "owner" }] } } }),
+    db.project.create({ data: { name: `甲${r}`, members: { create: [{ userId: u.id, role: "owner" }, { userId: con.id, role: "editor" }, { userId: pm.id, role: "viewer" }] } } }),
     db.project.create({ data: { name: `乙${r}`, members: { create: [{ userId: u.id, role: "owner" }] } } }),
   ]);
   const today = new Date();
@@ -61,16 +62,18 @@ test("左側「我的專案」底下是整合所有專案的功能：動態、�
   await nav.getByRole("link", { name: "📈 儀表板" }).click();
   await expect(page).toHaveURL(/\/all\/dashboard$/);
   await expect(page.getByRole("heading", { name: "📈 儀表板" })).toBeVisible();
-  // 底部「人員與專案清單」預設收合，展開後列出專案與人員
+  // 底部「人員與專案清單」預設收合；展開是「專案名稱／接案人員（編輯者）／PM（檢視者）」表格
   const roster = page.getByTestId("roster");
-  await expect(roster).not.toHaveAttribute("open", "");
-  await expect(roster.getByRole("region", { name: "專案清單" })).toBeHidden();
+  const table = roster.getByRole("table", { name: "人員與專案清單" });
+  await expect(table).toBeHidden();
   await roster.getByText("人員與專案清單").click();
-  await expect(roster.getByRole("region", { name: "專案清單" }).getByRole("link", { name: `甲${r}` })).toBeVisible();
-  await expect(roster.getByRole("region", { name: "專案清單" }).getByRole("link", { name: `乙${r}` })).toBeVisible();
-  await expect(roster.getByRole("region", { name: "人員清單" })).toContainText("整合");
+  await expect(table.getByRole("columnheader")).toHaveText(["專案名稱", "接案人員", "PM"]);
+  const rowA = table.getByRole("row").filter({ hasText: `甲${r}` });
+  await expect(rowA.locator('[data-col="contractors"]')).toHaveText("接案" + r);
+  await expect(rowA.locator('[data-col="pm"]')).toHaveText("經理" + r);
+  await expect(table.getByRole("row").filter({ hasText: `乙${r}` }).locator('[data-col="pm"]')).toHaveText("—");
   await roster.getByText("人員與專案清單").click();
-  await expect(roster.getByRole("region", { name: "專案清單" })).toBeHidden();
+  await expect(table).toBeHidden();
 
   await nav.getByRole("link", { name: "📊 週報" }).click();
   await expect(page.getByRole("heading", { name: /週報（所有專案）/ })).toBeVisible();
