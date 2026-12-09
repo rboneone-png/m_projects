@@ -40,13 +40,6 @@ export default async function DashboardView({ scope, filter }: { scope: Scope; f
         )}
       </div>
       <StatTiles d={d} />
-      <div className="grid gap-4 md:grid-cols-2">
-        <StatusChart d={d} />
-        <WorkloadChart d={d} />
-        <LabelsChart d={d} />
-        <DoneByMemberChart d={d} />
-      </div>
-      <WeeklyChart d={d} />
       <details className="rounded-lg border bg-white" data-testid="roster">
         <summary className="cursor-pointer select-none px-3 py-2 font-semibold">👥 人員與專案清單 <span className="font-normal text-slate-500">（{roster.length} 個專案）</span></summary>
         <div className="overflow-x-auto border-t p-3">
@@ -65,6 +58,13 @@ export default async function DashboardView({ scope, filter }: { scope: Scope; f
           </table>
         </div>
       </details>
+      <div className="grid gap-4 md:grid-cols-2">
+        <StatusChart d={d} />
+        <WorkloadChart d={d} />
+        <LabelsChart d={d} />
+        <DoneByMemberChart d={d} />
+      </div>
+      <WeeklyChart d={d} />
     </div>
   );
 }
