@@ -183,7 +183,7 @@ test("RFQ 表頭欄位：編號自動編／不可重複、產業客戶…、報�
   await page.goto("/rfq");
   await openList(page);
   const table = page.getByRole("table", { name: "RFQ 列表" });
-  await expect(table.getByRole("columnheader")).toHaveText(["RFQ編號", "產業", "客戶", "專案", "部門", "評估人員", "業務", "開始日", "目標", "年用量", "報價(USD)", "成本(USD)", "毛利率", "狀態", "供應商報價", "得標"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["圖片", "RFQ編號", "產業", "客戶", "專案", "部門", "評估人員", "業務", "開始日", "目標", "年用量", "報價(USD)", "成本(USD)", "毛利率", "狀態", "供應商報價", "得標"]);
   const row = table.getByRole("row").filter({ hasText: `充電槍${r}` });
   await expect(row.locator('[data-col="margin"]')).toHaveText("25%");
   await row.getByRole("button", { name: `充電槍${r}` }).click();
@@ -264,7 +264,7 @@ test("RFQ清單：預設收合；點欄位標題由小到大、再點由大到�
   await expect(page.getByTestId("rfq-list")).toContainText("4 筆");
   await openList(page);
   const table = page.getByRole("table", { name: "RFQ 列表" });
-  const order = async () => (await table.locator("tbody tr td:nth-child(4)").allInnerTexts()).map((t) => t.split("\n")[0].replace(r, ""));
+  const order = async () => (await table.locator("tbody tr td:nth-child(5)").allInnerTexts()).map((t) => t.split("\n")[0].replace(r, ""));
   expect(await order()).toEqual(["丁", "乙", "甲", "丙"]); // 預設：最新建立在前
 
   await table.getByRole("button", { name: "專案", exact: true }).click(); // 專案 由小到大
@@ -282,4 +282,101 @@ test("RFQ清單：預設收合；點欄位標題由小到大、再點由大到�
 
   await table.getByRole("button", { name: "客戶" }).click();
   expect(await order()).toEqual(["甲", "丁", "乙", "丙"]); // A B M Z
+});
+
+// 1×1 PNG
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+test("RFQ 圖片：貼上（新增時與展開後）、清單縮圖、刪除；API 只收圖片、權限隔離", async ({ page, context }) => {
+  const r = rnd();
+  const [u, other] = await Promise.all([createUser({ name: `圖${r}` }), createUser({ name: `外${r}` })]);
+  const cookie = await loginCookie(u.email);
+  const created = await api("POST", "/api/rfq", { cookie, body: { title: `圖片API${r}` } });
+  const id = created.body.id as string;
+  const up = (c: string, name: string, data: Buffer, type = "image/png") => {
+    const fd = new FormData();
+    fd.append("file", new Blob([new Uint8Array(data)], { type }), name);
+    return fetch(`${APP}/api/rfq/${id}/images`, { method: "POST", headers: { cookie: c }, body: fd });
+  };
+  const ok = await up(cookie, "a.png", PNG);
+  expect(ok.status).toBe(201);
+  const imgId = ((await ok.json()) as { id: string }).id;
+  expect((await up(cookie, "fake.png", Buffer.from("<script>alert(1)</script>"))).status).toBe(400); // 副檔名／類型是圖片但內容不是
+  expect((await up(cookie, "x.pdf", Buffer.from("%PDF-1.4"), "application/pdf")).status).toBe(400);
+  const get = await fetch(`${APP}/api/rfq/${id}/images/${imgId}`, { headers: { cookie } });
+  expect(get.status).toBe(200);
+  expect(get.headers.get("content-type")).toBe("image/png");
+  expect(Buffer.from(await get.arrayBuffer()).equals(PNG)).toBe(true);
+  // 別人看不到
+  const oc = await loginCookie(other.email);
+  expect((await fetch(`${APP}/api/rfq/${id}/images/${imgId}`, { headers: { cookie: oc } })).status).toBe(404);
+  expect((await up(oc, "b.png", PNG)).status).toBe(404);
+  expect((await fetch(`${APP}/api/rfq/${id}/images/${imgId}`)).status).toBe(401);
+  // 上限 8 張（已有 1）
+  for (let i = 0; i < 7; i++) expect((await up(cookie, `n${i}.png`, PNG)).status).toBe(201);
+  expect((await up(cookie, "over.png", PNG)).status).toBe(400);
+  // 刪除 RFQ 連同圖片
+  expect((await api("DELETE", `/api/rfq/${id}`, { cookie })).status).toBe(200);
+  expect(await db.rfqImage.count({ where: { rfqId: id } })).toBe(0);
+
+  // 瀏覽器：新增時貼上圖片
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  await page.getByLabel("新 RFQ 專案").fill(`貼圖${r}`);
+  const zone = page.getByRole("group", { name: "新 RFQ 貼上圖片" });
+  await zone.focus();
+  await zone.evaluate((el, b64) => {
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const dt = new DataTransfer();
+    dt.items.add(new File([bytes], "shot.png", { type: "image/png" }));
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, PNG.toString("base64"));
+  await expect(page.getByRole("list", { name: "待上傳圖片" }).getByRole("img")).toHaveCount(1);
+  await page.getByRole("button", { name: "＋ 新增 RFQ" }).click();
+  const detail = page.getByRole("region", { name: "RFQ 內容" });
+  await expect(detail.getByRole("list", { name: "RFQ 圖片" }).getByRole("img")).toHaveCount(1);
+
+  // 清單縮圖
+  await openList(page);
+  const row = page.getByRole("table", { name: "RFQ 列表" }).getByRole("row").filter({ hasText: `貼圖${r}` });
+  await expect(row.locator('[data-col="thumb"] img')).toHaveCount(1);
+  await expect(row.locator('[data-col="thumb"] img')).toHaveJSProperty("complete", true);
+  expect(await row.locator('[data-col="thumb"] img').evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+
+  // 展開後再用選檔加一張，再刪一張
+  await detail.getByLabel("RFQ 貼上圖片（選檔）").setInputFiles({ name: "two.png", mimeType: "image/png", buffer: PNG });
+  await expect(detail.getByRole("list", { name: "RFQ 圖片" }).getByRole("img")).toHaveCount(2);
+  await expect(row.locator('[data-col="thumb"]')).toContainText("2");
+  await detail.getByRole("button", { name: "刪除圖片 two.png" }).click();
+  await expect(detail.getByRole("list", { name: "RFQ 圖片" }).getByRole("img")).toHaveCount(1);
+});
+
+test("評估人員與業務：可從使用者清單選、打關鍵字快選；以前輸入過的名字也列出", async ({ page, context }) => {
+  const r = rnd();
+  const [u, m] = await Promise.all([createUser({ name: `王小明${r}` }), createUser({ name: `李大華${r}` })]);
+  await db.user.update({ where: { id: m.id }, data: { jobFunction: "業務" } });
+  const cookie = await loginCookie(u.email);
+  await api("POST", "/api/rfq", { cookie, body: { title: `舊單${r}`, evaluator: `外部顧問${r}`, sales: `王小明${r}` } }); // 手打過的名字
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  const values = async () => page.locator("datalist#rfq-people option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  const all = await values();
+  expect(all).toContain(`王小明${r}`);
+  expect(all).toContain(`李大華${r}`);
+  expect(all).toContain(`外部顧問${r}`); // 以前輸入過、不在使用者清單
+  expect(all.filter((v) => v === `王小明${r}`)).toHaveLength(1); // 不重複
+  await expect(page.getByLabel("新 RFQ 評估人員")).toHaveAttribute("list", "rfq-people");
+  await expect(page.getByLabel("新 RFQ 業務")).toHaveAttribute("list", "rfq-people");
+
+  // 選了名字就存進去；展開後兩欄也有同樣的候選
+  await page.getByLabel("新 RFQ 專案").fill(`選人${r}`);
+  await page.getByLabel("新 RFQ 評估人員").fill(`王小明${r}`);
+  await page.getByLabel("新 RFQ 業務").fill(`李大華${r}`);
+  await page.getByRole("button", { name: "＋ 新增 RFQ" }).click();
+  const detail = page.getByRole("region", { name: "RFQ 內容" });
+  await expect(detail.getByLabel("RFQ 評估人員")).toHaveValue(`王小明${r}`);
+  await expect(detail.getByLabel("RFQ 業務")).toHaveValue(`李大華${r}`);
+  await expect(detail.getByLabel("RFQ 評估人員")).toHaveAttribute("list", "rfq-people");
+  await expect(detail.getByLabel("RFQ 業務")).toHaveAttribute("list", "rfq-people");
 });

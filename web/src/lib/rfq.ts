@@ -19,7 +19,7 @@ export async function rfqScope(user: U): Promise<Prisma.RfqWhereInput> {
 }
 
 export async function requireRfq(user: U, id: string) {
-  const rfq = await db.rfq.findFirst({ where: { AND: [{ id }, await rfqScope(user)] }, include: { criteria: { orderBy: { position: "asc" } }, quotes: { orderBy: { createdAt: "asc" } } } });
+  const rfq = await db.rfq.findFirst({ where: { AND: [{ id }, await rfqScope(user)] }, include: { criteria: { orderBy: { position: "asc" } }, quotes: { orderBy: { createdAt: "asc" } }, images: { orderBy: { createdAt: "asc" }, select: { id: true, filename: true } } } });
   if (!rfq) throw new PermissionError("找不到這張 RFQ", 404);
   return rfq;
 }
@@ -92,13 +92,19 @@ export function rfqCsv(rfq: { title: string }, criteria: Criterion[], quotes: (Q
 
 /** 新增 RFQ 時可以掛的專案：自己是成員的一般專案、自己看得到的機構件專案 */
 export async function rfqOptions(user: U) {
-  const [ps, ms] = await Promise.all([
+  const [ps, ms, users, used] = await Promise.all([
     db.projectMember.findMany({ where: { userId: user.id }, select: { project: { select: { id: true, name: true } } } }),
     db.mechProject.findMany({ where: await mechScope(user), select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+    db.user.findMany({ select: { name: true, jobFunction: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+    db.rfq.findMany({ where: await rfqScope(user), select: { evaluator: true, sales: true } }),
   ]);
+  // 評估人員／業務的候選：使用者清單（管理 → 使用者）＋這些欄位以前輸入過的名字（匯入或手打的也留著）
+  const people = new Map<string, string>(users.map((u) => [u.name, u.jobFunction ?? ""]));
+  for (const r of used) for (const n of [r.evaluator, r.sales]) if (n && !people.has(n)) people.set(n, "");
   return {
     projects: ps.map((p) => p.project).sort((a, b) => a.name.localeCompare(b.name)),
     mechProjects: ms.map((m) => ({ id: m.id, name: `${m.code} ${m.name}` })),
+    people: [...people.entries()].map(([name, job]) => ({ name, job })),
   };
 }
 
@@ -121,3 +127,6 @@ export function rfqListCsv(rows: { code: string | null; industry: string; custom
     ...rows.map((r) => [r.code ?? "", r.industry, r.customer, r.title, r.dept, r.evaluator, r.sales, r.startDate, r.target, r.annualVolume, r.quotePrice, r.cost, margin(r.quotePrice, r.cost), ST[r.status] ?? r.status]),
   ]);
 }
+
+/** 每張 RFQ 最多幾張圖片 */
+export const RFQ_IMAGE_LIMIT = 8;
