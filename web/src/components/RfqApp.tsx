@@ -26,14 +26,17 @@ const COLS: [string, string][] = [["code", "RFQ編號"], ["industry", "產業"],
 /** RFQ 所屬年度：有開始日用開始日的年，沒有就用建立日的年 */
 const yearOf = (r: Summary) => (r.startDate || r.createdAt).slice(0, 4);
 
+type Dim = "member" | "customer" | "industry";
+const DIMS: [Dim, string][] = [["member", "成員"], ["customer", "客戶"], ["industry", "產業"]];
 type Stat = { name: string; asEvaluator: number; asSales: number; total: number; open: number; awarded: number; closed: number; quoteSum: number; margins: number[] };
 /** 成員統計：每個人以「評估人員」或「業務」出現的 RFQ（同一張不重複算）；範圍是起迄年度（含），空白代表不限 */
-function memberStats(rows: Summary[], from: string, to: string) {
+function memberStats(rows: Summary[], from: string, to: string, dim: Dim = "member") {
   const inRange = rows.filter((r) => (!from || yearOf(r) >= from) && (!to || yearOf(r) <= to));
   const map = new Map<string, Stat & { ids: Set<string> }>();
   const get = (name: string) => map.get(name) ?? map.set(name, { name, asEvaluator: 0, asSales: 0, total: 0, open: 0, awarded: 0, closed: 0, quoteSum: 0, margins: [], ids: new Set() }).get(name)!;
   for (const r of inRange) {
-    for (const [name, role] of [[r.evaluator, "e"], [r.sales, "s"]] as const) {
+    const pairs = dim === "member" ? ([[r.evaluator, "e"], [r.sales, "s"]] as const) : ([[(dim === "customer" ? r.customer : r.industry) || "（未填）", "e"]] as const);
+    for (const [name, role] of pairs) {
       if (!name) continue;
       const st = get(name);
       if (role === "e") st.asEvaluator++; else st.asSales++;
@@ -46,7 +49,7 @@ function memberStats(rows: Summary[], from: string, to: string) {
     }
   }
   const stats = [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "zh-Hant"));
-  return { stats, rfqCount: inRange.length, unassigned: inRange.filter((r) => !r.evaluator && !r.sales).length };
+  return { stats, rfqCount: inRange.length, unassigned: dim === "member" ? inRange.filter((r) => !r.evaluator && !r.sales).length : 0 };
 }
 
 /** 關鍵字搜尋：空白分隔多個關鍵字，每個都要出現在這筆 RFQ 的任何文字欄位（編號、產業、客戶、專案、部門、人員、目標、所屬專案、得標廠商、最高分廠商…），不分大小寫 */
@@ -117,6 +120,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
   const [q, setQ] = useState("");
   const [yFrom, setYFrom] = useState("");
   const [yTo, setYTo] = useState("");
+  const [dim, setDim] = useState<Dim>("member");
   const [listOpen, setListOpen] = useState(false);
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [armDel, setArmDel] = useState(false);
@@ -169,7 +173,8 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
 
   const shown = matchRows(list ?? [], q);
   const years = [...new Set((list ?? []).map(yearOf))].sort();
-  const { stats, rfqCount, unassigned } = memberStats(list ?? [], yFrom, yTo);
+  const { stats, rfqCount, unassigned } = memberStats(list ?? [], yFrom, yTo, dim);
+  const dimLabel = DIMS.find(([k]) => k === dim)![1];
   const fileRef = useRef<HTMLInputElement>(null);
   const previewFile = async (csv: string) => {
     setError("");
@@ -266,9 +271,11 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
 
 
       <details className="rounded-lg border bg-white text-sm" data-testid="rfq-stats">
-        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">📊 成員統計 <span className="font-normal text-slate-500">（依評估人員、業務；可設定年度範圍）</span></summary>
+        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">📊 統計 <span className="font-normal text-slate-500">（依成員、客戶、產業；可設定年度範圍）</span></summary>
         <div className="space-y-2 border-t p-3">
           <div className="flex flex-wrap items-center gap-2">
+            <span>統計依</span>
+            <select aria-label="統計維度" value={dim} onChange={(e) => setDim(e.target.value as Dim)} className={inp}>{DIMS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <span>統計年度</span>
             <select aria-label="統計起年" value={yFrom} onChange={(e) => setYFrom(e.target.value)} className={inp}><option value="">不限</option>{years.map((y) => <option key={y} value={y}>{y} 年</option>)}</select>
             <span>～</span>
@@ -276,16 +283,16 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
             <span className="text-xs text-slate-500" data-testid="rfq-stats-summary">範圍內共 {rfqCount} 張 RFQ{unassigned > 0 && `（${unassigned} 張沒有填評估人員與業務）`}；年度以開始日為準，沒填開始日用建立日</span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full" aria-label="成員統計">
+            <table className="w-full" aria-label={`${dimLabel}統計`}>
               <thead><tr className="whitespace-nowrap text-left text-xs text-slate-500">
-                {["成員", "評估件數", "業務件數", "RFQ 合計", "詢價中", "已決標", "已結案", "報價合計(USD)", "平均毛利率"].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}
+                {[dimLabel, ...(dim === "member" ? ["評估件數", "業務件數"] : []), "RFQ 合計", "詢價中", "已決標", "已結案", "報價合計(USD)", "平均毛利率"].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}
               </tr></thead>
               <tbody>
                 {stats.map((m) => (
                   <tr key={m.name} className="border-t" data-member={m.name}>
                     <td className="px-3 py-1.5 font-medium">{m.name}</td>
-                    <td className="px-3 text-right" data-col="evaluator">{m.asEvaluator}</td>
-                    <td className="px-3 text-right" data-col="sales">{m.asSales}</td>
+                    {dim === "member" && <td className="px-3 text-right" data-col="evaluator">{m.asEvaluator}</td>}
+                    {dim === "member" && <td className="px-3 text-right" data-col="sales">{m.asSales}</td>}
                     <td className="px-3 text-right font-semibold" data-col="total">{m.total}</td>
                     <td className="px-3 text-right">{m.open}</td>
                     <td className="px-3 text-right">{m.awarded}</td>
@@ -294,7 +301,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
                     <td className="px-3 text-right" data-col="margin">{m.margins.length ? `${Math.round((m.margins.reduce((a, b) => a + b, 0) / m.margins.length) * 10) / 10}%` : "—"}</td>
                   </tr>
                 ))}
-                {stats.length === 0 && <tr><td colSpan={9} className="px-3 py-4 text-center text-slate-400">這個年度範圍沒有填評估人員或業務的 RFQ</td></tr>}
+                {stats.length === 0 && <tr><td colSpan={9} className="px-3 py-4 text-center text-slate-400">這個年度範圍沒有可統計的 RFQ</td></tr>}
               </tbody>
             </table>
           </div>
