@@ -9,11 +9,11 @@ datasource db {
 }
 
 model User {
-  id                 String          @id @default(cuid())
+  id                 String             @id @default(cuid())
   name               String
-  email              String          @unique
+  email              String             @unique
   passwordHash       String? // 只用 Google 登入的帳號沒有密碼
-  createdAt          DateTime        @default(now())
+  createdAt          DateTime           @default(now())
   // 最後一次使用的時間（最多每 5 分鐘更新一次）；成員清單顯示用
   lastSeenAt         DateTime?
   sessions           Session[]
@@ -25,15 +25,15 @@ model User {
   oauthAccounts      OAuthAccount[]
   comments           Comment[]
   activities         TaskActivity[]
-  notifications      Notification[]  @relation("recipient")
+  notifications      Notification[]     @relation("recipient")
   reports            ProjectReport[]
   attachments        Attachment[]
   // AI 使用權限（管理者設定）：default 依全站預設｜allowed 開放｜blocked 禁用
   // 全站角色（管理者設定）：null 沿用舊規則（ADMIN_EMAILS 或最早註冊者是管理者）｜admin 管理者｜user 一般使用者
   role               String?
   // 職能（管理者設定，例如「機構設計」「品保」）；空字串＝未設定
-  jobFunction        String          @default("")
-  aiAccess           String          @default("default")
+  jobFunction        String             @default("")
+  aiAccess           String             @default("default")
   // 每天可用 AI 的次數：null 依全站預設；0 不限
   aiDailyLimit       Int?
   aiUsage            AiUsage[]
@@ -43,10 +43,10 @@ model User {
   reactions          CommentReaction[]
   calendarFeed       CalendarFeed?
   // 是否也用 Email 收到通知（預設關閉，避免信太多）
-  emailNotifications Boolean         @default(false)
-  savedViews    SavedView[]
-  notifyMutes   NotificationMute[]
-  starredProjects ProjectStar[]
+  emailNotifications Boolean            @default(false)
+  savedViews         SavedView[]
+  notifyMutes        NotificationMute[]
+  starredProjects    ProjectStar[]
 }
 
 model Session {
@@ -100,27 +100,27 @@ model ProjectMember {
 }
 
 model Task {
-  id            String         @id @default(cuid())
+  id            String           @id @default(cuid())
   title         String
-  description   String         @default("")
-  status        String         @default("todo") // todo | in_progress | done
-  priority      String         @default("medium") // low | medium | high
+  description   String           @default("")
+  status        String           @default("todo") // todo | in_progress | done
+  priority      String           @default("medium") // low | medium | high
   dueDate       DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
   // 同一欄裡的排序（小的在上）；新任務與換欄的任務放最下面，拖曳時重新編號
-  position      Float          @default(0)
+  position      Float            @default(0)
   // 重複：none｜daily｜weekly｜monthly。標成完成時自動建立下一次（截止日往後推）
-  repeat        String         @default("none")
+  repeat        String           @default("none")
   // 預估工時（小時，可以有小數）；沒填就是 null
   estimateHours Float?
   // 實際花費工時（小時）；沒填就是 null
   actualHours   Float?
   repeatedFrom  TaskRepeat?
   projectId     String
-  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project       Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   assigneeId    String?
-  assignee      User?          @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  assignee      User?            @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
   comments      Comment[]
   activities    TaskActivity[]
   notifications Notification[]
@@ -135,16 +135,16 @@ model Task {
 }
 
 model Comment {
-  id        String    @id @default(cuid())
+  id        String            @id @default(cuid())
   taskId    String
-  task      Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task      Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
   authorId  String?
-  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  author    User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
   body      String
   editedAt  DateTime?
   // 釘選時間：有值＝釘選，留言列表排最上面（編輯者以上可設定）
   pinnedAt  DateTime?
-  createdAt DateTime  @default(now())
+  createdAt DateTime          @default(now())
   reactions CommentReaction[]
 
   @@index([taskId, createdAt])
@@ -369,19 +369,19 @@ model ApiToken {
 /// 外部通知管道：站內通知同時轉發到 Discord／Slack／LINE／自訂 Webhook。
 /// url 與 token 是機密（Webhook 網址本身就等於密碼），只存在伺服器，不會回傳給瀏覽器。
 model NotifyChannel {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind       String // discord | slack | line | generic
-  name       String
-  url        String // line 不用（固定 LINE API）
-  token      String? // line：Channel access token；generic：選填，以 Bearer 帶上
-  target     String? // line：收件者的 LINE userId
-  enabled    Boolean   @default(true)
-  failCount  Int       @default(0) // 連續失敗次數，達上限自動停用
-  lastOkAt   DateTime?
-  lastError  String?
-  createdAt  DateTime  @default(now())
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // discord | slack | line | generic
+  name      String
+  url       String // line 不用（固定 LINE API）
+  token     String? // line：Channel access token；generic：選填，以 Bearer 帶上
+  target    String? // line：收件者的 LINE userId
+  enabled   Boolean   @default(true)
+  failCount Int       @default(0) // 連續失敗次數，達上限自動停用
+  lastOkAt  DateTime?
+  lastError String?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
@@ -553,25 +553,25 @@ model MechTemplate {
 }
 
 model MechProject {
-  id        String      @id @default(cuid())
-  code      String      @unique // 專案編號，例如 P2026-001
-  name      String
-  grade     String      @default("B") // A | B | C
-  stage     Int         @default(0)
-  status    String      @default("進行中") // 進行中 | 等待外部 | 暫停 | 已完成
-  pm        String      @default("")
-  owner     String      @default("")
-  start     String      @default("") // YYYY-MM-DD
-  due       String      @default("")
-  note      String      @default("")
-  sign      String      @default("{}") // JSON：{ "<stage>": { by: {單位: 姓名}, date, note } }
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
-  checks    MechCheck[]
-  logs      MechLog[]
-  changes   MechChange[]
-  tasks     MechTask[]
-  plan      String      @default("{}") // JSON：各關卡計畫起迄 { "<stage>": { s, e } }
+  id          String       @id @default(cuid())
+  code        String       @unique // 專案編號，例如 P2026-001
+  name        String
+  grade       String       @default("B") // A | B | C
+  stage       Int          @default(0)
+  status      String       @default("進行中") // 進行中 | 等待外部 | 暫停 | 已完成
+  pm          String       @default("")
+  owner       String       @default("")
+  start       String       @default("") // YYYY-MM-DD
+  due         String       @default("")
+  note        String       @default("")
+  sign        String       @default("{}") // JSON：{ "<stage>": { by: {單位: 姓名}, date, note } }
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  checks      MechCheck[]
+  logs        MechLog[]
+  changes     MechChange[]
+  tasks       MechTask[]
+  plan        String       @default("{}") // JSON：各關卡計畫起迄 { "<stage>": { s, e } }
   // 建立者（使用者 id）：非管理者只看得到和自己有關（PM、負責人或自己建立）的專案
   createdById String?
 }
@@ -653,4 +653,50 @@ model MechPerson {
 model MechSetting {
   key   String @id
   value String
+}
+
+// RFQ 評估：一張詢價單、多家供應商報價、加權評分排名。可掛在一般專案或機構件專案（都不掛也行）。
+model Rfq {
+  id             String         @id @default(cuid())
+  title          String
+  description    String         @default("")
+  status         String         @default("open") // open | awarded | closed
+  dueDate        String         @default("") // YYYY-MM-DD，報價截止日
+  projectId      String? // 一般專案（不設外鍵：專案刪除後這張單仍保留）
+  mechProjectId  String? // 機構件專案
+  createdById    String?
+  awardedQuoteId String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  criteria       RfqCriterion[]
+  quotes         RfqQuote[]
+
+  @@index([createdById])
+}
+
+model RfqCriterion {
+  id       String @id @default(cuid())
+  rfqId    String
+  rfq      Rfq    @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  name     String
+  weight   Int    @default(10) // 權重（相對值，總和不必是 100）
+  type     String @default("manual") // price（越低越好）| lead（交期越短越好）| manual（人工給 0–10 分）
+  position Int    @default(0)
+
+  @@index([rfqId])
+}
+
+model RfqQuote {
+  id        String   @id @default(cuid())
+  rfqId     String
+  rfq       Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  vendor    String
+  price     Float?
+  currency  String   @default("TWD")
+  leadDays  Int?
+  note      String   @default("")
+  scores    String   @default("{}") // JSON：{ "<criterionId>": 0–10 }
+  createdAt DateTime @default(now())
+
+  @@index([rfqId])
 }
