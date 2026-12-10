@@ -7,6 +7,7 @@ const ITEMS: { href: string; label: string; file?: boolean }[] = [
   { href: "/all/calendar", label: "🗓️ 行事曆" },
   { href: "/all/dashboard", label: "📈 儀表板" },
   { href: "/all/reports", label: "📊 週報" },
+  { href: "/rfq", label: "🧾 RFQ評估" },
   { href: "/api/export?format=csv", label: "⬇️ 匯出 CSV", file: true },
   { href: "/all/import", label: "⬆️ 匯入 CSV" },
   { href: "/api/export?format=md", label: "📝 匯出 Markdown", file: true },

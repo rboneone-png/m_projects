@@ -8,6 +8,7 @@ export const MECH_TABS = [
   { href: "/mech/gantt", label: "甘特圖" },
   { href: "/mech/changes", label: "變更申請" },
   { href: "/mech/workload", label: "人力負荷" },
+  { href: "/mech/rfq", label: "RFQ評估" },
   { href: "/mech/data", label: "匯入匯出" },
   { href: "/mech/settings", label: "設定" },
 ];

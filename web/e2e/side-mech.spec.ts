@@ -11,7 +11,7 @@ test("左側選單的機構件：預設收合、可展開、點分頁換頁並�
 
   await side.getByRole("button", { name: "展開機構件選單" }).click();
   const nav = side.getByRole("navigation", { name: "機構件選單" });
-  await expect(nav.getByRole("link")).toHaveText(["看板", "總覽", "甘特圖", "變更申請", "人力負荷", "匯入匯出", "設定"]);
+  await expect(nav.getByRole("link")).toHaveText(["看板", "總覽", "甘特圖", "變更申請", "人力負荷", "RFQ評估", "匯入匯出", "設定"]);
 
   await nav.getByRole("link", { name: "變更申請" }).click();
   await expect(page).toHaveURL(/\/mech\/changes$/);
@@ -51,7 +51,7 @@ test("左側「我的專案」底下是整合所有專案的功能：動態、�
   await context.addCookies([{ name: "session", value: cookie, url: APP }]);
   await page.goto("/");
   const nav = page.locator("header").getByRole("navigation", { name: "所有專案的功能" });
-  await expect(nav.getByRole("link")).toHaveText(["📰 動態", "🗓️ 行事曆", "📈 儀表板", "📊 週報", "⬇️ 匯出 CSV", "⬆️ 匯入 CSV", "📝 匯出 Markdown", "💾 備份 JSON"]);
+  await expect(nav.getByRole("link")).toHaveText(["📰 動態", "🗓️ 行事曆", "📈 儀表板", "📊 週報", "🧾 RFQ評估", "⬇️ 匯出 CSV", "⬆️ 匯入 CSV", "📝 匯出 Markdown", "💾 備份 JSON"]);
 
   await nav.getByRole("link", { name: "🗓️ 行事曆" }).click();
   await expect(page).toHaveURL(/\/all\/calendar$/);

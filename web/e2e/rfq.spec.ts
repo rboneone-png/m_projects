@@ -1,0 +1,140 @@
+import { expect, test } from "@playwright/test";
+import { APP, adminCookie, api, createUser, db, loginCookie } from "./helpers";
+
+const rnd = () => Math.random().toString(36).slice(2, 7);
+
+test("API：建立 RFQ、報價、評分排名、決標、匯出；權限隔離", async () => {
+  const r = rnd();
+  const [a, b] = await Promise.all([createUser({ name: `甲${r}` }), createUser({ name: `乙${r}` })]);
+  const [ca, cb, cadmin] = await Promise.all([loginCookie(a.email), loginCookie(b.email), adminCookie()]);
+
+  const created = await api("POST", "/api/rfq", { cookie: ca, body: { title: `外殼${r}` } });
+  expect(created.status).toBe(201);
+  const id = created.body.id as string;
+  const detail = async (c = ca) => (await api("GET", `/api/rfq/${id}`, { cookie: c })).body;
+
+  let d = await detail();
+  expect(d.criteria.map((c: { name: string }) => c.name)).toEqual(["價格", "交期", "品質", "服務"]);
+  const quality = d.criteria.find((c: { name: string }) => c.name === "品質").id as string;
+
+  // 兩家：A 價格低但交期長，B 價格高交期短
+  const qa = (await api("POST", `/api/rfq/${id}/quotes`, { cookie: ca, body: { vendor: "A廠", price: 100, leadDays: 20 } })).body.id as string;
+  const qb = (await api("POST", `/api/rfq/${id}/quotes`, { cookie: ca, body: { vendor: "B廠", price: 200, leadDays: 10 } })).body.id as string;
+  await api("PATCH", `/api/rfq/${id}/quotes/${qa}`, { cookie: ca, body: { scores: { [quality]: 6 } } });
+  await api("PATCH", `/api/rfq/${id}/quotes/${qb}`, { cookie: ca, body: { scores: { [quality]: 9 } } });
+  d = await detail();
+  const ra = d.results.find((x: { id: string }) => x.id === qa), rb = d.results.find((x: { id: string }) => x.id === qb);
+  // A：價格10、交期5、品質6、服務0 → (40*10+20*5+30*6+0)/100*10 = 68；B：價格5、交期10、品質9 → (200+200+270)/100*10 = 67
+  expect(ra.total).toBe(68);
+  expect(rb.total).toBe(67);
+  expect([ra.rank, rb.rank]).toEqual([1, 2]);
+
+  // 調權重：價格降到 10 → B 反超
+  const price = d.criteria.find((c: { type: string }) => c.type === "price").id as string;
+  expect((await api("PATCH", `/api/rfq/${id}/criteria/${price}`, { cookie: ca, body: { weight: 10 } })).status).toBe(200);
+  d = await detail();
+  expect(d.results.find((x: { id: string }) => x.id === qb).rank).toBe(1);
+
+  // 驗證
+  expect((await api("POST", `/api/rfq/${id}/quotes`, { cookie: ca, body: { vendor: "", price: 1 } })).status).toBe(400);
+  expect((await api("POST", `/api/rfq/${id}/quotes`, { cookie: ca, body: { vendor: "負價", price: -5 } })).status).toBe(400);
+  expect((await api("PATCH", `/api/rfq/${id}/quotes/${qa}`, { cookie: ca, body: { scores: { [quality]: 11 } } })).status).toBe(400);
+  expect((await api("POST", `/api/rfq/${id}/criteria`, { cookie: ca, body: { name: "又一個價格", weight: 5, type: "price" } })).status).toBe(400);
+  expect((await api("PATCH", `/api/rfq/${id}`, { cookie: ca, body: { status: "awarded" } })).status).toBe(400); // 決標要選得標者
+  expect((await api("PATCH", `/api/rfq/${id}`, { cookie: ca, body: { status: "awarded", awardedQuoteId: qb } })).status).toBe(200);
+  expect((await detail()).awardedQuoteId).toBe(qb);
+  const list = (await api("GET", "/api/rfq", { cookie: ca })).body as { id: string; awardedVendor: string | null; best: { vendor: string } }[];
+  expect(list.find((x) => x.id === id)).toMatchObject({ awardedVendor: "B廠", best: { vendor: "B廠" } });
+
+  // 匯出
+  const csv = await (await fetch(`${APP}/api/rfq/${id}/export`, { headers: { cookie: ca } })).text();
+  expect(csv).toContain("A廠");
+  expect(csv.split("\n")[0]).toContain("總分");
+
+  // 權限：別人看不到、不能動；管理者看得到；只有建立者／管理者能刪
+  expect((await api("GET", `/api/rfq/${id}`, { cookie: cb })).status).toBe(404);
+  expect((await api("PATCH", `/api/rfq/${id}`, { cookie: cb, body: { title: "x" } })).status).toBe(404);
+  expect(((await api("GET", "/api/rfq", { cookie: cb })).body as unknown[]).length).toBe(0);
+  expect((await api("GET", `/api/rfq/${id}`, { cookie: cadmin })).status).toBe(200);
+  expect((await api("GET", `/api/rfq/${id}`, {})).status).toBe(401);
+
+  // 掛在別人的專案不行；掛在自己的專案 → 專案成員看得到
+  const p = await db.project.create({ data: { name: `專案${r}`, members: { create: [{ userId: a.id, role: "owner" }] } } });
+  expect((await api("POST", "/api/rfq", { cookie: cb, body: { title: "偷掛", projectId: p.id } })).status).toBe(404);
+  expect((await api("PATCH", `/api/rfq/${id}`, { cookie: ca, body: { projectId: p.id } })).status).toBe(200);
+  await db.projectMember.create({ data: { projectId: p.id, userId: b.id, role: "viewer" } });
+  expect((await api("GET", `/api/rfq/${id}`, { cookie: cb })).status).toBe(200);
+  expect((await api("DELETE", `/api/rfq/${id}`, { cookie: cb })).status).toBe(403);
+
+  // 刪掉得標的報價 → 回到詢價中；刪 RFQ 連同報價
+  await api("DELETE", `/api/rfq/${id}/quotes/${qb}`, { cookie: ca });
+  expect(await detail()).toMatchObject({ status: "open", awardedQuoteId: null });
+  expect((await api("DELETE", `/api/rfq/${id}`, { cookie: ca })).status).toBe(200);
+  expect(await db.rfqQuote.count({ where: { rfqId: id } })).toBe(0);
+});
+
+test("機構件的 RFQ 掛在機構件專案；兩個入口看同一份資料", async ({ page, context }) => {
+  const r = rnd();
+  const u = await createUser({ name: `機構${r}` });
+  const cookie = await loginCookie(u.email);
+  const mech = await db.mechProject.create({ data: { code: `T${r}`, name: `機構案${r}`, pm: u.name } });
+  const created = await api("POST", "/api/rfq", { cookie, body: { title: `機構詢價${r}`, mechProjectId: mech.id } });
+  expect(created.status).toBe(201);
+  await api("POST", "/api/rfq", { cookie, body: { title: `一般詢價${r}` } });
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+
+  await page.goto("/mech/rfq"); // 機構件入口：預設只看機構件的
+  const table = page.getByRole("table", { name: "RFQ 列表" });
+  await expect(table.getByRole("row", { name: new RegExp(`機構詢價${r}`) })).toBeVisible();
+  await expect(table.getByRole("row", { name: new RegExp(`一般詢價${r}`) })).toHaveCount(0);
+
+  await page.goto("/rfq"); // 我的專案入口：全部
+  await expect(table.getByRole("row", { name: new RegExp(`機構詢價${r}`) })).toBeVisible();
+  await expect(table.getByRole("row", { name: new RegExp(`一般詢價${r}`) })).toBeVisible();
+  await page.getByLabel("RFQ 範圍").selectOption("project");
+  await expect(table.getByRole("row", { name: new RegExp(`機構詢價${r}`) })).toHaveCount(0);
+});
+
+test("瀏覽器：新增 RFQ、加供應商、填分數、排名、決標、刪除（需再按一次確認）", async ({ page, context }) => {
+  const r = rnd();
+  const u = await createUser({ name: `操作${r}` });
+  await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+
+  await page.getByLabel("新 RFQ 名稱").fill(`螺絲${r}`);
+  await page.getByRole("button", { name: "＋ 新增 RFQ" }).click();
+  const detail = page.getByRole("region", { name: "RFQ 內容" });
+  await expect(detail.getByLabel("RFQ 名稱")).toHaveValue(`螺絲${r}`);
+
+  for (const [v, price, lead] of [["慢又便宜", "100", "30"], ["快但貴", "300", "5"]]) {
+    await detail.getByLabel("新供應商名稱").fill(v);
+    await detail.getByLabel("新供應商報價").fill(price);
+    await detail.getByLabel("新供應商交期").fill(lead);
+    await detail.getByRole("button", { name: "＋ 新增供應商" }).click();
+    await expect(detail.getByRole("row", { name: new RegExp(v) })).toBeVisible();
+  }
+  const rowOf = (v: string) => detail.locator(`tr[data-vendor="${v}"]`);
+  // 價格 40%＋交期 20%：慢又便宜的價格與總分較高，先排第一
+  await expect(rowOf("慢又便宜").locator('[data-col="rank"]')).toContainText("1");
+  await detail.getByLabel("快但貴 品質").fill("10");
+  await detail.getByLabel("快但貴 品質").blur();
+  await expect(rowOf("快但貴").locator('[data-col="total"]')).not.toHaveText("0");
+
+  // 調高品質權重到 500 → 快但貴 反超
+  await detail.getByLabel("品質 權重").fill("500");
+  await detail.getByLabel("品質 權重").blur();
+  await expect(rowOf("快但貴").locator('[data-col="rank"]')).toContainText("1");
+
+  // 決標
+  await detail.getByLabel("RFQ 狀態").selectOption("awarded");
+  await expect(detail.getByLabel("得標供應商")).toBeVisible();
+  await detail.getByLabel("得標供應商").selectOption({ label: "快但貴" });
+  await expect(rowOf("快但貴").locator('[data-col="rank"]')).toContainText("🏆");
+
+  // 刪除需再按一次
+  await detail.getByRole("button", { name: "刪除", exact: true }).click();
+  await expect(detail.getByRole("button", { name: "再按一次確認刪除" })).toBeVisible();
+  await detail.getByRole("button", { name: "再按一次確認刪除" }).click();
+  await expect(page.getByRole("region", { name: "RFQ 內容" })).toHaveCount(0);
+  await expect(page.getByRole("table", { name: "RFQ 列表" })).not.toContainText(`螺絲${r}`);
+});
