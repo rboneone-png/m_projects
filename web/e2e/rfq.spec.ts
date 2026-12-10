@@ -413,3 +413,56 @@ test("RFQ 關鍵字搜尋：在匯入旁；多個關鍵字都要符合；搜尋�
   await search.fill("");
   await expect.poll(async () => (await titles()).length).toBe(3);
 });
+
+test("RFQ 成員統計：依評估人員／業務統計件數、狀態、報價與平均毛利率；可設定年度範圍", async ({ page, context }) => {
+  const r = rnd();
+  const u = await createUser({ name: `統計${r}` });
+  const cookie = await loginCookie(u.email);
+  const [a, b] = [`甲君${r}`, `乙君${r}`];
+  const mk = (body: object) => api("POST", "/api/rfq", { cookie, body });
+  await mk({ title: "A1", evaluator: a, sales: b, startDate: "2025-03-01", quotePrice: 100, cost: 80 }); // 甲評估、乙業務；2025
+  await mk({ title: "A2", evaluator: a, sales: a, startDate: "2025-08-01", quotePrice: 50, cost: 25 }); // 甲同時評估與業務：只算一張
+  const a3 = await mk({ title: "A3", evaluator: b, startDate: "2026-02-01", quotePrice: 200, cost: 100 }); // 乙評估；2026
+  await mk({ title: "A4", sales: a, startDate: "2026-05-01" }); // 甲業務；2026
+  await mk({ title: "A5" }); // 沒有人員 → 未歸屬
+  const q = await api("POST", `/api/rfq/${a3.body.id}/quotes`, { cookie, body: { vendor: "V" } });
+  await api("PATCH", `/api/rfq/${a3.body.id}`, { cookie, body: { status: "awarded", awardedQuoteId: q.body.id } });
+
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  const box = page.getByTestId("rfq-stats");
+  const table = box.getByRole("table", { name: "成員統計" });
+  await expect(table).toBeHidden(); // 預設收合
+  await box.getByText("成員統計").click();
+  const cell = (m: string, col: string) => table.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
+
+  // 不限年度：甲＝評估 2（A1、A2）、業務 2（A2、A4）、合計 3；乙＝評估 1（A3）、業務 1（A1）、合計 2
+  await expect(cell(a, "evaluator")).toHaveText("2");
+  await expect(cell(a, "sales")).toHaveText("2");
+  await expect(cell(a, "total")).toHaveText("3");
+  await expect(cell(a, "quote")).toHaveText("150"); // A1 100 + A2 50（A2 不重複算）
+  await expect(cell(a, "margin")).toHaveText("35%"); // (20% + 50%) / 2
+  await expect(cell(b, "total")).toHaveText("2");
+  await expect(cell(b, "evaluator")).toHaveText("1");
+  await expect(table.locator(`tr[data-member="${b}"]`)).toContainText("1"); // 已決標 A3
+  await expect(box.getByTestId("rfq-stats-summary")).toContainText("共 5 張");
+  await expect(box.getByTestId("rfq-stats-summary")).toContainText("1 張沒有填評估人員與業務");
+
+  // 只看 2025：甲 A1、A2；乙 只剩 A1（業務）
+  await box.getByLabel("統計起年").selectOption("2025");
+  await box.getByLabel("統計迄年").selectOption("2025");
+  await expect(cell(a, "total")).toHaveText("2");
+  await expect(cell(b, "total")).toHaveText("1");
+  await expect(cell(b, "evaluator")).toHaveText("0");
+  // 只看 2026：甲 A4（業務）；乙 A3（評估）
+  await box.getByLabel("統計起年").selectOption("2026");
+  await box.getByLabel("統計迄年").selectOption("2026");
+  await expect(cell(a, "total")).toHaveText("1");
+  await expect(cell(a, "evaluator")).toHaveText("0");
+  await expect(cell(b, "total")).toHaveText("1");
+  await expect(cell(a, "margin")).toHaveText("—"); // A4 沒報價成本
+  // 起年晚於迄年：範圍內沒有資料
+  await box.getByLabel("統計起年").selectOption("2026");
+  await box.getByLabel("統計迄年").selectOption("2025");
+  await expect(table).toContainText("沒有填評估人員或業務的 RFQ");
+});
