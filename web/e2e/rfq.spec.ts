@@ -433,7 +433,7 @@ test("RFQ 成員統計：依評估人員／業務統計件數、狀態、報價�
   const box = page.getByTestId("rfq-stats");
   const table = box.getByRole("table", { name: "成員統計" });
   await expect(table).toBeHidden(); // 預設收合
-  await box.getByText("成員統計").click();
+  await box.locator("summary").click();
   const cell = (m: string, col: string) => table.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
 
   // 不限年度：甲＝評估 2（A1、A2）、業務 2（A2、A4）、合計 3；乙＝評估 1（A3）、業務 1（A1）、合計 2
@@ -464,5 +464,35 @@ test("RFQ 成員統計：依評估人員／業務統計件數、狀態、報價�
   // 起年晚於迄年：範圍內沒有資料
   await box.getByLabel("統計起年").selectOption("2026");
   await box.getByLabel("統計迄年").selectOption("2025");
-  await expect(table).toContainText("沒有填評估人員或業務的 RFQ");
+  await expect(table).toContainText("沒有可統計的 RFQ");
+});
+
+test("RFQ 統計：可切換依客戶、產業統計（每張算一次，沒填的歸「（未填）」）", async ({ page, context }) => {
+  const r = rnd();
+  const u = await createUser({ name: `維度${r}` });
+  const cookie = await loginCookie(u.email);
+  const [c1, c2, i1] = [`客甲${r}`, `客乙${r}`, `產甲${r}`];
+  const mk = (body: object) => api("POST", "/api/rfq", { cookie, body });
+  await mk({ title: "D1", customer: c1, industry: i1, startDate: "2025-03-01", quotePrice: 100, cost: 80 });
+  await mk({ title: "D2", customer: c1, industry: i1, startDate: "2025-04-01", quotePrice: 50, cost: 25 });
+  await mk({ title: "D3", customer: c2, startDate: "2026-04-01", quotePrice: 10 });
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  const box = page.getByTestId("rfq-stats");
+  await box.locator("summary").click();
+  await box.getByLabel("統計維度").selectOption("customer");
+  const table = box.getByRole("table", { name: "客戶統計" });
+  const cell = (m: string, col: string) => table.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
+  await expect(cell(c1, "total")).toHaveText("2");
+  await expect(cell(c1, "quote")).toHaveText("150");
+  await expect(cell(c1, "margin")).toHaveText("35%");
+  await expect(cell(c2, "total")).toHaveText("1");
+  await expect(table.locator('[data-col="evaluator"]')).toHaveCount(0); // 沒有評估／業務欄
+  await box.getByLabel("統計維度").selectOption("industry");
+  const t2 = box.getByRole("table", { name: "產業統計" });
+  await expect(t2.locator(`tr[data-member="${i1}"] [data-col="total"]`)).toHaveText("2");
+  await expect(t2.locator('tr[data-member="（未填）"] [data-col="total"]')).toHaveText("1");
+  // 年度範圍同樣適用
+  await box.getByLabel("統計起年").selectOption("2026");
+  await expect(t2.locator(`tr[data-member="${i1}"]`)).toHaveCount(0);
 });
