@@ -239,12 +239,14 @@ test("RFQ 匯入 CSV：預覽、新增、依編號更新（空白不動原值）
   // 瀏覽器：選檔 → 預覽 → 確認匯入 → 列表出現
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
   await page.goto("/rfq");
+  // 「匯入 CSV」按鈕就在「匯出清單 CSV」旁；選檔後自動預覽，確認才寫入
+  await expect(page.getByRole("link", { name: "匯出清單 CSV" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "⬆️ 匯入 CSV" })).toBeVisible();
   const box = page.getByTestId("rfq-import");
-  await box.getByText("匯入 CSV").click();
-  await box.getByLabel("RFQ CSV 檔案").setInputFiles({ name: "rfq.csv", mimeType: "text/csv", buffer: Buffer.from(`${header}\n,,,瀏覽器匯入${r},,,,,,,5,3,,\n`) });
-  await expect(box.getByRole("button", { name: "確認匯入" })).toBeDisabled(); // 先預覽
-  await box.getByRole("button", { name: "預覽" }).click();
+  await expect(box).toHaveCount(0);
+  await page.getByLabel("RFQ CSV 檔案").setInputFiles({ name: "rfq.csv", mimeType: "text/csv", buffer: Buffer.from(`${header}\n,,,瀏覽器匯入${r},,,,,,,5,3,,\n`) });
   await expect(box.getByTestId("rfq-import-result")).toContainText("預覽：新增 1 筆、更新 0 筆");
+  expect(await db.rfq.count({ where: { title: `瀏覽器匯入${r}` } })).toBe(0);
   await box.getByRole("button", { name: "確認匯入" }).click();
   await expect(box.getByTestId("rfq-import-result")).toContainText("已匯入：新增 1 筆");
   await openList(page);
