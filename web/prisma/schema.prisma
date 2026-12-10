@@ -658,7 +658,18 @@ model MechSetting {
 // RFQ 評估：一張詢價單、多家供應商報價、加權評分排名。可掛在一般專案或機構件專案（都不掛也行）。
 model Rfq {
   id             String         @id @default(cuid())
-  title          String
+  code           String?        @unique // RFQ編號（建立時沒填就自動編：RFQ-年-序號）
+  title          String // 專案
+  industry       String         @default("") // 產業
+  customer       String         @default("") // 客戶
+  dept           String         @default("") // 部門
+  evaluator      String         @default("") // 評估人員
+  sales          String         @default("") // 業務
+  startDate      String         @default("") // 開始日 YYYY-MM-DD
+  target         String         @default("") // 目標
+  annualVolume   Int? // 年用量
+  quotePrice     Float? // 報價（USD）
+  cost           Float? // 成本（USD）
   description    String         @default("")
   status         String         @default("open") // open | awarded | closed
   dueDate        String         @default("") // YYYY-MM-DD，報價截止日

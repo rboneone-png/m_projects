@@ -101,10 +101,10 @@ test("瀏覽器：新增 RFQ、加供應商、填分數、排名、決標、刪�
   await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
   await page.goto("/rfq");
 
-  await page.getByLabel("新 RFQ 名稱").fill(`螺絲${r}`);
+  await page.getByLabel("新 RFQ 專案").fill(`螺絲${r}`);
   await page.getByRole("button", { name: "＋ 新增 RFQ" }).click();
   const detail = page.getByRole("region", { name: "RFQ 內容" });
-  await expect(detail.getByLabel("RFQ 名稱")).toHaveValue(`螺絲${r}`);
+  await expect(detail.getByLabel("RFQ 專案名稱")).toHaveValue(`螺絲${r}`);
 
   for (const [v, price, lead] of [["慢又便宜", "100", "30"], ["快但貴", "300", "5"]]) {
     await detail.getByLabel("新供應商名稱").fill(v);
@@ -137,4 +137,48 @@ test("瀏覽器：新增 RFQ、加供應商、填分數、排名、決標、刪�
   await detail.getByRole("button", { name: "再按一次確認刪除" }).click();
   await expect(page.getByRole("region", { name: "RFQ 內容" })).toHaveCount(0);
   await expect(page.getByRole("table", { name: "RFQ 列表" })).not.toContainText(`螺絲${r}`);
+});
+
+test("RFQ 表頭欄位：編號自動編／不可重複、產業客戶…、報價與成本算毛利率、清單匯出", async ({ page, context }) => {
+  const r = rnd();
+  const u = await createUser({ name: `表頭${r}` });
+  const cookie = await loginCookie(u.email);
+  const full = { title: `充電槍${r}`, industry: "車用", customer: `客戶${r}`, dept: "RD", evaluator: "小明", sales: "阿華", startDate: "2026-03-01", target: "SOP 2027Q1", annualVolume: 120000, quotePrice: 8, cost: 6 };
+  const c1 = await api("POST", "/api/rfq", { cookie, body: full });
+  expect(c1.status).toBe(201);
+  const d1 = (await api("GET", `/api/rfq/${c1.body.id}`, { cookie })).body;
+  expect(d1.code).toMatch(/^RFQ-\d{4}-\d{3,}$/); // 自動編號
+  expect(d1).toMatchObject({ industry: "車用", customer: `客戶${r}`, dept: "RD", evaluator: "小明", sales: "阿華", startDate: "2026-03-01", target: "SOP 2027Q1", annualVolume: 120000, quotePrice: 8, cost: 6, margin: 25 });
+
+  // 自訂編號；重複 → 409；改編號重複 → 409
+  const mine = `X-${r}`;
+  expect((await api("POST", "/api/rfq", { cookie, body: { title: "自訂", code: mine } })).status).toBe(201);
+  expect((await api("POST", "/api/rfq", { cookie, body: { title: "重複", code: mine } })).status).toBe(409);
+  expect((await api("PATCH", `/api/rfq/${c1.body.id}`, { cookie, body: { code: mine } })).status).toBe(409);
+  expect((await api("PATCH", `/api/rfq/${c1.body.id}`, { cookie, body: { code: "" } })).status).toBe(400);
+  // 驗證
+  expect((await api("POST", "/api/rfq", { cookie, body: { title: "負價", quotePrice: -1 } })).status).toBe(400);
+  expect((await api("POST", "/api/rfq", { cookie, body: { title: "壞日期", startDate: "3/1" } })).status).toBe(400);
+  // 沒填成本 → 沒有毛利率
+  const c3 = await api("POST", "/api/rfq", { cookie, body: { title: "無成本", quotePrice: 5 } });
+  expect((await api("GET", `/api/rfq/${c3.body.id}`, { cookie })).body.margin).toBeNull();
+
+  // 清單匯出：欄位順序同表頭
+  const csv = await (await fetch(`${APP}/api/rfq/export`, { headers: { cookie } })).text();
+  expect(csv.split("\n")[0]).toContain("RFQ編號,產業,客戶,專案,部門,評估人員,業務,開始日,目標,年用量,報價(USD),成本(USD),毛利率(%)");
+  expect(csv).toContain(`充電槍${r}`);
+
+  // 瀏覽器：列表欄位、毛利率、編輯欄位
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  const table = page.getByRole("table", { name: "RFQ 列表" });
+  await expect(table.getByRole("columnheader")).toHaveText(["RFQ編號", "產業", "客戶", "專案", "部門", "評估人員", "業務", "開始日", "目標", "年用量", "報價(USD)", "成本(USD)", "毛利率", "狀態", "供應商報價", "得標"]);
+  const row = table.getByRole("row").filter({ hasText: `充電槍${r}` });
+  await expect(row.locator('[data-col="margin"]')).toHaveText("25%");
+  await row.getByRole("button", { name: `充電槍${r}` }).click();
+  const detail = page.getByRole("region", { name: "RFQ 內容" });
+  await detail.getByLabel("RFQ 成本（USD）").fill("4");
+  await detail.getByLabel("RFQ 成本（USD）").blur();
+  await expect(detail.getByLabel("RFQ 毛利率")).toHaveText("50%");
+  await expect(row.locator('[data-col="margin"]')).toHaveText("50%");
 });

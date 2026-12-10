@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useState } from "react";
 
 type Opt = { id: string; name: string };
-type Summary = { id: string; title: string; status: string; dueDate: string; projectName: string | null; mechProjectName: string | null; quoteCount: number; best: { vendor: string; total: number } | null; awardedVendor: string | null };
+type Summary = { id: string; code: string | null; industry: string; customer: string; dept: string; evaluator: string; sales: string; startDate: string; target: string; annualVolume: number | null; quotePrice: number | null; cost: number | null; margin: number | null; title: string; status: string; dueDate: string; projectName: string | null; mechProjectName: string | null; quoteCount: number; best: { vendor: string; total: number } | null; awardedVendor: string | null };
 type Criterion = { id: string; name: string; weight: number; type: string };
 type Quote = { id: string; vendor: string; price: number | null; currency: string; leadDays: number | null; note: string; scores: string };
 type Detail = {
-  id: string; title: string; description: string; status: string; dueDate: string; awardedQuoteId: string | null;
+  id: string; code: string | null; industry: string; customer: string; dept: string; evaluator: string; sales: string; startDate: string; target: string; annualVolume: number | null; quotePrice: number | null; cost: number | null; margin: number | null; title: string; description: string; status: string; dueDate: string; awardedQuoteId: string | null;
   projectId: string | null; mechProjectId: string | null; projectName: string | null; mechProjectName: string | null; canDelete: boolean;
   criteria: Criterion[]; quotes: Quote[]; results: { id: string; per: Record<string, number>; total: number; rank: number }[];
 };
@@ -32,7 +32,8 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
   const [error, setError] = useState("");
   const [armDel, setArmDel] = useState(false);
   const [pickAward, setPickAward] = useState(false); // 選了「已決標」但還沒選得標者（得標者選好才會存檔）
-  const [nr, setNr] = useState({ title: "", link: "", due: "" });
+  const blank = { code: "", title: "", industry: "", customer: "", dept: "", evaluator: "", sales: "", startDate: "", target: "", annualVolume: "", quotePrice: "", cost: "", link: "", due: "" };
+  const [nr, setNr] = useState(blank);
   const [nc, setNc] = useState({ name: "", weight: "10" });
   const [nq, setNq] = useState({ vendor: "", price: "", leadDays: "" });
 
@@ -60,8 +61,12 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
   const create = () =>
     run(async () => {
       const [t, id] = nr.link.split(":");
-      const r = await call("POST", "/api/rfq", { title: nr.title, dueDate: nr.due, ...(t === "p" ? { projectId: id } : t === "m" ? { mechProjectId: id } : {}) });
-      setNr({ title: "", link: "", due: "" });
+      const r = await call("POST", "/api/rfq", {
+        code: nr.code, title: nr.title, industry: nr.industry, customer: nr.customer, dept: nr.dept, evaluator: nr.evaluator, sales: nr.sales, startDate: nr.startDate, target: nr.target,
+        annualVolume: num(nr.annualVolume), quotePrice: num(nr.quotePrice), cost: num(nr.cost), dueDate: nr.due,
+        ...(t === "p" ? { projectId: id } : t === "m" ? { mechProjectId: id } : {}),
+      });
+      setNr(blank);
       setOpenId(r.id);
     });
 
@@ -73,16 +78,29 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
       <h1 className="text-xl font-bold">🧾 RFQ評估 <span className="text-xs font-normal text-slate-500">多家供應商報價比較與評分</span></h1>
       {error && <p role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      <section aria-label="新增 RFQ" className="flex flex-wrap items-end gap-2 rounded-lg border bg-white p-3 text-sm">
-        <label className="flex flex-col gap-1">名稱<input aria-label="新 RFQ 名稱" value={nr.title} onChange={(e) => setNr({ ...nr, title: e.target.value })} className={`${inp} w-56`} placeholder="例如：外殼 CNC 加工" /></label>
-        <label className="flex flex-col gap-1">掛在專案
-          <select aria-label="新 RFQ 掛載專案" value={nr.link} onChange={(e) => setNr({ ...nr, link: e.target.value })} className={inp}>
-            <option value="">（不掛專案）</option>
-            <optgroup label="我的專案">{projects.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}</optgroup>
-            <optgroup label="機構件">{mechProjects.map((p) => <option key={p.id} value={`m:${p.id}`}>{p.name}</option>)}</optgroup>
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">報價截止日<input aria-label="新 RFQ 截止日" type="date" value={nr.due} onChange={(e) => setNr({ ...nr, due: e.target.value })} className={inp} /></label>
+      <section aria-label="新增 RFQ" className="space-y-2 rounded-lg border bg-white p-3 text-sm">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <F label="RFQ編號（空白自動編）"><input aria-label="新 RFQ 編號" value={nr.code} onChange={(e) => setNr({ ...nr, code: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="專案"><input aria-label="新 RFQ 專案" value={nr.title} onChange={(e) => setNr({ ...nr, title: e.target.value })} className={`${inp} w-full`} placeholder="例如：電動車充電槍外殼" /></F>
+          <F label="產業"><input aria-label="新 RFQ 產業" value={nr.industry} onChange={(e) => setNr({ ...nr, industry: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="客戶"><input aria-label="新 RFQ 客戶" value={nr.customer} onChange={(e) => setNr({ ...nr, customer: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="部門"><input aria-label="新 RFQ 部門" value={nr.dept} onChange={(e) => setNr({ ...nr, dept: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="評估人員"><input aria-label="新 RFQ 評估人員" value={nr.evaluator} onChange={(e) => setNr({ ...nr, evaluator: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="業務"><input aria-label="新 RFQ 業務" value={nr.sales} onChange={(e) => setNr({ ...nr, sales: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="開始日"><input aria-label="新 RFQ 開始日" type="date" value={nr.startDate} onChange={(e) => setNr({ ...nr, startDate: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="目標"><input aria-label="新 RFQ 目標" value={nr.target} onChange={(e) => setNr({ ...nr, target: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="年用量"><input aria-label="新 RFQ 年用量" type="number" min={0} value={nr.annualVolume} onChange={(e) => setNr({ ...nr, annualVolume: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="報價（USD）"><input aria-label="新 RFQ 報價" type="number" min={0} step="any" value={nr.quotePrice} onChange={(e) => setNr({ ...nr, quotePrice: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="成本（USD）"><input aria-label="新 RFQ 成本" type="number" min={0} step="any" value={nr.cost} onChange={(e) => setNr({ ...nr, cost: e.target.value })} className={`${inp} w-full`} /></F>
+          <F label="掛在專案">
+            <select aria-label="新 RFQ 掛載專案" value={nr.link} onChange={(e) => setNr({ ...nr, link: e.target.value })} className={`${inp} w-full`}>
+              <option value="">（不掛專案）</option>
+              <optgroup label="我的專案">{projects.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}</optgroup>
+              <optgroup label="機構件">{mechProjects.map((p) => <option key={p.id} value={`m:${p.id}`}>{p.name}</option>)}</optgroup>
+            </select>
+          </F>
+          <F label="供應商報價截止日"><input aria-label="新 RFQ 截止日" type="date" value={nr.due} onChange={(e) => setNr({ ...nr, due: e.target.value })} className={`${inp} w-full`} /></F>
+        </div>
         <button onClick={create} disabled={!nr.title.trim()} className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-40">＋ 新增 RFQ</button>
       </section>
 
@@ -91,23 +109,37 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
         <select aria-label="RFQ 範圍" value={kind} onChange={(e) => { setKind(e.target.value); setOpenId(null); }} className={inp}>
           <option value="">全部</option><option value="project">我的專案</option><option value="mech">機構件</option>
         </select>
+        <a href={`/api/rfq/export${kind ? `?kind=${kind}` : ""}`} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬇️ 匯出清單 CSV</a>
       </div>
 
       <div className="overflow-x-auto rounded-lg border bg-white">
         <table className="w-full text-sm" aria-label="RFQ 列表">
-          <thead><tr className="text-left text-xs text-slate-500"><th className="px-3 py-2">名稱</th><th className="px-3">所屬專案</th><th className="px-3">狀態</th><th className="px-3 text-right">報價數</th><th className="px-3">最高分</th><th className="px-3">得標</th></tr></thead>
+          <thead><tr className="whitespace-nowrap text-left text-xs text-slate-500">
+            {["RFQ編號", "產業", "客戶", "專案", "部門", "評估人員", "業務", "開始日", "目標", "年用量", "報價(USD)", "成本(USD)", "毛利率", "狀態", "供應商報價", "得標"].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}
+          </tr></thead>
           <tbody>
             {(list ?? []).map((r) => (
-              <tr key={r.id} className={`border-t ${openId === r.id ? "bg-slate-50" : ""}`}>
-                <td className="px-3 py-2"><button onClick={() => { setOpenId(openId === r.id ? null : r.id); setArmDel(false); setPickAward(false); }} className="text-blue-700 hover:underline">{r.title}</button></td>
-                <td className="px-3">{r.mechProjectName ? `機構件：${r.mechProjectName}` : r.projectName ?? "—"}</td>
-                <td className="px-3">{STATUS[r.status] ?? r.status}</td>
-                <td className="px-3 text-right">{r.quoteCount}</td>
-                <td className="px-3">{r.best ? `${r.best.vendor}（${r.best.total}）` : "—"}</td>
+              <tr key={r.id} className={`border-t ${openId === r.id ? "bg-slate-50" : ""}`} data-code={r.code ?? ""}>
+                <td className="whitespace-nowrap px-3 py-2">{r.code ?? "—"}</td>
+                <td className="px-3">{r.industry}</td>
+                <td className="px-3">{r.customer}</td>
+                <td className="px-3"><button onClick={() => { setOpenId(openId === r.id ? null : r.id); setArmDel(false); setPickAward(false); }} className="text-left text-blue-700 hover:underline">{r.title}</button>
+                  {(r.mechProjectName || r.projectName) && <div className="text-xs text-slate-400">{r.mechProjectName ? `機構件：${r.mechProjectName}` : r.projectName}</div>}</td>
+                <td className="px-3">{r.dept}</td>
+                <td className="px-3">{r.evaluator}</td>
+                <td className="px-3">{r.sales}</td>
+                <td className="whitespace-nowrap px-3">{r.startDate}</td>
+                <td className="px-3">{r.target}</td>
+                <td className="px-3 text-right">{r.annualVolume ?? ""}</td>
+                <td className="px-3 text-right">{r.quotePrice ?? ""}</td>
+                <td className="px-3 text-right">{r.cost ?? ""}</td>
+                <td className="px-3 text-right" data-col="margin">{r.margin != null ? `${r.margin}%` : "—"}</td>
+                <td className="whitespace-nowrap px-3">{STATUS[r.status] ?? r.status}</td>
+                <td className="px-3">{r.quoteCount > 0 ? `${r.quoteCount} 家${r.best ? `，最高 ${r.best.vendor}（${r.best.total}）` : ""}` : "—"}</td>
                 <td className="px-3">{r.awardedVendor ?? "—"}</td>
               </tr>
             ))}
-            {list && list.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-slate-400">還沒有 RFQ</td></tr>}
+            {list && list.length === 0 && <tr><td colSpan={16} className="px-3 py-6 text-center text-slate-400">還沒有 RFQ</td></tr>}
           </tbody>
         </table>
       </div>
@@ -115,7 +147,7 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
       {d && (
         <section aria-label="RFQ 內容" className="space-y-4 rounded-lg border bg-white p-3" key={d.id}>
           <div className="flex flex-wrap items-center gap-2">
-            <input aria-label="RFQ 名稱" defaultValue={d.title} onBlur={(e) => e.target.value.trim() && e.target.value !== d.title && patchRfq({ title: e.target.value })} className={`${inp} w-64 font-semibold`} />
+            <input aria-label="RFQ 專案名稱" defaultValue={d.title} onBlur={(e) => e.target.value.trim() && e.target.value !== d.title && patchRfq({ title: e.target.value })} className={`${inp} w-64 font-semibold`} />
             <select aria-label="RFQ 狀態" value={pickAward ? "awarded" : d.status} onChange={(e) => (e.target.value === "awarded" ? setPickAward(true) : (setPickAward(false), patchRfq({ status: e.target.value })))} className={inp}>
               {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
@@ -132,6 +164,16 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
                 {armDel ? "再按一次確認刪除" : "刪除"}
               </button>
             )}
+          </div>
+          <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            {([["code", "RFQ編號"], ["industry", "產業"], ["customer", "客戶"], ["dept", "部門"], ["evaluator", "評估人員"], ["sales", "業務"], ["target", "目標"]] as const).map(([k, label]) => (
+              <F key={k} label={label}><input aria-label={`RFQ ${label}`} defaultValue={d[k] ?? ""} onBlur={(e) => e.target.value !== (d[k] ?? "") && patchRfq({ [k]: e.target.value })} className={`${inp} w-full`} /></F>
+            ))}
+            <F label="開始日"><input aria-label="RFQ 開始日" type="date" defaultValue={d.startDate} onBlur={(e) => e.target.value !== d.startDate && patchRfq({ startDate: e.target.value })} className={`${inp} w-full`} /></F>
+            {([["annualVolume", "年用量"], ["quotePrice", "報價（USD）"], ["cost", "成本（USD）"]] as const).map(([k, label]) => (
+              <F key={k} label={label}><input aria-label={`RFQ ${label}`} type="number" min={0} step="any" defaultValue={d[k] ?? ""} onBlur={(e) => num(e.target.value) !== d[k] && patchRfq({ [k]: num(e.target.value) })} className={`${inp} w-full`} /></F>
+            ))}
+            <F label="毛利率（報價 − 成本）÷ 報價"><div aria-label="RFQ 毛利率" className="px-2 py-1 font-semibold">{d.margin != null ? `${d.margin}%` : "—"}</div></F>
           </div>
           <textarea aria-label="RFQ 說明" defaultValue={d.description} onBlur={(e) => e.target.value !== d.description && patchRfq({ description: e.target.value })} placeholder="需求說明、規格、數量…（離開欄位自動儲存）" rows={2} className={`${inp} w-full`} />
 
@@ -200,4 +242,8 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
       )}
     </div>
   );
+}
+
+function F({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="flex flex-col gap-1"><span className="text-xs text-slate-500">{label}</span>{children}</label>;
 }
