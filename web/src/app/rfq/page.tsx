@@ -9,6 +9,6 @@ export const metadata = { title: "RFQ評估 · M Projects" };
 export default async function RfqPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const { projects, mechProjects } = await rfqOptions(user);
-  return <RfqApp initialKind="" projects={projects} mechProjects={mechProjects} />;
+  const { projects, mechProjects, people } = await rfqOptions(user);
+  return <RfqApp initialKind="" projects={projects} mechProjects={mechProjects} people={people} />;
 }

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { readJson, withUser } from "@/lib/api";
 import { PermissionError } from "@/lib/permissions";
+import { deleteFiles } from "@/lib/storage";
 import { checkLink, margin, requireRfq, scoreQuotes } from "@/lib/rfq";
 import { RfqFields } from "@/lib/rfqSchemas";
 
@@ -64,6 +65,8 @@ export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
 export const DELETE = withUser<Ctx>(async (user, _req, { params }) => {
   const rfq = await requireRfq(user, (await params).id);
   if (rfq.createdById !== user.id && !(await isAdmin(user))) throw new PermissionError("只有建立者或管理者可以刪除", 403);
+  const keys = (await db.rfqImage.findMany({ where: { rfqId: rfq.id }, select: { storageKey: true } })).map((i) => i.storageKey);
   await db.rfq.delete({ where: { id: rfq.id } });
+  await deleteFiles(keys);
   return NextResponse.json({ ok: true });
 });

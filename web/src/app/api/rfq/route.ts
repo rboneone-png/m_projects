@@ -20,7 +20,7 @@ const Body = z
 export const GET = withUser(async (user, req) => {
   const kind = new URL(req.url).searchParams.get("kind");
   const where = { AND: [await rfqScope(user), kind === "mech" ? { mechProjectId: { not: null } } : kind === "project" ? { mechProjectId: null } : {}] };
-  const list = await db.rfq.findMany({ where, orderBy: { createdAt: "desc" }, include: { criteria: true, quotes: true } });
+  const list = await db.rfq.findMany({ where, orderBy: { createdAt: "desc" }, include: { criteria: true, quotes: true, images: { orderBy: { createdAt: "asc" }, select: { id: true } } } });
   const [ps, ms] = await Promise.all([
     db.project.findMany({ where: { id: { in: list.map((r) => r.projectId).filter((x): x is string => !!x) } }, select: { id: true, name: true } }),
     db.mechProject.findMany({ where: { id: { in: list.map((r) => r.mechProjectId).filter((x): x is string => !!x) } }, select: { id: true, name: true, code: true } }),
@@ -35,7 +35,7 @@ export const GET = withUser(async (user, req) => {
         target: r.target, annualVolume: r.annualVolume, quotePrice: r.quotePrice, cost: r.cost, margin: margin(r.quotePrice, r.cost), status: r.status, dueDate: r.dueDate, createdAt: r.createdAt.toISOString(),
         projectId: r.projectId, projectName: ps.find((p) => p.id === r.projectId)?.name ?? null,
         mechProjectId: r.mechProjectId, mechProjectName: ms.find((p) => p.id === r.mechProjectId) ? `${ms.find((p) => p.id === r.mechProjectId)!.code} ${ms.find((p) => p.id === r.mechProjectId)!.name}` : null,
-        quoteCount: r.quotes.length,
+        quoteCount: r.quotes.length, thumbId: r.images[0]?.id ?? null, imageCount: r.images.length,
         best: best ? { vendor: r.quotes.find((q) => q.id === best.id)!.vendor, total: best.total } : null,
         awardedVendor: awarded?.vendor ?? null,
       };

@@ -23,7 +23,7 @@ export const ATTACHMENT_LIMITS = {
 export const INLINE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 
 /** 依檔頭判斷是不是真的圖片（不相信瀏覽器送來的 Content-Type） */
-function sniffImage(b: Buffer): string | null {
+export function sniffImage(b: Buffer): string | null {
   if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
   if (b.length >= 6 && /^GIF8[79]a$/.test(b.subarray(0, 6).toString("latin1"))) return "image/gif";
