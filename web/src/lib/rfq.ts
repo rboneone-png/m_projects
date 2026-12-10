@@ -101,3 +101,23 @@ export async function rfqOptions(user: U) {
     mechProjects: ms.map((m) => ({ id: m.id, name: `${m.code} ${m.name}` })),
   };
 }
+
+/** 毛利率（%）＝ (報價 − 成本) ÷ 報價；報價或成本沒填、報價是 0 時是 null */
+export const margin = (price: number | null, cost: number | null) => (price == null || cost == null || price <= 0 ? null : Math.round(((price - cost) / price) * 1000) / 10);
+
+/** 下一個 RFQ編號：RFQ-年-三位序號（找目前同年最大的號碼 +1） */
+export async function nextCode(now = new Date()) {
+  const prefix = `RFQ-${now.getFullYear()}-`;
+  const rows = await db.rfq.findMany({ where: { code: { startsWith: prefix } }, select: { code: true } });
+  const max = rows.reduce((n, r) => Math.max(n, Number(r.code!.slice(prefix.length)) || 0), 0);
+  return `${prefix}${String(max + 1).padStart(3, "0")}`;
+}
+
+/** 列表匯出：欄位和 RFQ 表頭一致（RFQ編號、產業、客戶、專案、部門、評估人員、業務、開始日、目標、年用量、報價(USD)、成本(USD)）＋毛利率、狀態 */
+export function rfqListCsv(rows: { code: string | null; industry: string; customer: string; title: string; dept: string; evaluator: string; sales: string; startDate: string; target: string; annualVolume: number | null; quotePrice: number | null; cost: number | null; status: string }[]) {
+  const ST: Record<string, string> = { open: "詢價中", awarded: "已決標", closed: "已結案" };
+  return toCsv([
+    ["RFQ編號", "產業", "客戶", "專案", "部門", "評估人員", "業務", "開始日", "目標", "年用量", "報價(USD)", "成本(USD)", "毛利率(%)", "狀態"],
+    ...rows.map((r) => [r.code ?? "", r.industry, r.customer, r.title, r.dept, r.evaluator, r.sales, r.startDate, r.target, r.annualVolume, r.quotePrice, r.cost, margin(r.quotePrice, r.cost), ST[r.status] ?? r.status]),
+  ]);
+}

@@ -2,16 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson, withUser } from "@/lib/api";
-import { DEFAULT_CRITERIA, checkLink, rfqScope, scoreQuotes } from "@/lib/rfq";
+import { DEFAULT_CRITERIA, checkLink, margin, nextCode, rfqScope, scoreQuotes } from "@/lib/rfq";
+import { RfqFields } from "@/lib/rfqSchemas";
 
 const Body = z
   .object({
-    title: z.string().trim().min(1, "請填寫 RFQ 名稱").max(120, "名稱最多 120 字"),
-    description: z.string().trim().max(2000, "說明最多 2000 字").default(""),
-    dueDate: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "日期格式是 YYYY-MM-DD").default(""),
+    ...RfqFields,
+    description: z.string().trim().max(2000, "說明最多 2000 字"),
+    dueDate: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "日期格式是 YYYY-MM-DD"),
     projectId: z.string().min(1).nullish(),
     mechProjectId: z.string().min(1).nullish(),
   })
+  .partial({ code: true, industry: true, customer: true, dept: true, evaluator: true, sales: true, startDate: true, target: true, annualVolume: true, quotePrice: true, cost: true, description: true, dueDate: true })
   .strict();
 
 // 列表：?kind=project（一般專案）｜mech（機構件）｜空白（全部）
@@ -29,7 +31,8 @@ export const GET = withUser(async (user, req) => {
       const best = scored.length ? scored.reduce((a, b) => (b.total > a.total ? b : a)) : null;
       const awarded = r.quotes.find((q) => q.id === r.awardedQuoteId);
       return {
-        id: r.id, title: r.title, status: r.status, dueDate: r.dueDate, createdAt: r.createdAt.toISOString(),
+        id: r.id, code: r.code, title: r.title, industry: r.industry, customer: r.customer, dept: r.dept, evaluator: r.evaluator, sales: r.sales, startDate: r.startDate,
+        target: r.target, annualVolume: r.annualVolume, quotePrice: r.quotePrice, cost: r.cost, margin: margin(r.quotePrice, r.cost), status: r.status, dueDate: r.dueDate, createdAt: r.createdAt.toISOString(),
         projectId: r.projectId, projectName: ps.find((p) => p.id === r.projectId)?.name ?? null,
         mechProjectId: r.mechProjectId, mechProjectName: ms.find((p) => p.id === r.mechProjectId) ? `${ms.find((p) => p.id === r.mechProjectId)!.code} ${ms.find((p) => p.id === r.mechProjectId)!.name}` : null,
         quoteCount: r.quotes.length,
@@ -44,9 +47,13 @@ export const POST = withUser(async (user, req) => {
   const b = Body.parse(await readJson(req));
   if (b.projectId && b.mechProjectId) return NextResponse.json({ error: "只能掛在一個專案上" }, { status: 400 });
   await checkLink(user, b.projectId, b.mechProjectId);
+  const code = b.code?.trim() ? b.code.trim() : await nextCode();
+  if (await db.rfq.findUnique({ where: { code }, select: { id: true } })) return NextResponse.json({ error: `RFQ編號 ${code} 已經有人用了` }, { status: 409 });
   const rfq = await db.rfq.create({
     data: {
-      title: b.title, description: b.description, dueDate: b.dueDate, projectId: b.projectId ?? null, mechProjectId: b.mechProjectId ?? null, createdById: user.id,
+      code, title: b.title, industry: b.industry ?? "", customer: b.customer ?? "", dept: b.dept ?? "", evaluator: b.evaluator ?? "", sales: b.sales ?? "", startDate: b.startDate ?? "", target: b.target ?? "",
+      annualVolume: b.annualVolume ?? null, quotePrice: b.quotePrice ?? null, cost: b.cost ?? null,
+      description: b.description ?? "", dueDate: b.dueDate ?? "", projectId: b.projectId ?? null, mechProjectId: b.mechProjectId ?? null, createdById: user.id,
       criteria: { create: DEFAULT_CRITERIA.map((c, i) => ({ ...c, position: i })) },
     },
   });

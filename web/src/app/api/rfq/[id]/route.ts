@@ -4,13 +4,14 @@ import { db } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { readJson, withUser } from "@/lib/api";
 import { PermissionError } from "@/lib/permissions";
-import { checkLink, requireRfq, scoreQuotes } from "@/lib/rfq";
+import { checkLink, margin, requireRfq, scoreQuotes } from "@/lib/rfq";
+import { RfqFields } from "@/lib/rfqSchemas";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 const Patch = z
   .object({
-    title: z.string().trim().min(1, "請填寫 RFQ 名稱").max(120, "名稱最多 120 字"),
+    ...RfqFields,
     description: z.string().trim().max(2000, "說明最多 2000 字"),
     dueDate: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "日期格式是 YYYY-MM-DD"),
     status: z.enum(["open", "awarded", "closed"]),
@@ -33,6 +34,7 @@ export const GET = withUser<Ctx>(async (user, _req, { params }) => {
     updatedAt: rfq.updatedAt.toISOString(),
     projectName: project?.name ?? null,
     mechProjectName: mech ? `${mech.code} ${mech.name}` : null,
+    margin: margin(rfq.quotePrice, rfq.cost),
     canDelete: rfq.createdById === user.id || (await isAdmin(user)),
     results: scoreQuotes(rfq.criteria, rfq.quotes),
     quotes: rfq.quotes.map((q) => ({ ...q, createdAt: q.createdAt.toISOString() })),
@@ -50,7 +52,12 @@ export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
   const status = b.status ?? rfq.status;
   const awardedQuoteId = status === "awarded" ? (b.awardedQuoteId !== undefined ? b.awardedQuoteId : rfq.awardedQuoteId) : null;
   if (status === "awarded" && !awardedQuoteId) return NextResponse.json({ error: "決標請先選擇得標的供應商" }, { status: 400 });
-  await db.rfq.update({ where: { id: rfq.id }, data: { title: b.title, description: b.description, dueDate: b.dueDate, status, awardedQuoteId, projectId, mechProjectId } });
+  const { code, ...rest } = b;
+  if (code !== undefined && code.trim() !== (rfq.code ?? "")) {
+    if (!code.trim()) return NextResponse.json({ error: "RFQ編號不能留空" }, { status: 400 });
+    if (await db.rfq.findFirst({ where: { code: code.trim(), NOT: { id: rfq.id } }, select: { id: true } })) return NextResponse.json({ error: `RFQ編號 ${code.trim()} 已經有人用了` }, { status: 409 });
+  }
+  await db.rfq.update({ where: { id: rfq.id }, data: { ...(code !== undefined && code.trim() ? { code: code.trim() } : {}), industry: rest.industry, customer: rest.customer, dept: rest.dept, evaluator: rest.evaluator, sales: rest.sales, startDate: rest.startDate, target: rest.target, annualVolume: rest.annualVolume, quotePrice: rest.quotePrice, cost: rest.cost, title: b.title, description: b.description, dueDate: b.dueDate, status, awardedQuoteId, projectId, mechProjectId } });
   return NextResponse.json({ ok: true });
 });
 
