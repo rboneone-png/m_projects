@@ -23,6 +23,15 @@ async function call(method: string, url: string, body?: unknown) {
   return json;
 }
 const COLS: [string, string][] = [["code", "RFQ編號"], ["industry", "產業"], ["customer", "客戶"], ["title", "專案"], ["dept", "部門"], ["evaluator", "評估人員"], ["sales", "業務"], ["startDate", "開始日"], ["target", "目標"], ["annualVolume", "年用量"], ["quotePrice", "報價(USD)"], ["cost", "成本(USD)"], ["margin", "毛利率"], ["status", "狀態"], ["quoteCount", "供應商報價"], ["awardedVendor", "得標"]];
+/** 關鍵字搜尋：空白分隔多個關鍵字，每個都要出現在這筆 RFQ 的任何文字欄位（編號、產業、客戶、專案、部門、人員、目標、所屬專案、得標廠商、最高分廠商…），不分大小寫 */
+function matchRows(rows: Summary[], q: string) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return rows;
+  return rows.filter((r) => {
+    const hay = [r.code, r.industry, r.customer, r.title, r.dept, r.evaluator, r.sales, r.startDate, r.target, r.annualVolume, r.quotePrice, r.cost, r.projectName, r.mechProjectName, r.awardedVendor, r.best?.vendor, STATUS[r.status]].filter((v) => v != null && v !== "").join("\n").toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
 /** 排序：空值一律排最後；數字比大小，文字用中文排序 */
 function sortRows(rows: Summary[], sort: { key: string; dir: "asc" | "desc" } | null) {
   if (!sort) return rows;
@@ -79,6 +88,8 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
   const [openId, setOpenId] = useState<string | null>(null);
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState("");
+  const [q, setQ] = useState("");
+  const [listOpen, setListOpen] = useState(false);
   const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [armDel, setArmDel] = useState(false);
   const [pickAward, setPickAward] = useState(false); // 選了「已決標」但還沒選得標者（得標者選好才會存檔）
@@ -128,6 +139,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
       setOpenId(r.id);
     });
 
+  const shown = matchRows(list ?? [], q);
   const fileRef = useRef<HTMLInputElement>(null);
   const previewFile = async (csv: string) => {
     setError("");
@@ -206,6 +218,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
         <button type="button" onClick={() => fileRef.current?.click()} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬆️ 匯入 CSV</button>
         <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="RFQ CSV 檔案" className="sr-only" tabIndex={-1}
           onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) await previewFile(await f.text()); }} />
+        <input type="search" aria-label="搜尋 RFQ" placeholder="🔍 關鍵字搜尋 RFQ（空白分隔多個）" value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value.trim()) setListOpen(true); }} className={`${inp} w-72`} />
       </div>
       {imp.res && (
         <section aria-label="匯入 CSV" data-testid="rfq-import" className="space-y-2 rounded-lg border bg-white p-3 text-sm">
@@ -222,8 +235,8 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
       )}
 
 
-      <details className="rounded-lg border bg-white" data-testid="rfq-list">
-        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">📋 RFQ清單 <span className="font-normal text-slate-500">（{list?.length ?? 0} 筆，點標題可排序）</span></summary>
+      <details className="rounded-lg border bg-white" data-testid="rfq-list" open={listOpen} onToggle={(e) => setListOpen(e.currentTarget.open)}>
+        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">📋 RFQ清單 <span className="font-normal text-slate-500">（{q.trim() ? `符合 ${shown.length} / ${list?.length ?? 0}` : `${list?.length ?? 0}`} 筆，點標題可排序）</span></summary>
         <div className="overflow-x-auto border-t">
         <table className="w-full text-sm" aria-label="RFQ 列表">
           <thead><tr className="whitespace-nowrap text-left text-xs text-slate-500">
@@ -237,7 +250,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
             ))}
           </tr></thead>
           <tbody>
-            {sortRows(list ?? [], sort).map((r) => (
+            {sortRows(shown, sort).map((r) => (
               <tr key={r.id} className={`border-t ${openId === r.id ? "bg-slate-50" : ""}`} data-code={r.code ?? ""}>
                 <td className="px-3 py-1" data-col="thumb">
                   {r.thumbId ? (
@@ -267,7 +280,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
                 <td className="px-3">{r.awardedVendor ?? "—"}</td>
               </tr>
             ))}
-            {list && list.length === 0 && <tr><td colSpan={17} className="px-3 py-6 text-center text-slate-400">還沒有 RFQ</td></tr>}
+            {list && shown.length === 0 && <tr><td colSpan={17} className="px-3 py-6 text-center text-slate-400">{list.length === 0 ? "還沒有 RFQ" : "沒有符合關鍵字的 RFQ"}</td></tr>}
           </tbody>
         </table>
         </div>

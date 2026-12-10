@@ -382,3 +382,34 @@ test("評估人員與業務：可從使用者清單選、打關鍵字快選；�
   await expect(detail.getByLabel("RFQ 評估人員")).toHaveAttribute("list", "rfq-people");
   await expect(detail.getByLabel("RFQ 業務")).toHaveAttribute("list", "rfq-people");
 });
+
+test("RFQ 關鍵字搜尋：在匯入旁；多個關鍵字都要符合；搜尋時自動展開清單", async ({ page, context }) => {
+  const r = rnd();
+  const u = await createUser({ name: `搜尋${r}` });
+  const cookie = await loginCookie(u.email);
+  await api("POST", "/api/rfq", { cookie, body: { title: `充電槍${r}`, customer: `特斯拉${r}`, industry: "車用", evaluator: "小明" } });
+  await api("POST", "/api/rfq", { cookie, body: { title: `連接器${r}`, customer: `蘋果${r}`, industry: "消費性", evaluator: "小明" } });
+  await api("POST", "/api/rfq", { cookie, body: { title: `散熱片${r}`, customer: `特斯拉${r}`, industry: "車用", evaluator: "阿華" } });
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  const search = page.getByLabel("搜尋 RFQ");
+  await expect(page.getByRole("button", { name: "⬆️ 匯入 CSV" })).toBeVisible(); // 搜尋框和匯入同一列
+  await expect(search).toBeVisible();
+  await expect(page.getByRole("table", { name: "RFQ 列表" })).toBeHidden(); // 預設收合
+
+  const table = page.getByRole("table", { name: "RFQ 列表" });
+  const titles = async () => (await table.locator("tbody tr td:nth-child(5)").allInnerTexts()).map((t) => t.split("\n")[0].replace(r, ""));
+  await search.fill(`特斯拉${r}`); // 一個關鍵字：自動展開
+  await expect(table).toBeVisible();
+  expect((await titles()).sort()).toEqual(["散熱片", "充電槍"].sort());
+  await expect(page.getByTestId("rfq-list")).toContainText("符合 2 / 3");
+
+  await search.fill(`特斯拉${r} 小明`); // 兩個關鍵字（AND）
+  await expect.poll(titles).toEqual(["充電槍"]);
+  await search.fill(`車用 ${r.toUpperCase()}`); // 不分大小寫；產業欄也搜得到
+  await expect.poll(async () => (await titles()).sort()).toEqual(["散熱片", "充電槍"].sort());
+  await search.fill("根本沒有的字");
+  await expect(table).toContainText("沒有符合關鍵字的 RFQ");
+  await search.fill("");
+  await expect.poll(async () => (await titles()).length).toBe(3);
+});
