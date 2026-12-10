@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Opt = { id: string; name: string };
 type Summary = { thumbId: string | null; imageCount: number; id: string; code: string | null; industry: string; customer: string; dept: string; evaluator: string; sales: string; startDate: string; target: string; annualVolume: number | null; quotePrice: number | null; cost: number | null; margin: number | null; title: string; status: string; dueDate: string; projectName: string | null; mechProjectName: string | null; quoteCount: number; best: { vendor: string; total: number } | null; awardedVendor: string | null };
@@ -128,6 +128,16 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
       setOpenId(r.id);
     });
 
+  const fileRef = useRef<HTMLInputElement>(null);
+  const previewFile = async (csv: string) => {
+    setError("");
+    try {
+      setImp({ csv, res: await call("POST", "/api/rfq/import", { csv, dryRun: true }) });
+    } catch (e) {
+      setImp({ csv: "", res: null });
+      setError(e instanceof Error ? e.message : "匯入失敗");
+    }
+  };
   const runImport = async (dryRun: boolean) => {
     setError("");
     try {
@@ -186,26 +196,6 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
         <button onClick={create} disabled={!nr.title.trim()} className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-40">＋ 新增 RFQ</button>
       </section>
 
-      <details className="rounded-lg border bg-white text-sm" data-testid="rfq-import">
-        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">⬆️ 匯入 CSV</summary>
-        <div className="space-y-2 border-t p-3">
-          <p className="text-xs text-slate-500">
-            欄位同「匯出清單 CSV」：RFQ編號、產業、客戶、專案、部門、評估人員、業務、開始日、目標、年用量、報價(USD)、成本(USD)（毛利率、狀態欄會略過）。
-            RFQ編號跟現有的一樣就更新（空白儲存格不動原值），沒有就新增（編號空白自動編，新增一定要有「專案」）。一次最多 500 列。
-          </p>
-          <input aria-label="RFQ CSV 檔案" type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; setImp({ csv: f ? await f.text() : "", res: null }); }} />
-          <div className="flex gap-2">
-            <button disabled={!imp.csv} onClick={() => runImport(true)} className="rounded border bg-white px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40">預覽</button>
-            <button disabled={!imp.csv || !imp.res || imp.res.dryRun === false} onClick={() => runImport(false)} className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-40">確認匯入</button>
-          </div>
-          {imp.res && (
-            <div role="status" data-testid="rfq-import-result">
-              {imp.res.dryRun ? "預覽：" : "已匯入："}新增 {imp.res.created} 筆、更新 {imp.res.updated} 筆{imp.res.errors.length > 0 && `、略過 ${imp.res.errors.length} 列有問題`}
-              {imp.res.errors.length > 0 && <ul className="mt-1 list-disc pl-5 text-red-600">{imp.res.errors.map((er) => <li key={er.row}>第 {er.row} 列：{er.message}</li>)}</ul>}
-            </div>
-          )}
-        </div>
-      </details>
 
       <div className="flex items-center gap-2 text-sm">
         <span>顯示</span>
@@ -213,7 +203,24 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
           <option value="">全部</option><option value="project">我的專案</option><option value="mech">機構件</option>
         </select>
         <a href={`/api/rfq/export${kind ? `?kind=${kind}` : ""}`} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬇️ 匯出清單 CSV</a>
+        <button type="button" onClick={() => fileRef.current?.click()} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬆️ 匯入 CSV</button>
+        <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="RFQ CSV 檔案" className="sr-only" tabIndex={-1}
+          onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) await previewFile(await f.text()); }} />
       </div>
+      {imp.res && (
+        <section aria-label="匯入 CSV" data-testid="rfq-import" className="space-y-2 rounded-lg border bg-white p-3 text-sm">
+          <div role="status" data-testid="rfq-import-result">
+            {imp.res.dryRun ? "預覽：" : "已匯入："}新增 {imp.res.created} 筆、更新 {imp.res.updated} 筆{imp.res.errors.length > 0 && `、略過 ${imp.res.errors.length} 列有問題`}
+            {imp.res.errors.length > 0 && <ul className="mt-1 list-disc pl-5 text-red-600">{imp.res.errors.map((er) => <li key={er.row}>第 {er.row} 列：{er.message}</li>)}</ul>}
+          </div>
+          <p className="text-xs text-slate-500">欄位同「匯出清單 CSV」。RFQ編號和現有的相同就更新（空白儲存格不動原值），否則新增（編號空白自動編，新增要有「專案」）。</p>
+          <div className="flex gap-2">
+            {imp.res.dryRun && <button onClick={() => runImport(false)} disabled={imp.res.created + imp.res.updated === 0} className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-40">確認匯入</button>}
+            <button onClick={() => setImp({ csv: "", res: null })} className="rounded border bg-white px-3 py-1.5 hover:bg-slate-50">{imp.res.dryRun ? "取消" : "關閉"}</button>
+          </div>
+        </section>
+      )}
+
 
       <details className="rounded-lg border bg-white" data-testid="rfq-list">
         <summary className="cursor-pointer select-none px-3 py-2 font-semibold">📋 RFQ清單 <span className="font-normal text-slate-500">（{list?.length ?? 0} 筆，點標題可排序）</span></summary>
