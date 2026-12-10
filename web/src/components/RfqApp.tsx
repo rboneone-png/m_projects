@@ -21,6 +21,19 @@ async function call(method: string, url: string, body?: unknown) {
   if (!res.ok) throw new Error(json.error ?? "操作失敗");
   return json;
 }
+const COLS: [string, string][] = [["code", "RFQ編號"], ["industry", "產業"], ["customer", "客戶"], ["title", "專案"], ["dept", "部門"], ["evaluator", "評估人員"], ["sales", "業務"], ["startDate", "開始日"], ["target", "目標"], ["annualVolume", "年用量"], ["quotePrice", "報價(USD)"], ["cost", "成本(USD)"], ["margin", "毛利率"], ["status", "狀態"], ["quoteCount", "供應商報價"], ["awardedVendor", "得標"]];
+/** 排序：空值一律排最後；數字比大小，文字用中文排序 */
+function sortRows(rows: Summary[], sort: { key: string; dir: "asc" | "desc" } | null) {
+  if (!sort) return rows;
+  const val = (r: Summary) => (r as unknown as Record<string, string | number | null>)[sort.key];
+  return [...rows].sort((a, b) => {
+    const x = val(a), y = val(b);
+    const ex = x == null || x === "", ey = y == null || y === "";
+    if (ex || ey) return ex === ey ? 0 : ex ? 1 : -1;
+    const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "zh-Hant");
+    return sort.dir === "asc" ? c : -c;
+  });
+}
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
 /** RFQ 評估：詢價單列表＋單張的供應商報價比較、加權評分與排名。「我的專案」與「機構件」兩個入口共用，kind 決定預設篩選。 */
@@ -30,10 +43,12 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
   const [openId, setOpenId] = useState<string | null>(null);
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState("");
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
   const [armDel, setArmDel] = useState(false);
   const [pickAward, setPickAward] = useState(false); // 選了「已決標」但還沒選得標者（得標者選好才會存檔）
   const blank = { code: "", title: "", industry: "", customer: "", dept: "", evaluator: "", sales: "", startDate: "", target: "", annualVolume: "", quotePrice: "", cost: "", link: "", due: "" };
   const [nr, setNr] = useState(blank);
+  const [imp, setImp] = useState<{ csv: string; res: { created: number; updated: number; errors: { row: number; message: string }[]; dryRun: boolean } | null }>({ csv: "", res: null });
   const [nc, setNc] = useState({ name: "", weight: "10" });
   const [nq, setNq] = useState({ vendor: "", price: "", leadDays: "" });
 
@@ -70,6 +85,16 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
       setOpenId(r.id);
     });
 
+  const runImport = async (dryRun: boolean) => {
+    setError("");
+    try {
+      const res = await call("POST", "/api/rfq/import", { csv: imp.csv, dryRun });
+      setImp({ csv: dryRun ? imp.csv : "", res });
+      if (!dryRun) await loadList();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "匯入失敗");
+    }
+  };
   const patchRfq = (b: object) => run(() => call("PATCH", `/api/rfq/${openId}`, b));
   const scoreOf = (q: Quote, c: Criterion) => (JSON.parse(q.scores || "{}") as Record<string, number>)[c.id];
 
@@ -104,6 +129,27 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
         <button onClick={create} disabled={!nr.title.trim()} className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-40">＋ 新增 RFQ</button>
       </section>
 
+      <details className="rounded-lg border bg-white text-sm" data-testid="rfq-import">
+        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">⬆️ 匯入 CSV</summary>
+        <div className="space-y-2 border-t p-3">
+          <p className="text-xs text-slate-500">
+            欄位同「匯出清單 CSV」：RFQ編號、產業、客戶、專案、部門、評估人員、業務、開始日、目標、年用量、報價(USD)、成本(USD)（毛利率、狀態欄會略過）。
+            RFQ編號跟現有的一樣就更新（空白儲存格不動原值），沒有就新增（編號空白自動編，新增一定要有「專案」）。一次最多 500 列。
+          </p>
+          <input aria-label="RFQ CSV 檔案" type="file" accept=".csv,text/csv" onChange={async (e) => { const f = e.target.files?.[0]; setImp({ csv: f ? await f.text() : "", res: null }); }} />
+          <div className="flex gap-2">
+            <button disabled={!imp.csv} onClick={() => runImport(true)} className="rounded border bg-white px-3 py-1.5 hover:bg-slate-50 disabled:opacity-40">預覽</button>
+            <button disabled={!imp.csv || !imp.res || imp.res.dryRun === false} onClick={() => runImport(false)} className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-40">確認匯入</button>
+          </div>
+          {imp.res && (
+            <div role="status" data-testid="rfq-import-result">
+              {imp.res.dryRun ? "預覽：" : "已匯入："}新增 {imp.res.created} 筆、更新 {imp.res.updated} 筆{imp.res.errors.length > 0 && `、略過 ${imp.res.errors.length} 列有問題`}
+              {imp.res.errors.length > 0 && <ul className="mt-1 list-disc pl-5 text-red-600">{imp.res.errors.map((er) => <li key={er.row}>第 {er.row} 列：{er.message}</li>)}</ul>}
+            </div>
+          )}
+        </div>
+      </details>
+
       <div className="flex items-center gap-2 text-sm">
         <span>顯示</span>
         <select aria-label="RFQ 範圍" value={kind} onChange={(e) => { setKind(e.target.value); setOpenId(null); }} className={inp}>
@@ -112,13 +158,21 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
         <a href={`/api/rfq/export${kind ? `?kind=${kind}` : ""}`} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬇️ 匯出清單 CSV</a>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border bg-white">
+      <details className="rounded-lg border bg-white" data-testid="rfq-list">
+        <summary className="cursor-pointer select-none px-3 py-2 font-semibold">📋 RFQ清單 <span className="font-normal text-slate-500">（{list?.length ?? 0} 筆，點標題可排序）</span></summary>
+        <div className="overflow-x-auto border-t">
         <table className="w-full text-sm" aria-label="RFQ 列表">
           <thead><tr className="whitespace-nowrap text-left text-xs text-slate-500">
-            {["RFQ編號", "產業", "客戶", "專案", "部門", "評估人員", "業務", "開始日", "目標", "年用量", "報價(USD)", "成本(USD)", "毛利率", "狀態", "供應商報價", "得標"].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}
+            {COLS.map(([k, h]) => (
+              <th key={k} className="px-3 py-2" aria-sort={sort?.key === k ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                <button type="button" onClick={() => setSort(sort?.key === k ? { key: k, dir: sort.dir === "asc" ? "desc" : "asc" } : { key: k, dir: "asc" })} title="點一下由小到大，再點一下由大到小" className="whitespace-nowrap hover:text-slate-900">
+                  {h}{sort?.key === k && (sort.dir === "asc" ? " ▲" : " ▼")}
+                </button>
+              </th>
+            ))}
           </tr></thead>
           <tbody>
-            {(list ?? []).map((r) => (
+            {sortRows(list ?? [], sort).map((r) => (
               <tr key={r.id} className={`border-t ${openId === r.id ? "bg-slate-50" : ""}`} data-code={r.code ?? ""}>
                 <td className="whitespace-nowrap px-3 py-2">{r.code ?? "—"}</td>
                 <td className="px-3">{r.industry}</td>
@@ -142,7 +196,8 @@ export default function RfqApp({ initialKind, projects, mechProjects }: { initia
             {list && list.length === 0 && <tr><td colSpan={16} className="px-3 py-6 text-center text-slate-400">還沒有 RFQ</td></tr>}
           </tbody>
         </table>
-      </div>
+        </div>
+      </details>
 
       {d && (
         <section aria-label="RFQ 內容" className="space-y-4 rounded-lg border bg-white p-3" key={d.id}>

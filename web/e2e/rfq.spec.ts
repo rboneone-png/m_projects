@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { APP, adminCookie, api, createUser, db, loginCookie } from "./helpers";
 
+/** RFQ清單預設收合：展開它（已展開就不動） */
+const openList = async (page: import("@playwright/test").Page) => {
+  const box = page.getByTestId("rfq-list");
+  if ((await box.getAttribute("open")) === null) await box.getByText("RFQ清單").click();
+  await box.getByRole("table", { name: "RFQ 列表" }).waitFor();
+};
 const rnd = () => Math.random().toString(36).slice(2, 7);
 
 test("API：建立 RFQ、報價、評分排名、決標、匯出；權限隔離", async () => {
@@ -84,11 +90,14 @@ test("機構件的 RFQ 掛在機構件專案；兩個入口看同一份資料", 
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
 
   await page.goto("/mech/rfq"); // 機構件入口：預設只看機構件的
+  await expect(page.getByRole("table", { name: "RFQ 列表" })).toBeHidden(); // 清單預設收合
+  await openList(page);
   const table = page.getByRole("table", { name: "RFQ 列表" });
   await expect(table.getByRole("row", { name: new RegExp(`機構詢價${r}`) })).toBeVisible();
   await expect(table.getByRole("row", { name: new RegExp(`一般詢價${r}`) })).toHaveCount(0);
 
   await page.goto("/rfq"); // 我的專案入口：全部
+  await openList(page);
   await expect(table.getByRole("row", { name: new RegExp(`機構詢價${r}`) })).toBeVisible();
   await expect(table.getByRole("row", { name: new RegExp(`一般詢價${r}`) })).toBeVisible();
   await page.getByLabel("RFQ 範圍").selectOption("project");
@@ -136,6 +145,7 @@ test("瀏覽器：新增 RFQ、加供應商、填分數、排名、決標、刪�
   await expect(detail.getByRole("button", { name: "再按一次確認刪除" })).toBeVisible();
   await detail.getByRole("button", { name: "再按一次確認刪除" }).click();
   await expect(page.getByRole("region", { name: "RFQ 內容" })).toHaveCount(0);
+  await openList(page);
   await expect(page.getByRole("table", { name: "RFQ 列表" })).not.toContainText(`螺絲${r}`);
 });
 
@@ -171,6 +181,7 @@ test("RFQ 表頭欄位：編號自動編／不可重複、產業客戶…、報�
   // 瀏覽器：列表欄位、毛利率、編輯欄位
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
   await page.goto("/rfq");
+  await openList(page);
   const table = page.getByRole("table", { name: "RFQ 列表" });
   await expect(table.getByRole("columnheader")).toHaveText(["RFQ編號", "產業", "客戶", "專案", "部門", "評估人員", "業務", "開始日", "目標", "年用量", "報價(USD)", "成本(USD)", "毛利率", "狀態", "供應商報價", "得標"]);
   const row = table.getByRole("row").filter({ hasText: `充電槍${r}` });
@@ -181,4 +192,94 @@ test("RFQ 表頭欄位：編號自動編／不可重複、產業客戶…、報�
   await detail.getByLabel("RFQ 成本（USD）").blur();
   await expect(detail.getByLabel("RFQ 毛利率")).toHaveText("50%");
   await expect(row.locator('[data-col="margin"]')).toHaveText("50%");
+});
+
+test("RFQ 匯入 CSV：預覽、新增、依編號更新（空白不動原值）、錯誤列略過、不能動別人的", async ({ page, context }) => {
+  const r = rnd();
+  const [u, other] = await Promise.all([createUser({ name: `匯入${r}` }), createUser({ name: `別人${r}` })]);
+  const cookie = await loginCookie(u.email);
+  const existing = await api("POST", "/api/rfq", { cookie, body: { title: `舊案${r}`, code: `IMP-${r}-1`, customer: "舊客戶", quotePrice: 10, cost: 7 } });
+  const foreign = await api("POST", "/api/rfq", { cookie: await loginCookie(other.email), body: { title: "別人的", code: `IMP-${r}-X` } });
+  expect(foreign.status).toBe(201);
+
+  const header = "RFQ編號,產業,客戶,專案,部門,評估人員,業務,開始日,目標,年用量,報價(USD),成本(USD),毛利率(%),狀態";
+  const csv = [
+    header,
+    `IMP-${r}-1,車用,,,RD,,,,,,12,,,`, // 更新：客戶、專案空白不動；報價改 12
+    `,醫療,新客戶${r},新案${r},QA,小明,阿華,2026/3/5,SOP,"120,000",8.5,6,,`, // 新增（編號自動）
+    `IMP-${r}-N,,客戶N,指定編號${r},,,,,,,,,,`, // 新增（指定編號）
+    `,,客戶只有${r},,,,,,,,,,,`, // 新增卻沒有專案
+    `,,,壞日期${r},,,,3/5,,,,,,`,
+    `,,,負數${r},,,,,,,-1,,,`,
+    `IMP-${r}-X,,,偷改,,,,,,,,,,`, // 別人的編號 → 不能撞
+  ].join("\n");
+
+  const prev = await api("POST", "/api/rfq/import", { cookie, body: { csv, dryRun: true } });
+  expect(prev.status).toBe(200);
+  expect(prev.body).toMatchObject({ created: 2, updated: 1, dryRun: true });
+  expect(prev.body.errors.map((e: { row: number }) => e.row)).toEqual([5, 6, 7, 8]);
+  expect(await db.rfq.count({ where: { title: `新案${r}` } })).toBe(0); // 預覽不寫入
+
+  const done = await api("POST", "/api/rfq/import", { cookie, body: { csv } });
+  expect(done.body).toMatchObject({ created: 2, updated: 1, dryRun: false });
+  const upd = (await api("GET", `/api/rfq/${existing.body.id}`, { cookie })).body;
+  expect(upd).toMatchObject({ industry: "車用", customer: "舊客戶", title: `舊案${r}`, dept: "RD", quotePrice: 12, cost: 7 });
+  const created = await db.rfq.findFirstOrThrow({ where: { title: `新案${r}` }, include: { criteria: true } });
+  expect(created).toMatchObject({ customer: `新客戶${r}`, startDate: "2026-03-05", annualVolume: 120000, quotePrice: 8.5, cost: 6, createdById: u.id });
+  expect(created.code).toMatch(/^RFQ-\d{4}-\d{3,}$/);
+  expect(created.criteria).toHaveLength(4); // 預設評分項目
+  expect((await db.rfq.findFirstOrThrow({ where: { title: `指定編號${r}` } })).code).toBe(`IMP-${r}-N`);
+  expect((await db.rfq.findFirstOrThrow({ where: { code: `IMP-${r}-X` } })).title).toBe("別人的");
+
+  // 結構錯誤
+  expect((await api("POST", "/api/rfq/import", { cookie, body: { csv: "甲,乙\n1,2" } })).status).toBe(400);
+  expect((await api("POST", "/api/rfq/import", { cookie, body: { csv: header } })).status).toBe(400);
+  expect((await api("POST", "/api/rfq/import", { body: { csv } })).status).toBe(401);
+
+  // 瀏覽器：選檔 → 預覽 → 確認匯入 → 列表出現
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  const box = page.getByTestId("rfq-import");
+  await box.getByText("匯入 CSV").click();
+  await box.getByLabel("RFQ CSV 檔案").setInputFiles({ name: "rfq.csv", mimeType: "text/csv", buffer: Buffer.from(`${header}\n,,,瀏覽器匯入${r},,,,,,,5,3,,\n`) });
+  await expect(box.getByRole("button", { name: "確認匯入" })).toBeDisabled(); // 先預覽
+  await box.getByRole("button", { name: "預覽" }).click();
+  await expect(box.getByTestId("rfq-import-result")).toContainText("預覽：新增 1 筆、更新 0 筆");
+  await box.getByRole("button", { name: "確認匯入" }).click();
+  await expect(box.getByTestId("rfq-import-result")).toContainText("已匯入：新增 1 筆");
+  await openList(page);
+  await expect(page.getByRole("table", { name: "RFQ 列表" }).getByRole("row").filter({ hasText: `瀏覽器匯入${r}` }).locator('[data-col="margin"]')).toHaveText("40%");
+});
+
+test("RFQ清單：預設收合；點欄位標題由小到大、再點由大到小；空值排最後", async ({ page, context }) => {
+  const r = rnd();
+  const u = await createUser({ name: `排序${r}` });
+  const cookie = await loginCookie(u.email);
+  for (const [t, cust, price] of [["丙", "Z客戶", 30], ["甲", "A客戶", 10], ["乙", "M客戶", null], ["丁", "B客戶", 20]] as const) {
+    await api("POST", "/api/rfq", { cookie, body: { title: `${t}${r}`, customer: cust, quotePrice: price } });
+  }
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  await expect(page.getByRole("table", { name: "RFQ 列表" })).toBeHidden();
+  await expect(page.getByTestId("rfq-list")).toContainText("4 筆");
+  await openList(page);
+  const table = page.getByRole("table", { name: "RFQ 列表" });
+  const order = async () => (await table.locator("tbody tr td:nth-child(4)").allInnerTexts()).map((t) => t.split("\n")[0].replace(r, ""));
+  expect(await order()).toEqual(["丁", "乙", "甲", "丙"]); // 預設：最新建立在前
+
+  await table.getByRole("button", { name: "專案", exact: true }).click(); // 專案 由小到大
+  await expect(table.getByRole("columnheader", { name: /專案/ })).toHaveAttribute("aria-sort", "ascending");
+  const asc = await order();
+  expect([...asc].sort((a, b) => a.localeCompare(b, "zh-Hant"))).toEqual(asc);
+  await table.getByRole("button", { name: /^專案/ }).click(); // 再點：由大到小
+  await expect(table.getByRole("columnheader", { name: /專案/ })).toHaveAttribute("aria-sort", "descending");
+  expect(await order()).toEqual([...asc].reverse());
+
+  await table.getByRole("button", { name: "報價(USD)" }).click(); // 數字排序，空值在最後
+  expect(await order()).toEqual(["甲", "丁", "丙", "乙"]);
+  await table.getByRole("button", { name: /^報價\(USD\)/ }).click();
+  expect(await order()).toEqual(["丙", "丁", "甲", "乙"]); // 由大到小，空值仍在最後
+
+  await table.getByRole("button", { name: "客戶" }).click();
+  expect(await order()).toEqual(["甲", "丁", "乙", "丙"]); // A B M Z
 });
