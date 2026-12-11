@@ -173,6 +173,12 @@ web/
 - 只通知目前的專案成員；被移出專案後，該專案的通知會隱藏；任務或專案刪除時通知一併刪除
 - 通知失敗只記 log，不影響原本的操作
 
+## 安全標頭
+
+- 所有回應帶 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy`、`Permissions-Policy`、`Strict-Transport-Security`（https 才生效）
+- 頁面（非 API）另帶 CSP：只准載入自己網站的資源（圖片可 https）、不准被外站嵌入、禁用 `<object>`；工具頁用 Google Fonts 所以放行該字型來源。設定在 `web/next.config.ts`
+- 要在頁面加外部腳本／樣式來源時，記得同步改 CSP
+
 ## 專案圖片區
 
 - 專案頁成員區塊縮窄，右側是「🖼️ 圖片區」：編輯者以上可貼上（Ctrl+V）、拖放或選檔上傳圖片（PNG/JPEG/GIF/WebP，依內容檢查，每專案最多 30 張）；所有成員可看縮圖、開大圖，「📋 複製」把圖放進剪貼簿；編輯者以上可刪除
