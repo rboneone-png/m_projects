@@ -13,6 +13,7 @@ import StarButton from "@/components/StarButton";
 import Markdown from "@/components/Markdown";
 import AgentChat from "@/components/AgentChat";
 import Members from "@/components/Members";
+import ProjectImages from "@/components/ProjectImages";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +65,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     ? (await db.user.findMany({ where: { id: { notIn: project.members.map((m) => m.userId) } }, select: { id: true, name: true, email: true, jobFunction: true }, orderBy: [{ name: "asc" }, { email: "asc" }] }))
     : [];
   const members = project.members.map(({ user: { lastSeenAt, ...u }, role }) => ({ ...u, role, lastSeen: lastSeenAt ? lastSeenAt.toISOString() : null, open: openBy.get(u.id) ?? 0 }));
+  const images = await db.projectImage.findMany({ where: { projectId: id }, orderBy: { createdAt: "desc" }, select: { id: true, filename: true } });
 
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
@@ -102,7 +104,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           members={members.map((m) => ({ id: m.id, name: m.name }))}
           currentUserId={user.id}
         />
-        <Members projectId={project.id} members={members} canManage={canManage(role)} currentUserId={user.id} candidates={candidates} />
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
+          <div className="min-w-0 xl:w-[28rem] xl:shrink-0">
+            <Members projectId={project.id} members={members} canManage={canManage(role)} currentUserId={user.id} candidates={candidates} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <ProjectImages projectId={project.id} images={images} canEdit={canEdit(role)} />
+          </div>
+        </div>
       </section>
       <aside className="w-full lg:w-96">
         <AgentChat projectId={project.id} canEdit={canEdit(role)} />
