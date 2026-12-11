@@ -13,10 +13,14 @@ export default function ProjectSettings({
   taskCount,
   sharePath,
   archived: initialArchived,
+  industry: initialIndustry,
+  industries,
   wipLimit: initialWip,
   color: initialColor,
 }: {
   project: { id: string; name: string; description: string };
+  industry: string;
+  industries: string[];
   archived: boolean;
   wipLimit: number | null;
   color: string | null;
@@ -32,6 +36,7 @@ export default function ProjectSettings({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [archived, setArchived] = useState(initialArchived);
+  const [industry, setIndustry] = useState(initialIndustry);
 
   const [color, setColor] = useState(initialColor);
   const pickColor = async (key: string | null) => {
@@ -190,6 +195,27 @@ export default function ProjectSettings({
           {notice && <span role="status" className="text-sm text-green-700">✓ {notice}</span>}
         </div>
       </form>
+
+      <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="專案產業">
+        <h2 className="font-semibold">產業</h2>
+        <select
+          aria-label="專案產業"
+          value={industry}
+          onChange={async (e) => {
+            const v = e.target.value;
+            setError("");
+            const res = await fetch(`/api/projects/${project.id}`, { method: "PATCH", body: JSON.stringify({ industry: v }) });
+            if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "儲存失敗");
+            setIndustry(v);
+            router.refresh();
+          }}
+          className={field}
+        >
+          <option value="">不指定</option>
+          {[...new Set([...(industry ? [industry] : []), ...industries])].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <p className="text-xs text-slate-500">清單在左側選單「🛠️ 設定」維護。</p>
+      </section>
 
       <section className="space-y-2 rounded-lg border bg-white p-4" aria-label="專案顏色">
         <h2 className="font-semibold">專案顏色</h2>

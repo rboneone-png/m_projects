@@ -12,6 +12,7 @@ const ITEMS: { href: string; label: string; file?: boolean }[] = [
   { href: "/all/import", label: "⬆️ 匯入 CSV" },
   { href: "/api/export?format=md", label: "📝 匯出 Markdown", file: true },
   { href: "/api/export?format=json", label: "💾 備份 JSON", file: true },
+  { href: "/all/settings", label: "🛠️ 設定" },
 ];
 
 /** 左側選單：「我的專案」與它底下整合所有專案的功能（動態、行事曆、儀表板、週報、匯出入、備份）。手機寬度不顯示。 */
