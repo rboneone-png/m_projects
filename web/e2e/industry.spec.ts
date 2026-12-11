@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, adminCookie, api, createUser, db, loginCookie } from "./helpers";
+import { APP, adminCookie, api, createUser, db, loginCookie, openGroups } from "./helpers";
 
 const rnd = () => Math.random().toString(36).slice(2, 7);
 
@@ -22,6 +22,7 @@ test("產業清單：管理者新增／刪除，一般人唯讀；建立專案�
   await context.addCookies([{ name: "session", value: user.split("=")[1], url: APP }]);
   await page.setViewportSize({ width: 1400, height: 900 });
   await page.goto("/");
+  await openGroups(page);
   const nav = page.getByRole("navigation", { name: "所有專案的功能" });
   const labels = await nav.locator("a").allInnerTexts();
   expect(labels.findIndex((t) => t.includes("設定"))).toBe(labels.findIndex((t) => t.includes("備份 JSON")) + 1);

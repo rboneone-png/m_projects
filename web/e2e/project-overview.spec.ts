@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, createUser, db, loginCookie } from "./helpers";
+import { APP, createUser, db, loginCookie, openGroups } from "./helpers";
 
 test("專案概述：顯示在標題右側；擁有者可直接編輯；其他人唯讀、沒填時不顯示", async ({ page, context }) => {
   const r = Math.random().toString(36).slice(2, 7);
@@ -44,6 +44,7 @@ test("首頁專案卡片：中間顯示專案概述（最多 3 行），沒填�
   await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
   await page.setViewportSize({ width: 1300, height: 800 });
   await page.goto("/");
+  await openGroups(page);
   const withDesc = page.getByTestId("project-card").filter({ hasText: `有概述${r}` });
   await expect(withDesc.getByTestId("card-overview")).toContainText(`這是概述${r}`);
   const nameBox = await withDesc.getByText(`有概述${r}`, { exact: true }).boundingBox();

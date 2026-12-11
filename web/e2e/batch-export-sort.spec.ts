@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie } from "./helpers";
+import { APP, api, createUser, db, loginCookie, openGroups } from "./helpers";
 
 test("匯出 Markdown：依狀態分段、含檢查清單；格式驗證；非成員 404", async () => {
   const u = await createUser({ name: "匯出者" });
@@ -56,8 +56,10 @@ test("我的任務可依專案篩選；首頁可排序", async ({ page }) => {
   await expect(page.getByText("甲任務")).toHaveCount(0);
 
   await page.goto("/");
+  await openGroups(page);
   await expect(page.getByTestId("project-card").first()).toContainText("Beta");
   await page.goto("/?sort=name");
+  await openGroups(page);
   await expect(page.getByTestId("project-card").first()).toContainText("Alpha"); // 預設是新的在前（Beta），名稱排序 Alpha 在前
   await expect(page.getByLabel("專案排序")).toHaveValue("name");
 });

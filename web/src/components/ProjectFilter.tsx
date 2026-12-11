@@ -10,6 +10,12 @@ export default function ProjectFilter() {
     document.querySelectorAll<HTMLElement>('[data-testid="project-card"]').forEach((el) => {
       el.hidden = !!needle && !(el.dataset.name ?? "").includes(needle);
     });
+    // 產業群組：篩選時只留有符合的群組並展開；清空後回到預設（收合）
+    document.querySelectorAll<HTMLDetailsElement>('[data-testid="industry-group"]').forEach((g) => {
+      const hit = g.querySelectorAll('[data-testid="project-card"]:not([hidden])').length;
+      g.hidden = !!needle && hit === 0;
+      g.open = !!needle && hit > 0;
+    });
   };
   return <input type="search" aria-label="篩選專案" placeholder="🔍 篩選專案名稱" value={q} onChange={(e) => apply(e.target.value)} className="w-full rounded border bg-white px-3 py-2 text-sm" />;
 }

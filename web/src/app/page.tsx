@@ -66,6 +66,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     };
   };
 
+  // 依產業分組：先照產業清單順序，再來是清單以外（已被刪除）的產業，最後是未指定
+  const NONE = "未指定產業";
+  const order = industries.map((i) => i.name);
+  const groupMap = new Map<string, typeof activeMemberships>();
+  for (const m of activeMemberships) groupMap.set(m.project.industry || NONE, [...(groupMap.get(m.project.industry || NONE) ?? []), m]);
+  const rank = (k: string) => (k === NONE ? 1e9 : order.includes(k) ? order.indexOf(k) : 1e6);
+  const groups = [...groupMap.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], "zh-Hant")).map(([label, items]) => ({ key: label, label, items }));
+
   const renderCard = ({ project: p, role }: (typeof memberships)[number]) => {
           const st = stat(p.id);
           const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
@@ -130,11 +138,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           <button className="rounded border bg-white px-2 py-1">套用</button>
         </form>
       )}
-      <ul className="space-y-2">
-        {activeMemberships.map(renderCard)}
-        {memberships.length === 0 && <li className="text-slate-500">還沒有專案，先建立一個。</li>}
-        {memberships.length > 0 && activeMemberships.length === 0 && <li className="text-slate-500">所有專案都已封存。</li>}
-      </ul>
+      {memberships.length === 0 && <p className="text-slate-500">還沒有專案，先建立一個。</p>}
+      {memberships.length > 0 && activeMemberships.length === 0 && <p className="text-slate-500">所有專案都已封存。</p>}
+      {/* 依產業分組，每組預設收合；組內維持原本排序（星號優先） */}
+      <div className="space-y-2">
+        {groups.map((g) => (
+          <details key={g.key} className="group rounded-lg border bg-slate-50/50" data-testid="industry-group" data-industry={g.label}>
+            <summary className="flex cursor-pointer select-none items-center justify-between px-3 py-2 font-semibold">
+              <span>🏭 {g.label}</span>
+              <span className="rounded bg-slate-200 px-2 text-xs font-normal text-slate-600">{g.items.length} 個專案</span>
+            </summary>
+            <ul className="space-y-2 p-2 pt-0">{g.items.map(renderCard)}</ul>
+          </details>
+        ))}
+      </div>
       {archivedMemberships.length > 0 && (
         <details className="rounded-lg border bg-white p-3" data-testid="archived">
           <summary className="cursor-pointer text-sm text-slate-600">已封存的專案（{archivedMemberships.length}）</summary>

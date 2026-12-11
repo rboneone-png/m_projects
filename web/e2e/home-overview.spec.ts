@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, createUser, db, loginCookie } from "./helpers";
+import { APP, createUser, db, loginCookie, openGroups } from "./helpers";
 import { addDays, parseDateOnly, todayIn } from "../src/lib/dates";
 
 const today = () => todayIn("Asia/Taipei");
@@ -21,6 +21,7 @@ test("首頁：每個專案顯示進度條、逾期數、我負責的未完成�
 
   await page.context().addCookies([{ name: "session", value: (await loginCookie(me.email)).split("=")[1], url: APP }]);
   await page.goto("/");
+  await openGroups(page);
 
   await expect(page.getByTestId("today-summary")).toHaveText("你負責的任務：1 個已逾期、1 個今天到期 → 查看我的任務");
   const card = page.getByRole("listitem").filter({ hasText: "有進度的專案" });
@@ -46,6 +47,7 @@ test("首頁：沒有逾期或今天到期的任務就不顯示提示", async ({
   await db.task.create({ data: { projectId: p.id, title: "明天才到期", assigneeId: me.id, dueDate: day(1) } });
   await page.context().addCookies([{ name: "session", value: (await loginCookie(me.email)).split("=")[1], url: APP }]);
   await page.goto("/");
+  await openGroups(page);
   await expect(page.getByRole("heading", { name: "我的專案" })).toBeVisible();
   await expect(page.getByTestId("today-summary")).toHaveCount(0);
   await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
