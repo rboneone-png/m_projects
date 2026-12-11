@@ -29,13 +29,15 @@ function memberStats(rows: Summary[], from: string, to: string, dim: Dim) {
 /** RFQ 統計（放在儀表板）：自己向 /api/rfq 取得這個人看得到的 RFQ */
 export default function RfqStats() {
   const [list, setList] = useState<Summary[] | null>(null);
-  const [yFrom, setYFrom] = useState("");
-  const [yTo, setYTo] = useState("");
+  // 預設統計當年度（起迄都是今年）
+  const thisYear = String(new Date().getFullYear());
+  const [yFrom, setYFrom] = useState(thisYear);
+  const [yTo, setYTo] = useState(thisYear);
   const [dim, setDim] = useState<Dim>("evaluator");
   useEffect(() => {
     fetch("/api/rfq").then((r) => (r.ok ? r.json() : [])).then(setList).catch(() => setList([]));
   }, []);
-  const years = [...new Set((list ?? []).map(yearOf))].sort();
+  const years = [...new Set([thisYear, ...(list ?? []).map(yearOf)])].sort();
   const { stats, rfqCount, unassigned } = memberStats(list ?? [], yFrom, yTo, dim);
   const dimLabel = DIMS.find(([k]) => k === dim)![1];
   return (
