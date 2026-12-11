@@ -437,6 +437,12 @@ test("RFQ 統計：評估人員、業務分開統計，只列合計／詢價中�
   const table = box.getByRole("table", { name: "評估人員統計" });
   await expect(table).toBeHidden(); // 預設收合
   await box.locator("summary").click();
+  // 預設是當年度；這個測試要看全部資料，先改成不限
+  const thisYear = String(new Date().getFullYear());
+  await expect(box.getByLabel("統計起年")).toHaveValue(thisYear);
+  await expect(box.getByLabel("統計迄年")).toHaveValue(thisYear);
+  await box.getByLabel("統計起年").selectOption("");
+  await box.getByLabel("統計迄年").selectOption("");
   const cell = (t: typeof table, m: string, col: string) => t.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
 
   // 評估人員：甲 2（A1、A2）、乙 1（A3，已決標）
@@ -483,6 +489,8 @@ test("RFQ 統計：可切換依客戶、產業統計（每張算一次，沒填�
   await page.goto("/all/dashboard");
   const box = page.getByTestId("rfq-stats");
   await box.locator("summary").click();
+  await box.getByLabel("統計起年").selectOption("");
+  await box.getByLabel("統計迄年").selectOption("");
   await box.getByLabel("統計維度").selectOption("customer");
   const table = box.getByRole("table", { name: "客戶統計" });
   const cell = (m: string, col: string) => table.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
