@@ -5,7 +5,7 @@ import { loadStages } from "@/lib/mech/data";
 import { loadSettings } from "@/lib/mech/settings";
 import MechSettingsForm from "@/components/mech/MechSettingsForm";
 
-export const metadata = { title: "設定 · 機構件" };
+export const metadata = { title: "設定 · 機構專案" };
 
 export default async function MechSettingsPage() {
   const user = (await getCurrentUser())!;

@@ -56,7 +56,7 @@ test("工具頁：關鍵字搜尋", async ({ page }) => {
   await expect(page.getByTestId("no-tools")).toBeVisible();
 });
 
-test("機構件：變更單篩選、人力負荷 CSV、總覽等級案數與逾期最久", async ({ page }) => {
+test("機構專案：變更單篩選、人力負荷 CSV、總覽等級案數與逾期最久", async ({ page }) => {
   const u = await createUser({ name: `機構人${R}` });
   const cookie = await loginCookie(u.email);
   const mk = (name: string, due: string, grade = "B") => api("POST", "/api/mech/projects", { cookie, body: { name: `${name}${R}`, grade, pm: u.name, owner: u.name, due } });

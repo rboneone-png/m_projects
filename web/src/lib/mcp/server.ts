@@ -144,11 +144,11 @@ export function buildMcpServer({ user, scope }: Ctx) {
       }),
   );
 
-  // ---- 機構件專案看板（唯讀；和網站一樣，登入即可看） ----
+  // ---- 機構專案看板（唯讀；和網站一樣，登入即可看） ----
   server.registerTool(
     "list_mech_projects",
     {
-      description: "列出機構件專案：編號、名稱、等級、目前關卡、狀態、PM、截止日、燈號（red 逾期／yellow 快到期）、必要項目完成數、停留天數。可用 status、grade、onlyLate 篩選",
+      description: "列出機構專案：編號、名稱、等級、目前關卡、狀態、PM、截止日、燈號（red 逾期／yellow 快到期）、必要項目完成數、停留天數。可用 status、grade、onlyLate 篩選",
       inputSchema: { status: z.enum(["進行中", "等待外部", "暫停", "已完成"]).optional(), grade: z.enum(["A", "B", "C"]).optional(), onlyLate: z.boolean().optional().describe("只列出逾期或快到期的") },
       annotations: READ,
     },
@@ -179,14 +179,14 @@ export function buildMcpServer({ user, scope }: Ctx) {
 
   server.registerTool(
     "get_mech_project",
-    { description: "機構件專案詳情：目前關卡未完成的必要項目、缺少的簽核單位、最近 10 筆紀錄、變更單。用 code（如 P2026-001）或 id 查詢", inputSchema: { codeOrId: z.string() }, annotations: READ },
+    { description: "機構專案詳情：目前關卡未完成的必要項目、缺少的簽核單位、最近 10 筆紀錄、變更單。用 code（如 P2026-001）或 id 查詢", inputSchema: { codeOrId: z.string() }, annotations: READ },
     ({ codeOrId }) =>
       guarded(async () => {
         const p = await db.mechProject.findFirst({
           where: { AND: [{ OR: [{ id: codeOrId }, { code: codeOrId }] }, await mechScope(user)] },
           include: { checks: { orderBy: { order: "asc" } }, logs: { orderBy: { at: "desc" }, take: 10 }, changes: { orderBy: { date: "desc" } } },
         });
-        if (!p) throw new PermissionError("找不到機構件專案");
+        if (!p) throw new PermissionError("找不到機構專案");
         const stages = await loadStages();
         const gs = stages.map(({ idx, code, name, signers }) => ({ idx, code, name, signers }));
         const cfg = await loadSettings();
@@ -204,7 +204,7 @@ export function buildMcpServer({ user, scope }: Ctx) {
 
   server.registerTool(
     "list_mech_changes",
-    { description: "機構件變更申請單；可用 status（待核准／已核准／退回）篩選", inputSchema: { status: z.enum(["待核准", "已核准", "退回"]).optional() }, annotations: READ },
+    { description: "機構專案變更申請單；可用 status（待核准／已核准／退回）篩選", inputSchema: { status: z.enum(["待核准", "已核准", "退回"]).optional() }, annotations: READ },
     ({ status }) =>
       guarded(async () => {
         const rows = await db.mechChange.findMany({ where: { ...(status ? { status } : {}), project: await mechScope(user) }, include: { project: { select: { code: true, name: true } } }, orderBy: { date: "desc" }, take: 200 });

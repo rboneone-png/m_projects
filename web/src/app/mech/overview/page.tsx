@@ -8,7 +8,7 @@ import { addDays } from "@/lib/dates";
 import { mechToday } from "@/lib/mech/service";
 import { loadSettings } from "@/lib/mech/settings";
 
-export const metadata = { title: "總覽 · 機構件" };
+export const metadata = { title: "總覽 · 機構專案" };
 
 export default async function MechOverview() {
   const scope = await mechScope((await getCurrentUser())!);

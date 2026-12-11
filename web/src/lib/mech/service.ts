@@ -69,7 +69,7 @@ export async function completeMechStage(id: string, userName: string, opts: { fo
   return getMechProject(id);
 }
 
-/** 機構件的人員選項＝「管理 → 使用者」裡的使用者（不在機構件內另外維護名單）。回傳不重複、排序後的姓名 */
+/** 機構專案的人員選項＝「管理 → 使用者」裡的使用者（不在機構專案內另外維護名單）。回傳不重複、排序後的姓名 */
 export async function loadUserNames(): Promise<string[]> {
   const us = await db.user.findMany({ select: { name: true } });
   return [...new Set(us.map((u) => u.name.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "zh-Hant"));

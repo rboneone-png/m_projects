@@ -23,7 +23,7 @@ export default function MechWorkload({ rows, overload, admin }: { rows: Row[]; o
       <section className="rounded-lg border bg-white p-4" aria-label="人員管理">
         <h2 className="mb-1 font-semibold">人員</h2>
         <p className="text-sm text-slate-500">
-          人員統一由「管理 → 使用者」維護（新增、改名、刪除、職能都在那裡），機構件不再另外建立人員；案子的 PM、負責人也從這些使用者中選。
+          人員統一由「管理 → 使用者」維護（新增、改名、刪除、職能都在那裡），機構專案不再另外建立人員；案子的 PM、負責人也從這些使用者中選。
           {admin ? <> <Link href="/admin/users" className="text-blue-700 underline">前往管理使用者</Link></> : "需要新增或調整人員，請洽管理者。"}
         </p>
       </section>

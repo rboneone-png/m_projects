@@ -5,7 +5,7 @@ import { parseCk } from "@/lib/mech/change";
 import { loadSettings } from "@/lib/mech/settings";
 import MechChanges from "@/components/mech/MechChanges";
 
-export const metadata = { title: "變更申請 · 機構件" };
+export const metadata = { title: "變更申請 · 機構專案" };
 
 export default async function ChangesPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
   const scope = await mechScope((await getCurrentUser())!);

@@ -6,7 +6,7 @@ import { requireMechProject } from "./access";
 import type { CurrentUser } from "@/lib/auth";
 
 /**
- * 機構件 API 包裝：登入即可使用；關卡未通過回 409 並附上缺少的項目。
+ * 機構專案 API 包裝：登入即可使用；關卡未通過回 409 並附上缺少的項目。
  * 路徑是 /api/mech/projects/{id}/… 的一律先檢查這個人看不看得到該專案（只有管理者與專案相關的人；其他人當作 404）。
  */
 export function withMech<C>(handler: (user: CurrentUser, req: Request, ctx: C) => Promise<Response>) {

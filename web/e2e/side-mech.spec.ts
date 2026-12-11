@@ -1,27 +1,27 @@
 import { expect, test } from "@playwright/test";
 import { APP, createUser, db, loginCookie } from "./helpers";
 
-test("左側選單的機構件：預設收合、可展開、點分頁換頁並標示目前頁、重新整理後記住展開", async ({ page, context }) => {
+test("左側選單的機構專案：預設收合、可展開、點分頁換頁並標示目前頁、重新整理後記住展開", async ({ page, context }) => {
   const u = await createUser({ name: "側欄" });
   await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
   await page.goto("/");
   const side = page.locator("header");
-  await expect(side.getByRole("button", { name: "展開機構件選單" })).toBeVisible();
-  await expect(side.getByRole("navigation", { name: "機構件選單" })).toHaveCount(0);
+  await expect(side.getByRole("button", { name: "展開機構專案選單" })).toBeVisible();
+  await expect(side.getByRole("navigation", { name: "機構專案選單" })).toHaveCount(0);
 
-  await side.getByRole("button", { name: "展開機構件選單" }).click();
-  const nav = side.getByRole("navigation", { name: "機構件選單" });
+  await side.getByRole("button", { name: "展開機構專案選單" }).click();
+  const nav = side.getByRole("navigation", { name: "機構專案選單" });
   await expect(nav.getByRole("link")).toHaveText(["看板", "總覽", "甘特圖", "變更申請", "人力負荷", "RFQ評估", "匯入匯出", "設定"]);
 
   await nav.getByRole("link", { name: "變更申請" }).click();
   await expect(page).toHaveURL(/\/mech\/changes$/);
   await expect(nav.getByRole("link", { name: "變更申請" })).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("main").getByRole("navigation", { name: "機構件選單" })).toBeHidden(); // 頁內橫排分頁只給手機
+  await expect(page.locator("main").getByRole("navigation", { name: "機構專案選單" })).toBeHidden(); // 頁內橫排分頁只給手機
 
   await page.reload();
-  await expect(side.getByRole("button", { name: "收合機構件選單" })).toBeVisible();
-  await side.getByRole("button", { name: "收合機構件選單" }).click();
-  await expect(side.getByRole("navigation", { name: "機構件選單" })).toHaveCount(0);
+  await expect(side.getByRole("button", { name: "收合機構專案選單" })).toBeVisible();
+  await side.getByRole("button", { name: "收合機構專案選單" }).click();
+  await expect(side.getByRole("navigation", { name: "機構專案選單" })).toHaveCount(0);
 });
 
 test("左側選單：M Projects 只是標題，「我的專案」是獨立項目並回到首頁", async ({ page, context }) => {

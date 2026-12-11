@@ -26,7 +26,7 @@ export const POST = withMech(async (user, req) => {
     if (!haveP.has(c.code) && !importedCodes.has(c.code)) { errors.push(`變更單 ${c.no} 找不到專案「${c.code}」，已略過`); return false; }
     return true;
   });
-  // 人員不再在機構件內建立：PM／負責人姓名照原樣保留在案子上；統計「還不是使用者」的名字，提醒到「管理 → 使用者」新增
+  // 人員不再在機構專案內建立：PM／負責人姓名照原樣保留在案子上；統計「還不是使用者」的名字，提醒到「管理 → 使用者」新增
   const userNames = new Set((await db.user.findMany({ select: { name: true } })).map((u) => u.name));
   const unknownNames = [...new Set(newProjects.flatMap((p) => [p.pm, p.owner]).filter((n) => n && !userNames.has(n)))];
   if (dryRun) return NextResponse.json({ projects: newProjects.length, changes: newChanges.length, people: unknownNames.length, skipped: skippedP, errors, dryRun });

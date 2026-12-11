@@ -7,7 +7,7 @@ import { mechToday } from "@/lib/mech/service";
 import { light } from "@/lib/mech/gate";
 import MechWorkload from "@/components/mech/MechWorkload";
 
-export const metadata = { title: "人力負荷 · 機構件" };
+export const metadata = { title: "人力負荷 · 機構專案" };
 
 export default async function WorkloadPage() {
   // 人員＝「管理 → 使用者」的使用者（職能顯示在原本「部門」欄）；案子上還不是使用者的舊名字也列出，負荷才不會被漏掉

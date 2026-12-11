@@ -79,7 +79,7 @@ test("API：建立 RFQ、報價、評分排名、決標、匯出；權限隔離"
   expect(await db.rfqQuote.count({ where: { rfqId: id } })).toBe(0);
 });
 
-test("機構件的 RFQ 掛在機構件專案；兩個入口看同一份資料", async ({ page, context }) => {
+test("機構專案的 RFQ 掛在機構專案；兩個入口看同一份資料", async ({ page, context }) => {
   const r = rnd();
   const u = await createUser({ name: `機構${r}` });
   const cookie = await loginCookie(u.email);
@@ -89,7 +89,7 @@ test("機構件的 RFQ 掛在機構件專案；兩個入口看同一份資料", 
   await api("POST", "/api/rfq", { cookie, body: { title: `一般詢價${r}` } });
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
 
-  await page.goto("/mech/rfq"); // 機構件入口：預設只看機構件的
+  await page.goto("/mech/rfq"); // 機構專案入口：預設只看機構專案的
   await expect(page.getByRole("table", { name: "RFQ 列表" })).toBeHidden(); // 清單預設收合
   await openList(page);
   const table = page.getByRole("table", { name: "RFQ 列表" });
