@@ -161,7 +161,7 @@ test("瀏覽器：上傳多個檔案、顯示縮圖與大小、看板顯示數�
   page.on("dialog", (d) => void d.accept());
   await page.context().addCookies([{ name: "session", value: s.e.split("=")[1], url: APP }]);
   await page.goto(`/projects/${s.P}/tasks/${s.T}`);
-  await expect(page.getByText("沒有附件，可以把檔案拖曳到這裡")).toBeVisible();
+  await expect(page.getByText("沒有附件，可以把檔案拖曳到這裡")).toBeVisible(); // 後面還有「或按 Ctrl+V 貼上」
 
   await page.getByLabel("選擇檔案").setInputFiles([
     { name: "設計稿.png", mimeType: "image/png", buffer: PNG },
@@ -192,4 +192,35 @@ test("瀏覽器：上傳多個檔案、顯示縮圖與大小、看板顯示數�
   await page.getByRole("button", { name: "刪除附件「spec-v1.txt」" }).click();
   await expect(rows).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+test("瀏覽器：Ctrl+V 貼上截圖／檔案會上傳成附件；在留言框貼文字不會被攔截", async ({ page }) => {
+  const s = await setup();
+  await page.context().addCookies([{ name: "session", value: s.e.split("=")[1], url: APP }]);
+  await page.goto(`/projects/${s.P}/tasks/${s.T}`);
+  await expect(page.getByText("按 Ctrl+V 貼上")).toBeVisible();
+  const paste = (target: string) =>
+    page.evaluate(
+      ({ b64, target }) => {
+        const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const dt = new DataTransfer();
+        dt.items.add(new File([bin], "image.png", { type: "image/png" }));
+        const el = (target === "body" ? document.body : document.querySelector(target)) as HTMLElement;
+        el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+      },
+      { b64: PNG.toString("base64"), target },
+    );
+
+  // 在文字框裡貼：不攔截（那裡是貼文字），不會產生附件
+  const box = page.locator("textarea").first();
+  if (await box.count()) {
+    await paste("textarea");
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId("attachment")).toHaveCount(0);
+  }
+  // 在頁面空白處貼：上傳成附件
+  await paste("body");
+  await expect(page.getByTestId("attachment")).toHaveCount(1);
+  await expect(page.getByTestId("attachment").first().getByRole("img", { name: "image.png" })).toBeVisible();
+  expect(await db.attachment.count({ where: { taskId: s.T, filename: "image.png" } })).toBe(1);
 });
