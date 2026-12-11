@@ -276,7 +276,8 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
             <select aria-label="統計迄年" value={yTo} onChange={(e) => setYTo(e.target.value)} className={inp}><option value="">不限</option>{years.map((y) => <option key={y} value={y}>{y} 年</option>)}</select>
             <span className="text-xs text-slate-500" data-testid="rfq-stats-summary">範圍內共 {rfqCount} 張 RFQ{unassigned > 0 && `（${unassigned} 張沒有填${dimLabel}）`}；年度以開始日為準，沒填開始日用建立日</span>
           </div>
-          <div className="overflow-x-auto">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+          <div className="overflow-x-auto lg:w-[28rem] lg:shrink-0">
             <table className="w-full" aria-label={`${dimLabel}統計`}>
               <thead><tr className="whitespace-nowrap text-left text-xs text-slate-500">
                 {[dimLabel, "RFQ 合計", "詢價中", "已決標"].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}
@@ -295,7 +296,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
             </table>
           </div>
           {stats.length > 0 && (
-            <div className="space-y-1" role="img" aria-label={`${dimLabel} RFQ 合計橫向長條圖`} data-testid="rfq-stats-chart">
+            <div className="min-w-0 flex-1 space-y-1 lg:pt-8" role="img" aria-label={`${dimLabel} RFQ 合計橫向長條圖`} data-testid="rfq-stats-chart">
               <div className="text-xs font-semibold text-slate-500">{dimLabel} RFQ 合計</div>
               {stats.map((m) => (
                 <div key={m.name} className="flex items-center gap-2 text-xs" data-bar={m.name}>
@@ -306,6 +307,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
               ))}
             </div>
           )}
+          </div>
         </div>
       </details>
 
