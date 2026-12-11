@@ -10,9 +10,9 @@ import { listViews } from "@/lib/savedViews";
 import { listTemplates } from "@/lib/templates";
 import Board from "@/components/Board";
 import StarButton from "@/components/StarButton";
-import Markdown from "@/components/Markdown";
 import AgentChat from "@/components/AgentChat";
 import Members from "@/components/Members";
+import ProjectOverview from "@/components/ProjectOverview";
 import ProjectImages from "@/components/ProjectImages";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +70,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
       <section className="min-w-0 flex-1 space-y-4">
-        <div>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+        <div className="min-w-0 lg:shrink-0">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold">{project.name}</h1>
             <StarButton projectId={project.id} initial={!!(await db.projectStar.findUnique({ where: { userId_projectId: { userId: user.id, projectId: id } }, select: { userId: true } }))} />
@@ -90,8 +91,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             )}
           </div>
           {project.archivedAt && <p role="status" className="mb-1 rounded bg-slate-100 px-2 py-1 text-sm text-slate-600" data-testid="archived-banner">📦 這個專案已封存：不會再發出提醒、週報與風險提醒，資料完整保留。擁有者可以到「設定」取消封存。</p>}
-          {project.description && <div className="text-slate-600" data-testid="project-description"><Markdown>{project.description}</Markdown></div>}
           <p className="text-sm text-slate-500">我的角色：{ROLE_LABEL[role]}</p>
+        </div>
+        <ProjectOverview projectId={project.id} description={project.description} canEdit={role === "owner"} />
         </div>
         <Board
           projectId={project.id}
