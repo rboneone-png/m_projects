@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import LocalTime from "./LocalTime";
 
 export type AttachmentItem = {
@@ -60,6 +60,24 @@ export default function Attachments({
     router.refresh();
   };
 
+  // 貼上（Ctrl+V）：剪貼簿裡有檔案或截圖就上傳。游標在輸入框／留言框時不攔截（那裡是貼文字）
+  const uploadRef = useRef(upload);
+  useEffect(() => {
+    uploadRef.current = upload;
+  });
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      const files = [...(e.clipboardData?.files ?? [])];
+      if (!files.length) return;
+      e.preventDefault();
+      void uploadRef.current(files);
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, []);
+
   const remove = async (a: AttachmentItem) => {
     if (!confirm(`刪除附件「${a.filename}」？`)) return;
     const res = await fetch(`/api/attachments/${a.id}`, { method: "DELETE" });
@@ -101,7 +119,7 @@ export default function Attachments({
       {errors.map((e) => (
         <p key={e} className="text-sm text-red-600">⚠️ {e}</p>
       ))}
-      {items.length === 0 && !uploading && <p className="text-sm text-slate-400">沒有附件，可以把檔案拖曳到這裡</p>}
+      {items.length === 0 && !uploading && <p className="text-sm text-slate-400">沒有附件，可以把檔案拖曳到這裡，或按 Ctrl+V 貼上截圖／複製的檔案</p>}
 
       <ul className="space-y-2">
         {items.map((a) => {
