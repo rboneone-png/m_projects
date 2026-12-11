@@ -414,16 +414,16 @@ test("RFQ 關鍵字搜尋：在匯入旁；多個關鍵字都要符合；搜尋�
   await expect.poll(async () => (await titles()).length).toBe(3);
 });
 
-test("RFQ 成員統計：依評估人員／業務統計件數、狀態、報價與平均毛利率；可設定年度範圍", async ({ page, context }) => {
+test("RFQ 統計：評估人員、業務分開統計，只列合計／詢價中／已決標，附橫向長條圖；可設定年度範圍", async ({ page, context }) => {
   const r = rnd();
   const u = await createUser({ name: `統計${r}` });
   const cookie = await loginCookie(u.email);
   const [a, b] = [`甲君${r}`, `乙君${r}`];
   const mk = (body: object) => api("POST", "/api/rfq", { cookie, body });
-  await mk({ title: "A1", evaluator: a, sales: b, startDate: "2025-03-01", quotePrice: 100, cost: 80 }); // 甲評估、乙業務；2025
-  await mk({ title: "A2", evaluator: a, sales: a, startDate: "2025-08-01", quotePrice: 50, cost: 25 }); // 甲同時評估與業務：只算一張
-  const a3 = await mk({ title: "A3", evaluator: b, startDate: "2026-02-01", quotePrice: 200, cost: 100 }); // 乙評估；2026
-  await mk({ title: "A4", sales: a, startDate: "2026-05-01" }); // 甲業務；2026
+  await mk({ title: "A1", evaluator: a, sales: b, startDate: "2025-03-01" });
+  await mk({ title: "A2", evaluator: a, sales: a, startDate: "2025-08-01" });
+  const a3 = await mk({ title: "A3", evaluator: b, startDate: "2026-02-01" });
+  await mk({ title: "A4", sales: a, startDate: "2026-05-01" });
   await mk({ title: "A5" }); // 沒有人員 → 未歸屬
   const q = await api("POST", `/api/rfq/${a3.body.id}/quotes`, { cookie, body: { vendor: "V" } });
   await api("PATCH", `/api/rfq/${a3.body.id}`, { cookie, body: { status: "awarded", awardedQuoteId: q.body.id } });
@@ -431,40 +431,40 @@ test("RFQ 成員統計：依評估人員／業務統計件數、狀態、報價�
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
   await page.goto("/rfq");
   const box = page.getByTestId("rfq-stats");
-  const table = box.getByRole("table", { name: "成員統計" });
+  const table = box.getByRole("table", { name: "評估人員統計" });
   await expect(table).toBeHidden(); // 預設收合
   await box.locator("summary").click();
-  const cell = (m: string, col: string) => table.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
+  const cell = (t: typeof table, m: string, col: string) => t.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
 
-  // 不限年度：甲＝評估 2（A1、A2）、業務 2（A2、A4）、合計 3；乙＝評估 1（A3）、業務 1（A1）、合計 2
-  await expect(cell(a, "evaluator")).toHaveText("2");
-  await expect(cell(a, "sales")).toHaveText("2");
-  await expect(cell(a, "total")).toHaveText("3");
-  await expect(cell(a, "quote")).toHaveText("150"); // A1 100 + A2 50（A2 不重複算）
-  await expect(cell(a, "margin")).toHaveText("35%"); // (20% + 50%) / 2
-  await expect(cell(b, "total")).toHaveText("2");
-  await expect(cell(b, "evaluator")).toHaveText("1");
-  await expect(table.locator(`tr[data-member="${b}"]`)).toContainText("1"); // 已決標 A3
+  // 評估人員：甲 2（A1、A2）、乙 1（A3，已決標）
+  await expect(cell(table, a, "total")).toHaveText("2");
+  await expect(cell(table, b, "total")).toHaveText("1");
+  await expect(cell(table, b, "awarded")).toHaveText("1");
+  await expect(cell(table, a, "open")).toHaveText("2");
+  await expect(table.getByRole("columnheader")).toHaveText(["評估人員", "RFQ 合計", "詢價中", "已決標"]); // 已決標後面的欄位不要
   await expect(box.getByTestId("rfq-stats-summary")).toContainText("共 5 張");
-  await expect(box.getByTestId("rfq-stats-summary")).toContainText("1 張沒有填評估人員與業務");
+  await expect(box.getByTestId("rfq-stats-summary")).toContainText("2 張沒有填評估人員");
+  // 橫向長條圖：甲最長 100%，乙一半
+  const bar = (m: string) => box.locator(`[data-bar="${m}"]`);
+  await expect(bar(a)).toContainText("2");
+  await expect(bar(b)).toContainText("1");
+  expect(await bar(a).locator("div > div").evaluate((e) => (e as HTMLElement).style.width)).toBe("100%");
+  expect(await bar(b).locator("div > div").evaluate((e) => (e as HTMLElement).style.width)).toBe("50%");
 
-  // 只看 2025：甲 A1、A2；乙 只剩 A1（業務）
-  await box.getByLabel("統計起年").selectOption("2025");
-  await box.getByLabel("統計迄年").selectOption("2025");
-  await expect(cell(a, "total")).toHaveText("2");
-  await expect(cell(b, "total")).toHaveText("1");
-  await expect(cell(b, "evaluator")).toHaveText("0");
-  // 只看 2026：甲 A4（業務）；乙 A3（評估）
+  // 業務：甲 2（A2、A4）、乙 1（A1）
+  await box.getByLabel("統計維度").selectOption("sales");
+  const t2 = box.getByRole("table", { name: "業務統計" });
+  await expect(cell(t2, a, "total")).toHaveText("2");
+  await expect(cell(t2, b, "total")).toHaveText("1");
+
+  // 只看 2026（業務）：甲 A4
   await box.getByLabel("統計起年").selectOption("2026");
-  await box.getByLabel("統計迄年").selectOption("2026");
-  await expect(cell(a, "total")).toHaveText("1");
-  await expect(cell(a, "evaluator")).toHaveText("0");
-  await expect(cell(b, "total")).toHaveText("1");
-  await expect(cell(a, "margin")).toHaveText("—"); // A4 沒報價成本
-  // 起年晚於迄年：範圍內沒有資料
-  await box.getByLabel("統計起年").selectOption("2026");
+  await expect(cell(t2, a, "total")).toHaveText("1");
+  await expect(t2.locator(`tr[data-member="${b}"]`)).toHaveCount(0);
+  // 起年晚於迄年：沒有資料
   await box.getByLabel("統計迄年").selectOption("2025");
-  await expect(table).toContainText("沒有可統計的 RFQ");
+  await expect(t2).toContainText("沒有可統計的 RFQ");
+  await expect(box.getByTestId("rfq-stats-chart")).toHaveCount(0);
 });
 
 test("RFQ 統計：可切換依客戶、產業統計（每張算一次，沒填的歸「（未填）」）", async ({ page, context }) => {
@@ -484,8 +484,6 @@ test("RFQ 統計：可切換依客戶、產業統計（每張算一次，沒填�
   const table = box.getByRole("table", { name: "客戶統計" });
   const cell = (m: string, col: string) => table.locator(`tr[data-member="${m}"] [data-col="${col}"]`);
   await expect(cell(c1, "total")).toHaveText("2");
-  await expect(cell(c1, "quote")).toHaveText("150");
-  await expect(cell(c1, "margin")).toHaveText("35%");
   await expect(cell(c2, "total")).toHaveText("1");
   await expect(table.locator('[data-col="evaluator"]')).toHaveCount(0); // 沒有評估／業務欄
   await box.getByLabel("統計維度").selectOption("industry");
