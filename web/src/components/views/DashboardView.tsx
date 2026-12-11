@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { getDashboard } from "@/lib/dashboard";
 import { StatTiles, StatusChart, WeeklyChart, WorkloadChart, LabelsChart, DoneByMemberChart } from "@/components/DashboardCharts";
+import RfqStats from "@/components/RfqStats";
 import type { Scope } from "@/components/views/ActivityView";
 
 /** 儀表板：單一專案或「所有專案」共用 */
@@ -58,6 +59,7 @@ export default async function DashboardView({ scope, filter }: { scope: Scope; f
           </table>
         </div>
       </details>
+      {!project && <RfqStats />}
       <div className="grid gap-4 md:grid-cols-2">
         <StatusChart d={d} />
         <WorkloadChart d={d} />
