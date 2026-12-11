@@ -8,7 +8,7 @@ import { mechToday } from "@/lib/mech/service";
 import { planOf } from "@/lib/mech/projectPlan";
 import MechGantt, { type GanttProject } from "@/components/mech/MechGantt";
 
-export const metadata = { title: "甘特圖 · 機構件" };
+export const metadata = { title: "甘特圖 · 機構專案" };
 
 export default async function GanttPage() {
   const scope = await mechScope((await getCurrentUser())!);

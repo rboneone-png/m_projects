@@ -21,7 +21,7 @@ export function mechTabActive(pathname: string, href: string) {
 export default function MechNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="機構件選單" className="flex flex-wrap gap-1 text-sm print:hidden md:hidden">
+    <nav aria-label="機構專案選單" className="flex flex-wrap gap-1 text-sm print:hidden md:hidden">
       {MECH_TABS.map((t) => {
         const on = mechTabActive(pathname, t.href);
         return (

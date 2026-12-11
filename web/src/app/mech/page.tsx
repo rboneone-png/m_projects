@@ -8,7 +8,7 @@ import { loadUserNames, mechToday } from "@/lib/mech/service";
 import MechBoard, { type BoardProject } from "@/components/mech/MechBoard";
 import { nextMechCode } from "@/lib/mech/data";
 
-export const metadata = { title: "機構件專案看板 · M Projects" };
+export const metadata = { title: "機構專案看板 · M Projects" };
 
 export default async function MechPage() {
   const scope = await mechScope((await getCurrentUser())!); // 非管理者只看得到和自己有關的專案

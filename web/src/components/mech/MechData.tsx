@@ -63,7 +63,7 @@ export default function MechData({ admin }: { admin: boolean }) {
       </section>
       <section className="rounded-lg border bg-white p-4" aria-label="匯入舊版備份">
         <h2 className="mb-1 font-semibold">匯入原看板備份（JSON）</h2>
-        <p className="mb-2 text-xs text-slate-500">在原「機構件專案看板」的「匯入匯出」頁按「匯出備份」取得 JSON 檔，貼上或選檔即可。專案、檢核項目（含已完成與證據）、關卡簽核、紀錄、變更單與人員都會帶過來；編號已存在的會略過，不會覆蓋。原看板的關卡與模板設定不會匯入（請在「設定」調整）。</p>
+        <p className="mb-2 text-xs text-slate-500">在原「機構專案看板」的「匯入匯出」頁按「匯出備份」取得 JSON 檔，貼上或選檔即可。專案、檢核項目（含已完成與證據）、關卡簽核、紀錄、變更單與人員都會帶過來；編號已存在的會略過，不會覆蓋。原看板的關卡與模板設定不會匯入（請在「設定」調整）。</p>
         <input type="file" accept=".json,.txt" aria-label="選擇備份檔" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setJson(await f.text()); }} className="mb-2 block text-sm" />
         <textarea aria-label="備份 JSON" value={json} onChange={(e) => setJson(e.target.value)} rows={5} className="w-full rounded border px-2 py-1 font-mono text-sm" />
         <div className="mt-2 flex gap-2">

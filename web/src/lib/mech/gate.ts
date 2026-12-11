@@ -1,4 +1,4 @@
-// 機構件看板的關卡邏輯（純函式，前後端與測試共用）
+// 機構專案看板的關卡邏輯（純函式，前後端與測試共用）
 
 export type GateCheck = { stage: number; req: boolean; done: boolean; text: string; dept: string };
 export type GateStage = { idx: number; code: string; name: string; signers: string[] };

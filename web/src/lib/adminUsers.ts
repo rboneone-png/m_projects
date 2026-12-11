@@ -60,7 +60,7 @@ export async function updateUserByAdmin(actorId: string, id: string, patch: { na
   }
   const before = await db.user.findUniqueOrThrow({ where: { id }, select: { name: true } });
   const updated = await db.user.update({ where: { id }, data: patch, select: { id: true, name: true, email: true, role: true, jobFunction: true } });
-  // 機構件的 PM／負責人是用姓名記的：使用者改名時一起改，案子才不會失去對應
+  // 機構專案的 PM／負責人是用姓名記的：使用者改名時一起改，案子才不會失去對應
   if (patch.name && patch.name !== before.name) {
     await db.$transaction([
       db.mechProject.updateMany({ where: { pm: before.name }, data: { pm: patch.name } }),

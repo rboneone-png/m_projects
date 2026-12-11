@@ -58,7 +58,7 @@ test("API：工作項目整份儲存（驗證、前置循環、結束早於開�
   expect((await putPlan({ 0: { s: "2027-02-01", e: "2027-01-01" } })).status).toBe(400);
   expect((await putPlan({ x: { s: "", e: "" } })).status).toBe(400);
 
-  // 人員不再在機構件內建立：專案用到的姓名只是文字，不會長出人員名單
+  // 人員不再在機構專案內建立：專案用到的姓名只是文字，不會長出人員名單
   expect(await db.mechPerson.count({ where: { name: MING } })).toBe(0);
 });
 

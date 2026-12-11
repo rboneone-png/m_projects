@@ -12,7 +12,7 @@ import MechSchedule from "@/components/mech/MechSchedule";
 import { planOf } from "@/lib/mech/projectPlan";
 import MechProjectView from "@/components/mech/MechProjectView";
 
-export const metadata = { title: "機構件專案 · M Projects" };
+export const metadata = { title: "機構專案 · M Projects" };
 
 export default async function MechProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -525,7 +525,7 @@ model TaskTemplate {
   @@unique([projectId, name])
 }
 
-// ───── 機構件專案看板（/mech）：9 個關卡管控，電源開關開發到量產確認清單 ─────
+// ───── 機構專案看板（/mech）：9 個關卡管控，電源開關開發到量產確認清單 ─────
 // 關卡定義（第一次開啟 /mech 時由預設值建立）
 model MechStage {
   idx     Int    @id
@@ -650,13 +650,13 @@ model MechPerson {
   dept String @default("")
 }
 
-// 機構件看板的參數（key/value；沒有就用預設值）
+// 機構專案看板的參數（key/value；沒有就用預設值）
 model MechSetting {
   key   String @id
   value String
 }
 
-// RFQ 評估：一張詢價單、多家供應商報價、加權評分排名。可掛在一般專案或機構件專案（都不掛也行）。
+// RFQ 評估：一張詢價單、多家供應商報價、加權評分排名。可掛在一般專案或機構專案（都不掛也行）。
 model Rfq {
   id             String         @id @default(cuid())
   code           String?        @unique // RFQ編號（建立時沒填就自動編：RFQ-年-序號）
@@ -675,7 +675,7 @@ model Rfq {
   status         String         @default("open") // open | awarded | closed
   dueDate        String         @default("") // YYYY-MM-DD，報價截止日
   projectId      String? // 一般專案（不設外鍵：專案刪除後這張單仍保留）
-  mechProjectId  String? // 機構件專案
+  mechProjectId  String? // 機構專案
   createdById    String?
   awardedQuoteId String?
   createdAt      DateTime       @default(now())

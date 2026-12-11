@@ -206,7 +206,7 @@ test("瀏覽器：新增時填職能、列表顯示標籤、編輯修改", async
   await expect(row().getByTestId("job")).toHaveText("品保");
 });
 
-test("機構件人員＝管理裡的使用者：下拉選項來自使用者；使用者改名連動案子；人力負荷以使用者為準；機構件不能再增刪人員", async ({ page, context }) => {
+test("機構專案人員＝管理裡的使用者：下拉選項來自使用者；使用者改名連動案子；人力負荷以使用者為準；機構專案不能再增刪人員", async ({ page, context }) => {
   const admin = await adminCookie();
   const x = R();
   const u = await createUser({ name: `機構人${x}` });

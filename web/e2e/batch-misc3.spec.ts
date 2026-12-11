@@ -6,7 +6,7 @@ const R = Math.random().toString(36).slice(2, 8);
 const auth = async (page: import("@playwright/test").Page, email: string) =>
   page.context().addCookies([{ name: "session", value: (await loginCookie(email)).split("=")[1], url: APP }]);
 
-test("機構件看板：停留天數、匯出目前清單、清除篩選；專案頁只看未完成與展開收合", async ({ page }) => {
+test("機構專案看板：停留天數、匯出目前清單、清除篩選；專案頁只看未完成與展開收合", async ({ page }) => {
   const u = await createUser({ name: "看板人" });
   const cookie = await loginCookie(u.email);
   const r = await api("POST", "/api/mech/projects", { cookie, body: { name: `停留${R}`, grade: "B", due: "2099-01-01" } });

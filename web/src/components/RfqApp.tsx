@@ -82,7 +82,7 @@ function PasteZone({ onFiles, label }: { onFiles: (files: File[]) => void; label
 
 const num = (v: string) => (v.trim() === "" ? null : Number(v));
 
-/** RFQ 評估：詢價單列表＋單張的供應商報價比較、加權評分與排名。「我的專案」與「機構件」兩個入口共用，kind 決定預設篩選。 */
+/** RFQ 評估：詢價單列表＋單張的供應商報價比較、加權評分與排名。「我的專案」與「機構專案」兩個入口共用，kind 決定預設篩選。 */
 export default function RfqApp({ initialKind, projects, mechProjects, people }: { initialKind: "" | "mech"; projects: Opt[]; mechProjects: Opt[]; people: { name: string; job: string }[] }) {
   const [kind, setKind] = useState<string>(initialKind);
   const [list, setList] = useState<Summary[] | null>(null);
@@ -189,7 +189,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
             <select aria-label="新 RFQ 掛載專案" value={nr.link} onChange={(e) => setNr({ ...nr, link: e.target.value })} className={`${inp} w-full`}>
               <option value="">（不掛專案）</option>
               <optgroup label="我的專案">{projects.map((p) => <option key={p.id} value={`p:${p.id}`}>{p.name}</option>)}</optgroup>
-              <optgroup label="機構件">{mechProjects.map((p) => <option key={p.id} value={`m:${p.id}`}>{p.name}</option>)}</optgroup>
+              <optgroup label="機構專案">{mechProjects.map((p) => <option key={p.id} value={`m:${p.id}`}>{p.name}</option>)}</optgroup>
             </select>
           </F>
           <F label="供應商報價截止日"><input aria-label="新 RFQ 截止日" type="date" value={nr.due} onChange={(e) => setNr({ ...nr, due: e.target.value })} className={`${inp} w-full`} /></F>
@@ -213,7 +213,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
       <div className="flex items-center gap-2 text-sm">
         <span>顯示</span>
         <select aria-label="RFQ 範圍" value={kind} onChange={(e) => { setKind(e.target.value); setOpenId(null); }} className={inp}>
-          <option value="">全部</option><option value="project">我的專案</option><option value="mech">機構件</option>
+          <option value="">全部</option><option value="project">我的專案</option><option value="mech">機構專案</option>
         </select>
         <a href={`/api/rfq/export${kind ? `?kind=${kind}` : ""}`} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬇️ 匯出清單 CSV</a>
         <button type="button" onClick={() => fileRef.current?.click()} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬆️ 匯入 CSV</button>
@@ -267,7 +267,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
                 <td className="px-3">{r.industry}</td>
                 <td className="px-3">{r.customer}</td>
                 <td className="px-3"><button onClick={() => { setOpenId(openId === r.id ? null : r.id); setArmDel(false); setPickAward(false); }} className="text-left text-blue-700 hover:underline">{r.title}</button>
-                  {(r.mechProjectName || r.projectName) && <div className="text-xs text-slate-400">{r.mechProjectName ? `機構件：${r.mechProjectName}` : r.projectName}</div>}</td>
+                  {(r.mechProjectName || r.projectName) && <div className="text-xs text-slate-400">{r.mechProjectName ? `機構專案：${r.mechProjectName}` : r.projectName}</div>}</td>
                 <td className="px-3">{r.dept}</td>
                 <td className="px-3">{r.evaluator}</td>
                 <td className="px-3">{r.sales}</td>

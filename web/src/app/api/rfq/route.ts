@@ -16,7 +16,7 @@ const Body = z
   .partial({ code: true, industry: true, customer: true, dept: true, evaluator: true, sales: true, startDate: true, target: true, annualVolume: true, quotePrice: true, cost: true, description: true, dueDate: true })
   .strict();
 
-// 列表：?kind=project（一般專案）｜mech（機構件）｜空白（全部）
+// 列表：?kind=project（一般專案）｜mech（機構專案）｜空白（全部）
 export const GET = withUser(async (user, req) => {
   const kind = new URL(req.url).searchParams.get("kind");
   const where = { AND: [await rfqScope(user), kind === "mech" ? { mechProjectId: { not: null } } : kind === "project" ? { mechProjectId: null } : {}] };

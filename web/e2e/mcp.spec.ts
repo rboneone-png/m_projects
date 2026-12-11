@@ -336,7 +336,7 @@ test("瀏覽器：帳號設定建立金鑰（只顯示一次、附設定方式�
   expect(errors).toEqual([]);
 });
 
-test("機構件唯讀工具：列出、篩選、詳情、變更單；找不到回錯誤", async () => {
+test("機構專案唯讀工具：列出、篩選、詳情、變更單；找不到回錯誤", async () => {
   const s = await setup();
   const R = Math.random().toString(36).slice(2, 7).toUpperCase();
   const code = `MCP-${R}`;
@@ -348,13 +348,13 @@ test("機構件唯讀工具：列出、篩選、詳情、變更單；找不到�
   expect(mine).toMatchObject({ name: `機構${R}`, light: "red" });
   expect((await call(c, "list_mech_projects", { status: "已完成" })).find((x: { code: string }) => x.code === code)).toBeUndefined();
   expect(await call(c, "get_mech_project", { codeOrId: code })).toMatchObject({ code, changes: [{ no: `CR-${R}`, status: "待核准" }] });
-  expect(await call(c, "get_mech_project", { codeOrId: "nope" })).toEqual({ error: "找不到機構件專案" });
+  expect(await call(c, "get_mech_project", { codeOrId: "nope" })).toEqual({ error: "找不到機構專案" });
   expect((await call(c, "list_mech_changes", { status: "待核准" })).some((x: { no: string }) => x.no === `CR-${R}`)).toBe(true);
 
   // 可見範圍：和自己無關的人看不到；管理者看全部
   const out = await connect(await s.token("outsider", "read"));
   expect((await call(out, "list_mech_projects")).some((x: { code: string }) => x.code === code)).toBe(false);
-  expect(await call(out, "get_mech_project", { codeOrId: code })).toEqual({ error: "找不到機構件專案" });
+  expect(await call(out, "get_mech_project", { codeOrId: code })).toEqual({ error: "找不到機構專案" });
   expect((await call(out, "list_mech_changes")).some((x: { no: string }) => x.no === `CR-${R}`)).toBe(false);
   const adm = await api("POST", "/api/account/tokens", { cookie: await adminCookie(), body: { name: "管理者金鑰", scope: "read" } });
   const ac = await connect(adm.body.token);

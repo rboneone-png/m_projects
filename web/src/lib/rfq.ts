@@ -8,7 +8,7 @@ import { toCsv } from "@/lib/export";
 
 type U = { id: string; name: string; email: string };
 
-/** 看得到的 RFQ：管理者全部；其他人是自己建立的，或掛在自己是成員的一般專案、自己看得到的機構件專案 */
+/** 看得到的 RFQ：管理者全部；其他人是自己建立的，或掛在自己是成員的一般專案、自己看得到的機構專案 */
 export async function rfqScope(user: U): Promise<Prisma.RfqWhereInput> {
   if (await isAdmin(user)) return {};
   const [mine, mech] = await Promise.all([
@@ -24,7 +24,7 @@ export async function requireRfq(user: U, id: string) {
   return rfq;
 }
 
-/** 掛上去的專案是否是這個人能掛的（一般專案要是成員、機構件專案要看得到） */
+/** 掛上去的專案是否是這個人能掛的（一般專案要是成員、機構專案要看得到） */
 export async function checkLink(user: U, projectId?: string | null, mechProjectId?: string | null) {
   if (projectId && !(await db.projectMember.findFirst({ where: { userId: user.id, projectId }, select: { userId: true } }))) throw new PermissionError("找不到這個專案", 404);
   if (mechProjectId && !(await db.mechProject.findFirst({ where: { AND: [{ id: mechProjectId }, await mechScope(user)] }, select: { id: true } }))) throw new PermissionError("找不到這個專案", 404);
@@ -90,7 +90,7 @@ export function rfqCsv(rfq: { title: string }, criteria: Criterion[], quotes: (Q
   return toCsv(rows);
 }
 
-/** 新增 RFQ 時可以掛的專案：自己是成員的一般專案、自己看得到的機構件專案 */
+/** 新增 RFQ 時可以掛的專案：自己是成員的一般專案、自己看得到的機構專案 */
 export async function rfqOptions(user: U) {
   const [ps, ms, users, used] = await Promise.all([
     db.projectMember.findMany({ where: { userId: user.id }, select: { project: { select: { id: true, name: true } } } }),

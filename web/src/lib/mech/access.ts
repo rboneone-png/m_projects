@@ -5,7 +5,7 @@ import { isAdmin } from "@/lib/admin";
 import { PermissionError } from "@/lib/permissions";
 
 /**
- * 機構件專案的可見範圍：
+ * 機構專案的可見範圍：
  * - 管理者看得到全部
  * - 其他人只看得到「和自己有關」的專案：自己是 PM、負責人、工作項目負責人（比對姓名），或是自己建立的
  * 看不到的專案一律當作不存在（404），不透露它的存在。

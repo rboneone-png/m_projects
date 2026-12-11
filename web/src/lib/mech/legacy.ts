@@ -1,7 +1,7 @@
 import { GRADES, STATUSES } from "./gate";
 import { normDate } from "./csvio";
 
-// 原「機構件專案看板」成品的備份 JSON（exportState／單機版 localStorage）轉成本系統的資料
+// 原「機構專案看板」成品的備份 JSON（exportState／單機版 localStorage）轉成本系統的資料
 const OLD_MAP = [0, 1, 1, 3, 6, 7]; // 舊版 6 階段 → 9 關卡
 
 export type LegacyCheck = { stage: number; grp: string; text: string; dept: string; req: boolean; ev: string; done: boolean };
