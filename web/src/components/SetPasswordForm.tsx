@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function SetPasswordForm({
@@ -13,7 +12,6 @@ export default function SetPasswordForm({
   email: string;
   name: string | null;
 }) {
-  const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const signup = type === "signup";
@@ -31,8 +29,7 @@ export default function SetPasswordForm({
         const res = await fetch("/api/auth/complete", { method: "POST", body: JSON.stringify({ token, password }) });
         setLoading(false);
         if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "發生錯誤");
-        router.replace("/");
-        router.refresh();
+        window.location.assign("/");
       }}
     >
       <h1 className="text-xl font-bold">{signup ? "完成註冊" : "重設密碼"}</h1>

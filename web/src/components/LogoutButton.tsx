@@ -1,15 +1,11 @@
 "use client";
-import { useRouter } from "next/navigation";
-
 export default function LogoutButton() {
-  const router = useRouter();
   return (
     <button
       className="whitespace-nowrap text-sm text-slate-500 hover:text-slate-900"
       onClick={async () => {
         await fetch("/api/auth/logout", { method: "POST" });
-        router.replace("/login");
-        router.refresh();
+        window.location.assign("/login"); // 整頁導向，確保清掉前端的頁面快取
       }}
     >
       登出
