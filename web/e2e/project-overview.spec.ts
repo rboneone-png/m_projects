@@ -52,3 +52,19 @@ test("首頁專案卡片：中間顯示專案概述（最多 3 行），沒填�
   expect(ov!.x).toBeGreaterThan(nameBox!.x + 100); // 在名稱右邊
   await expect(page.getByTestId("project-card").filter({ hasText: `沒概述${r}` }).getByTestId("card-overview")).toHaveText("");
 });
+
+test("首頁專案卡片顯示接案人員（編輯者）與 PM（檢視者）", async ({ page, context }) => {
+  const r = Math.random().toString(36).slice(2, 7);
+  const [o, c1, c2, pm] = await Promise.all([createUser({ name: `主${r}` }), createUser({ name: `接甲${r}` }), createUser({ name: `接乙${r}` }), createUser({ name: `經理${r}` })]);
+  await db.project.create({ data: { name: `人員${r}`, members: { create: [{ userId: o.id, role: "owner" }, { userId: c1.id, role: "editor" }, { userId: c2.id, role: "editor" }, { userId: pm.id, role: "viewer" }] } } });
+  await db.project.create({ data: { name: `沒人${r}`, members: { create: { userId: o.id, role: "owner" } } } });
+  await context.addCookies([{ name: "session", value: (await loginCookie(o.email)).split("=")[1], url: APP }]);
+  await page.goto("/");
+  await openGroups(page);
+  const card = page.getByTestId("project-card").filter({ hasText: `人員${r}` });
+  await expect(card.locator('[data-col="contractors"]')).toContainText(`接甲${r}`);
+  await expect(card.locator('[data-col="contractors"]')).toContainText(`接乙${r}`);
+  await expect(card.locator('[data-col="contractors"]')).not.toContainText(`經理${r}`);
+  await expect(card.locator('[data-col="pm"]')).toHaveText(`經理${r}`);
+  await expect(page.getByTestId("project-card").filter({ hasText: `沒人${r}` }).locator('[data-col="pm"]')).toHaveText("—");
+});

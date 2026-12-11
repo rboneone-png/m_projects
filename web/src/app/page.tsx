@@ -35,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const todayStr = todayIn(reminderTimeZone());
   const today = parseDateOnly(todayStr)!;
   const open = { status: { not: "done" } };
-  const [byStatus, overdueBy, mineBy, myOverdue, myToday, lastBy, memberBy] = await Promise.all([
+  const [byStatus, overdueBy, mineBy, myOverdue, myToday, lastBy, memberBy, roster] = await Promise.all([
     db.task.groupBy({ by: ["projectId", "status"], where: { projectId: { in: ids } }, _count: { _all: true } }),
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, dueDate: { lt: today } }, _count: { _all: true } }),
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, ...open, assigneeId: user.id }, _count: { _all: true } }),
@@ -43,7 +43,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     db.task.count({ where: { projectId: { in: activeMemberships.map((m) => m.projectId) }, ...open, assigneeId: user.id, dueDate: today } }),
     db.task.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _max: { updatedAt: true } }),
     db.projectMember.groupBy({ by: ["projectId"], where: { projectId: { in: ids } }, _count: { _all: true } }),
+    db.projectMember.findMany({ where: { projectId: { in: ids }, role: { in: ["editor", "viewer"] } }, select: { projectId: true, role: true, user: { select: { name: true } } } }),
   ]);
+  // 接案人員＝編輯者；PM＝檢視者（和儀表板的人員清單一致）
+  const namesOf = (id: string, role: string) => roster.filter((r) => r.projectId === id && r.role === role).map((r) => r.user.name).sort((a, b) => a.localeCompare(b, "zh-Hant"));
   const lastActive = (id: string) => lastBy.find((r) => r.projectId === id)?._max.updatedAt ?? null;
   // 排序：預設（新建的在前）｜recent 最近有更新的在前｜name 名稱；有星號的永遠在最前面
   const sort = (await searchParams).sort;
@@ -93,6 +96,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
                 <span className="shrink-0 rounded bg-slate-100 px-2 text-xs text-slate-600">
                   {isRole(role) ? ROLE_LABEL[role] : role}
                 </span>
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-4 text-sm text-slate-600" data-testid="card-people">
+                <span>接案人員：<span data-col="contractors">{namesOf(p.id, "editor").join("、") || <span className="text-slate-300">—</span>}</span></span>
+                <span>PM：<span data-col="pm">{namesOf(p.id, "viewer").join("、") || <span className="text-slate-300">—</span>}</span></span>
               </div>
               {st.total > 0 && (
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
