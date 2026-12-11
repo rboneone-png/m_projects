@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -23,7 +23,6 @@ export default function AuthForm({
   /** 不開放自行註冊時，登入頁不顯示「註冊新帳號」 */
   canRegister?: boolean;
 }) {
-  const router = useRouter();
   const search = useSearchParams();
   const [error, setError] = useState(() => GOOGLE_ERRORS[search.get("error") ?? ""] ?? "");
   const [sent, setSent] = useState(""); // 寄信成功後顯示的訊息
@@ -58,8 +57,8 @@ export default function AuthForm({
         setLoading(false);
         if (!res.ok) return setError(data.error ?? "發生錯誤");
         if (mode !== "login") return setSent(data.message);
-        router.replace(dest);
-        router.refresh();
+        // 整頁導向：Next 16 的前端路由會沿用登入前預取到的「/ → /login」轉址，登入後會停在登入頁
+        window.location.assign(dest);
       }}
     >
       <h1 className="text-xl font-bold">{title}</h1>

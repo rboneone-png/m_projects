@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // 只檢查 cookie 是否存在來做頁面導向；真正的 session 驗證在伺服器端（getCurrentUser）。
 const PUBLIC = ["/login", "/register", "/forgot", "/set-password", "/confirm-email"];
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const hasSession = req.cookies.has("session");
   const isPublic = PUBLIC.includes(pathname) || pathname.startsWith("/share/"); // 分享連結不用登入

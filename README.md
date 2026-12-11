@@ -3,7 +3,7 @@
 專案管理平台 + AI Agent。
 
 ## 技術
-- Next.js 15（App Router）+ TypeScript + Tailwind
+- Next.js 16（App Router）+ TypeScript + Tailwind
 - Prisma（開發用 SQLite，正式可換 PostgreSQL）
 - Claude API（`@anthropic-ai/sdk` Tool Runner，模型 `claude-opus-5-5`）
 
@@ -58,7 +58,7 @@ web/
   src/app/share/[token]/      公開唯讀看板（免登入）
   src/app/admin/              管理者：使用者與邀請、AI 使用、系統狀態
   src/app/api/                REST API（projects、tasks、agent、actions）
-  src/middleware.ts           未登入導向 /login
+  src/proxy.ts                未登入導向 /login
   src/lib/auth.ts             Session（httpOnly cookie，DB 只存 token 雜湊）
   src/lib/password.ts         密碼雜湊（scrypt）
   src/lib/permissions.ts      專案角色檢查
@@ -112,7 +112,7 @@ web/
 
 - 建立專案的人自動成為擁有者；擁有者用 Email 加入已註冊的成員
 - 非成員存取專案一律回 404（不透露專案是否存在）
-- 每個 API 都在伺服器端檢查權限，middleware 只負責導向
+- 每個 API 都在伺服器端檢查權限，proxy（原 middleware）只負責導向
 
 ### 註冊驗證與忘記密碼
 - **註冊兩步驟**：填姓名＋Email → 收驗證信 → 點連結設定密碼後才建立帳號。密碼只有收得到信的人能設定，別人無法先用你的 Email 搶註
