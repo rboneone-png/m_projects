@@ -76,7 +76,10 @@ export async function deleteAttachment(id: string, actor: Actor) {
 
 /** 刪除任務／專案前先取出檔案位置，刪除資料後再清檔案（資料庫用 cascade 刪紀錄） */
 export async function attachmentKeys(where: { taskId: string | { in: string[] } } | { task: { projectId: string } }) {
-  return (await db.attachment.findMany({ where, select: { storageKey: true } })).map((a) => a.storageKey);
+  const keys = (await db.attachment.findMany({ where, select: { storageKey: true } })).map((a) => a.storageKey);
+  // 刪整個專案時，專案圖片區的檔案也一起清
+  if ("task" in where) keys.push(...(await db.projectImage.findMany({ where: { projectId: where.task.projectId }, select: { storageKey: true } })).map((i) => i.storageKey));
+  return keys;
 }
 
 /** 下載回應標頭：預設一律下載；只有安全的圖片類型可以 inline 顯示 */

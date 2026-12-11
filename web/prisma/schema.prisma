@@ -75,6 +75,7 @@ model Project {
   savedViews    SavedView[]
   stars         ProjectStar[]
   templates     TaskTemplate[]
+  images        ProjectImage[]
   // 封存時間（null＝使用中）。封存的專案從首頁主清單與「我的任務」收起來，自動提醒、週報、風險提醒也都停止；資料完整保留，隨時可以取消封存
   archivedAt    DateTime?
   // 「進行中」欄的 WIP 上限（同時進行的任務數）；null＝不限制。只是提醒，超過時看板標題變紅，不會擋住操作
@@ -725,4 +726,18 @@ model RfqImage {
   createdAt  DateTime @default(now())
 
   @@index([rfqId, createdAt])
+}
+
+// 專案圖片區：成員貼上／上傳的圖片（檔案存在 storage，這裡只記資料）
+model ProjectImage {
+  id         String   @id @default(cuid())
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  storageKey String   @unique
+  createdAt  DateTime @default(now())
+
+  @@index([projectId, createdAt])
 }
