@@ -14,7 +14,10 @@ RUN npm ci
 # ---- Prisma CLI（啟動時同步資料表用）：單獨安裝，版本與 package-lock 相同，不把整包開發套件放進映像 ----
 FROM base AS prisma-cli
 COPY --from=deps /app/node_modules/prisma/package.json /tmp/prisma-package.json
-RUN mkdir /prisma-cli && cd /prisma-cli && echo '{"private":true}' > package.json && \
+COPY package.json /tmp/app-package.json
+# overrides 與主專案相同（修補 Prisma CLI 相依套件的已知弱點）
+RUN mkdir /prisma-cli && cd /prisma-cli && \
+    node -e "require('fs').writeFileSync('package.json', JSON.stringify({private:true, overrides: require('/tmp/app-package.json').overrides}))" && \
     npm install --omit=dev --no-audit --no-fund "prisma@$(node -p "require('/tmp/prisma-package.json').version")"
 
 # ---- 建置 ----
