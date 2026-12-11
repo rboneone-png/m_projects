@@ -35,3 +35,19 @@ test("專案概述：顯示在標題右側；擁有者可直接編輯；其他�
   await expect(page.getByTestId("project-overview")).toContainText("把產品做好");
   await expect(page.getByTestId("project-overview").getByRole("button")).toHaveCount(0);
 });
+
+test("首頁專案卡片：中間顯示專案概述（最多 3 行），沒填就空白", async ({ page, context }) => {
+  const r = Math.random().toString(36).slice(2, 7);
+  const u = await createUser({ name: `卡${r}` });
+  await db.project.create({ data: { name: `有概述${r}`, description: `這是概述${r}\n第二行`, members: { create: { userId: u.id, role: "owner" } } } });
+  await db.project.create({ data: { name: `沒概述${r}`, members: { create: { userId: u.id, role: "owner" } } } });
+  await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await page.goto("/");
+  const withDesc = page.getByTestId("project-card").filter({ hasText: `有概述${r}` });
+  await expect(withDesc.getByTestId("card-overview")).toContainText(`這是概述${r}`);
+  const nameBox = await withDesc.getByText(`有概述${r}`, { exact: true }).boundingBox();
+  const ov = await withDesc.getByTestId("card-overview").boundingBox();
+  expect(ov!.x).toBeGreaterThan(nameBox!.x + 100); // 在名稱右邊
+  await expect(page.getByTestId("project-card").filter({ hasText: `沒概述${r}` }).getByTestId("card-overview")).toHaveText("");
+});
