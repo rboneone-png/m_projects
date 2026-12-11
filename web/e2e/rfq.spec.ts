@@ -429,8 +429,11 @@ test("RFQ 統計：評估人員、業務分開統計，只列合計／詢價中�
   await api("PATCH", `/api/rfq/${a3.body.id}`, { cookie, body: { status: "awarded", awardedQuoteId: q.body.id } });
 
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
-  await page.goto("/rfq");
+  await page.goto("/all/dashboard");
   const box = page.getByTestId("rfq-stats");
+  // 統計搬到儀表板，且在「人員與專案清單」下方
+  const rosterY = (await page.getByTestId("roster").boundingBox())!.y;
+  expect((await box.boundingBox())!.y).toBeGreaterThan(rosterY);
   const table = box.getByRole("table", { name: "評估人員統計" });
   await expect(table).toBeHidden(); // 預設收合
   await box.locator("summary").click();
@@ -477,7 +480,7 @@ test("RFQ 統計：可切換依客戶、產業統計（每張算一次，沒填�
   await mk({ title: "D2", customer: c1, industry: i1, startDate: "2025-04-01", quotePrice: 50, cost: 25 });
   await mk({ title: "D3", customer: c2, startDate: "2026-04-01", quotePrice: 10 });
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
-  await page.goto("/rfq");
+  await page.goto("/all/dashboard");
   const box = page.getByTestId("rfq-stats");
   await box.locator("summary").click();
   await box.getByLabel("統計維度").selectOption("customer");
