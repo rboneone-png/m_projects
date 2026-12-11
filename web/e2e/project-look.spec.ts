@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie } from "./helpers";
+import { APP, api, createUser, db, loginCookie, openGroups } from "./helpers";
 
 async function setup() {
   const [owner, editor] = await Promise.all([createUser({ name: "老闆" }), createUser({ name: "編輯" })]);
@@ -24,6 +24,7 @@ test("瀏覽器：設定顏色後首頁卡片有色條", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "顏色綠" })).toHaveAttribute("aria-checked", "true");
   await expect.poll(async () => (await db.project.findUniqueOrThrow({ where: { id: s.P } })).color).toBe("green");
   await page.goto("/");
+  await openGroups(page);
   const card = page.getByTestId("project-card").filter({ hasText: "顏色專案" }).locator("a");
   await expect(card).toHaveCSS("border-left-color", "rgb(34, 197, 94)");
 });
@@ -51,5 +52,7 @@ test("首頁專案超過 5 個時有篩選框，輸入文字即時過濾", async
   await page.getByLabel("篩選專案").fill("丙");
   await expect(page.locator('[data-testid="project-card"]:visible')).toHaveCount(1);
   await page.getByLabel("篩選專案").fill("");
+  await expect(page.locator('[data-testid="industry-group"][open]')).toHaveCount(0); // 清空後群組回到收合
+  await openGroups(page);
   await expect(page.locator('[data-testid="project-card"]:visible')).toHaveCount(6);
 });

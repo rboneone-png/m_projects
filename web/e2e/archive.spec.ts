@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie } from "./helpers";
+import { APP, api, createUser, db, loginCookie, openGroups } from "./helpers";
 import { addDays, parseDateOnly, todayIn } from "../src/lib/dates";
 
 const today = () => todayIn("Asia/Taipei");
@@ -62,6 +62,7 @@ test("首頁與我的任務：封存的專案收進「已封存」、不算進�
 
   await page.context().addCookies([{ name: "session", value: s.o.split("=")[1], url: APP }]);
   await page.goto("/");
+  await openGroups(page);
   const main = page.getByRole("list").first();
   await expect(main.getByText("使用中專案")).toBeVisible();
   await expect(main.getByText("舊專案")).toHaveCount(0);

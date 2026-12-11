@@ -152,3 +152,9 @@ export function mockLog(): MockEntry[] {
   if (!fs.existsSync(f)) return [];
   return fs.readFileSync(f, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
 }
+
+/** 首頁的專案依產業分組且預設收合：把所有群組展開 */
+export async function openGroups(page: import("@playwright/test").Page) {
+  const closed = page.locator('[data-testid="industry-group"]:not([open]) > summary');
+  while (await closed.count()) await closed.first().click();
+}

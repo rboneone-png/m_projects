@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, createUser, db, loginCookie } from "./helpers";
+import { APP, api, createUser, db, loginCookie, openGroups } from "./helpers";
 
 async function setup() {
   const [me, other, outsider] = await Promise.all([createUser({ name: "我" }), createUser({ name: "別人" }), createUser({ name: "路人" })]);
@@ -31,12 +31,14 @@ test("瀏覽器：首頁按星號 → 該專案排最前面，重新整理仍在
   const s = await setup();
   await page.context().addCookies([{ name: "session", value: s.cm.split("=")[1], url: APP }]);
   await page.goto("/");
+  await openGroups(page);
   const names = () => page.getByTestId("project-card").locator("span.font-medium").allInnerTexts();
   const mine = async () => (await names()).filter((n) => n.startsWith("星-"));
   expect(await mine()).toEqual(["星-新的", "星-中間", "星-舊的"]);
   await page.getByTestId("project-card").filter({ hasText: "星-舊的" }).getByTestId("star").click();
   await expect.poll(mine).toEqual(["星-舊的", "星-新的", "星-中間"]);
   await page.reload();
+  await openGroups(page);
   expect(await mine()).toEqual(["星-舊的", "星-新的", "星-中間"]);
   await page.getByTestId("project-card").filter({ hasText: "星-舊的" }).getByTestId("star").click();
   await expect.poll(mine).toEqual(["星-新的", "星-中間", "星-舊的"]);
@@ -45,5 +47,6 @@ test("瀏覽器：首頁按星號 → 該專案排最前面，重新整理仍在
   await page.getByTestId("star").click();
   await expect.poll(() => db.projectStar.count({ where: { userId: s.me.id, projectId: s.B } })).toBe(1);
   await page.goto("/");
+  await openGroups(page);
   expect((await mine())[0]).toBe("星-中間");
 });
