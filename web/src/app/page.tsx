@@ -23,6 +23,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     orderBy: { project: { createdAt: "desc" } },
   });
 
+  const industries = await db.industry.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { name: true } });
   const starredIds = new Set((await db.projectStar.findMany({ where: { userId: user.id }, select: { projectId: true } })).map((s) => s.projectId));
   // 有星號的排最前面，其餘維持原本順序（新 → 舊）
   const byStar = (a: (typeof memberships)[number], b: (typeof memberships)[number]) => Number(starredIds.has(b.projectId)) - Number(starredIds.has(a.projectId));
@@ -74,7 +75,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
             <Link href={`/projects/${p.id}`} className="block rounded-lg border bg-white p-4 hover:shadow" style={colorHex(p.color) ? { borderLeft: `6px solid ${colorHex(p.color)}` } : undefined}>
               <div className="flex flex-wrap items-start gap-3 sm:flex-nowrap">
                 <div className="min-w-0 flex-1 sm:w-2/5 sm:flex-none">
-                  <span className="block font-medium">{p.name}{p.archivedAt && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-500">已封存</span>}</span>
+                  <span className="block font-medium">{p.name}{p.archivedAt && <span className="ml-2 rounded bg-slate-100 px-1.5 text-xs text-slate-500">已封存</span>}{p.industry && <span className="ml-2 rounded bg-blue-50 px-1.5 text-xs text-blue-700" data-testid="card-industry">{p.industry}</span>}</span>
               <div className="text-sm text-slate-500">{st.total} 個任務<span data-testid="member-count"> · {memberBy.find((r) => r.projectId === p.id)?._count._all ?? 0} 位成員</span>{lastActive(p.id) && <span data-testid="last-active"> · 最近更新 <LocalTime iso={lastActive(p.id)!.toISOString()} /></span>}</div>
                 </div>
                 {/* 專案概述（專案描述）：卡片中間，最多顯示 3 行；完整內容在專案頁 */}
@@ -117,7 +118,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
           {myToday > 0 && <strong>{myToday} 個今天到期</strong>} → 查看我的任務
         </Link>
       )}
-      <NewProjectForm />
+      <NewProjectForm industries={industries.map((i) => i.name)} />
       {memberships.length > 5 && <ProjectFilter />}
       {activeMemberships.length > 1 && (
         <form method="get" className="flex items-center gap-2 text-sm">

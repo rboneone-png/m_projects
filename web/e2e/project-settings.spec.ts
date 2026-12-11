@@ -20,7 +20,7 @@ test.describe("專案設定 API", () => {
     const patch = (body: object) => api("PATCH", `/api/projects/${s.P}`, { cookie: s.o, body });
     const r = await patch({ name: "  新名稱  ", description: "  新描述  " });
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ id: s.P, name: "新名稱", description: "新描述", weeklyReport: false, dailyRisk: false, archivedAt: null, wipLimit: null, color: null });
+    expect(r.body).toEqual({ id: s.P, name: "新名稱", description: "新描述", industry: "", weeklyReport: false, dailyRisk: false, archivedAt: null, wipLimit: null, color: null });
     expect((await patch({ description: "" })).body).toMatchObject({ name: "新名稱", description: "" }); // 描述可以清空
     expect((await patch({ weeklyReport: true })).body).toMatchObject({ name: "新名稱", weeklyReport: true });
     expect((await patch({})).status).toBe(200);

@@ -80,6 +80,8 @@ model Project {
   archivedAt    DateTime?
   // 「進行中」欄的 WIP 上限（同時進行的任務數）；null＝不限制。只是提醒，超過時看板標題變紅，不會擋住操作
   wipLimit      Int?
+  // 產業（設定頁維護的產業清單中的名稱）；空字串＝未指定
+  industry      String          @default("")
   // 專案顏色標記（lib/projectColors.ts 的 key）；null＝預設
   color         String?
   // 每週自動產生週報並通知成員（擁有者設定）
@@ -740,4 +742,12 @@ model ProjectImage {
   createdAt  DateTime @default(now())
 
   @@index([projectId, createdAt])
+}
+
+// 產業清單（全站共用，管理者維護）：建立專案時用下拉選擇
+model Industry {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
 }

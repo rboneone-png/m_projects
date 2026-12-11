@@ -25,6 +25,7 @@ const Patch = z
   .object({
     name: z.string().trim().min(1, "專案名稱不能是空的").max(100, "專案名稱最多 100 字"),
     description: z.string().trim().max(1000, "描述最多 1000 字"),
+    industry: z.string().trim().max(60),
     weeklyReport: z.boolean(),
     dailyRisk: z.boolean(),
     archived: z.boolean(),
@@ -39,12 +40,13 @@ export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
   const { id } = await params;
   await requireRole(user.id, id, "owner");
   const { archived, ...rest } = Patch.parse(await readJson(req));
+  if (rest.industry && !(await db.industry.findUnique({ where: { name: rest.industry }, select: { id: true } }))) return NextResponse.json({ error: "沒有這個產業，請從清單選擇" }, { status: 400 });
   const current = await db.project.findUniqueOrThrow({ where: { id }, select: { archivedAt: true } });
   const p = await db.project.update({
     where: { id },
     // 封存：記下時間（已經封存就維持原時間）；取消封存：清空
     data: { ...rest, ...(archived === undefined ? {} : { archivedAt: archived ? (current.archivedAt ?? new Date()) : null }) },
-    select: { id: true, name: true, description: true, weeklyReport: true, dailyRisk: true, archivedAt: true, wipLimit: true, color: true },
+    select: { id: true, name: true, description: true, industry: true, weeklyReport: true, dailyRisk: true, archivedAt: true, wipLimit: true, color: true },
   });
   return NextResponse.json(p);
 });

@@ -18,9 +18,12 @@ export const POST = withUser(async (user, req) => {
   if (!name) return NextResponse.json({ error: "name 必填" }, { status: 400 });
   if (name.length > 100) return NextResponse.json({ error: "專案名稱最多 100 字" }, { status: 400 });
   if (str(body.description).length > 1000) return NextResponse.json({ error: "描述最多 1000 字" }, { status: 400 });
+  const industry = str(body.industry);
+  if (industry && !(await db.industry.findUnique({ where: { name: industry }, select: { id: true } }))) return NextResponse.json({ error: "沒有這個產業，請從清單選擇" }, { status: 400 });
   const project = await db.project.create({
     data: {
       name,
+      industry,
       description: str(body.description),
       members: { create: { userId: user.id, role: "owner" } },
     },

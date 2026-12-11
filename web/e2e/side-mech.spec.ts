@@ -51,7 +51,7 @@ test("左側「我的專案」底下是整合所有專案的功能：動態、�
   await context.addCookies([{ name: "session", value: cookie, url: APP }]);
   await page.goto("/");
   const nav = page.locator("header").getByRole("navigation", { name: "所有專案的功能" });
-  await expect(nav.getByRole("link")).toHaveText(["📰 動態", "🗓️ 行事曆", "📈 儀表板", "📊 週報", "🧾 RFQ評估", "⬇️ 匯出 CSV", "⬆️ 匯入 CSV", "📝 匯出 Markdown", "💾 備份 JSON"]);
+  await expect(nav.getByRole("link")).toHaveText(["📰 動態", "🗓️ 行事曆", "📈 儀表板", "📊 週報", "🧾 RFQ評估", "⬇️ 匯出 CSV", "⬆️ 匯入 CSV", "📝 匯出 Markdown", "💾 備份 JSON", "🛠️ 設定"]);
 
   await nav.getByRole("link", { name: "🗓️ 行事曆" }).click();
   await expect(page).toHaveURL(/\/all\/calendar$/);
