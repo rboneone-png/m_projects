@@ -170,7 +170,7 @@ test("評核流程：評分計算總分與等第、評核人只能評被指派�
   expect(csv).toContain("D1,甲,60,5,60");
   expect((await fetch(`${APP}/api/perf/reviews/export`, { headers: { cookie: s.ce } })).status).toBe(403);
   const all = await (await fetch(`${APP}/api/perf/reviews/export`, { headers: { cookie: s.cm } })).text();
-  expect(all).toContain("評核期間,姓名,職級,範本");
+  expect(all).toContain("範本,評核期間,名次,姓名,職級,評核主管");
   // 範本被評核用到：不能刪；刪掉評核後可以
   expect((await api("DELETE", `/api/perf/templates/${tid}`, { cookie: s.cm })).status).toBe(409);
   expect((await api("DELETE", `/api/perf/reviews/${id}`, { cookie: s.cr })).status).toBe(403);
@@ -276,4 +276,37 @@ test("瀏覽器：沒權限看不到入口；管理者載入範本、調整項�
   await expect(row.locator('[data-col="grade"]')).toHaveText("E 傑出");
   await expect(page.getByRole("link", { name: "評核項目" })).toHaveCount(0);
   expect((await page.goto("/perf/templates"))!.status()).toBe(404);
+});
+
+test("排名：同範本、同期間依綜合得分排序（同分同名次）；輸出也依順序；名次只給績效管理者看", async () => {
+  const s = await setup();
+  const [a, b, c, d] = await Promise.all(["甲", "乙", "丙", "丁"].map((n) => createUser({ name: `${n}${s.r}` })));
+  const tid = (await api("POST", "/api/perf/templates", { cookie: s.cm, body: { name: `排名${s.r}` } })).body.id as string;
+  const i1 = (await api("POST", `/api/perf/templates/${tid}/items`, { cookie: s.cm, body: { dimension: "D", name: "唯一", weight: 1 } })).body.id as string;
+  const mk = async (u: { id: string }, period: string, score: number | null) => {
+    const r = await api("POST", "/api/perf/reviews", { cookie: s.cm, body: { templateId: tid, employeeId: u.id, raterId: s.rater.id, period } });
+    if (score != null) await api("PUT", `/api/perf/reviews/${r.body.id}/scores`, { cookie: s.cm, body: { itemId: i1, score } });
+    return r.body.id as string;
+  };
+  // 2026：甲 4 分(80)、乙 5 分(100)、丙 4 分(80，和甲同分)、丁還沒評；2025：甲 3 分(60)
+  await mk(a, "2026", 4); await mk(b, "2026", 5); await mk(c, "2026", 4); await mk(d, "2026", null); await mk(a, "2025", 3);
+
+  const list = async (cookie: string) => ((await api("GET", "/api/perf/reviews", { cookie })).body as { employeeName: string; period: string; total: number | null; rank: number | null; templateName: string }[]).filter((x) => x.templateName === `排名${s.r}`);
+  const mgr = await list(s.cm);
+  // 同範本內：期間新的在前，同期間依得分高到低；沒總分的在最後
+  expect(mgr.map((x) => `${x.period}:${x.employeeName.replace(s.r, "")}`).filter((_, n) => n === 0 || n === 3 || n === 4)).toEqual(["2026:乙", "2026:丁", "2025:甲"]);
+  expect(mgr.slice(1, 3).map((x) => x.employeeName.replace(s.r, "")).sort()).toEqual(["丙", "甲"]);
+  expect(mgr.map((x) => x.rank)).toEqual([1, 2, 2, null, 1]); // 同分同名次；不同期間分開排
+  expect(mgr.map((x) => x.total)).toEqual([100, 80, 80, null, 60]);
+  // 評核人看得到排序，但沒有名次
+  const rater = await list(s.cr);
+  expect(rater.map((x) => x.total)).toEqual([100, 80, 80, null, 60]);
+  expect(rater.every((x) => x.rank === null)).toBe(true);
+
+  // 匯出總表依同樣順序，附名次
+  const csv = await (await fetch(`${APP}/api/perf/reviews/export`, { headers: { cookie: s.cm } })).text();
+  const lines = csv.split("\r\n").filter((l) => l.includes(`排名${s.r}`));
+  expect(lines.map((l) => l.split(",")[2])).toEqual(["1", "2", "2", "", "1"]);
+  expect(lines.map((l) => l.split(",")[8])).toEqual(["100", "80", "80", "", "60"]);
+  expect(lines[0]).toContain(`乙${s.r}`);
 });

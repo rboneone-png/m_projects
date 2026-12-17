@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod/v4";
 import { db } from "@/lib/db";
 import { readJson, withUser } from "@/lib/api";
-import { computeReview, isMgr, parseGrades, requirePerf, reviewScope } from "@/lib/perf";
+import { computeReview, isMgr, parseGrades, requirePerf, reviewScope, sortAndRank } from "@/lib/perf";
 
 // 評核清單：管理者看全部；其他人只有自己定稿的結果＋被指派給自己評的
 export const GET = withUser(async (user) => {
@@ -13,16 +13,16 @@ export const GET = withUser(async (user) => {
     db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }),
     db.perfItem.findMany({ where: { templateId: { in: [...new Set(list.map((r) => r.templateId))] } }, select: { id: true, templateId: true, dimension: true, weight: true } }),
   ]);
-  return NextResponse.json(
-    list.map((r) => {
+  const rows = list.map((r) => {
       const c = computeReview(items.filter((i) => i.templateId === r.templateId), Object.fromEntries(r.scores.map((s) => [s.itemId, s.score])), parseGrades(r.template.grades));
       return {
-        id: r.id, employeeName: users.find((u) => u.id === r.employeeId)?.name ?? "（已刪除的使用者）", raterName: users.find((u) => u.id === r.raterId)?.name ?? null,
+        id: r.id, templateId: r.templateId, employeeName: users.find((u) => u.id === r.employeeId)?.name ?? "（已刪除的使用者）", raterName: users.find((u) => u.id === r.raterId)?.name ?? null,
         templateName: r.template.name, level: r.level, period: r.period, status: r.status, total: c.total, grade: c.grade, progress: `${c.scoredCount}/${c.itemCount}`,
         mine: r.employeeId === user.id, assignedToMe: r.raterId === user.id,
       };
-    }),
-  );
+    });
+  // 同範本、同期間依綜合得分高到低排序；名次只給績效管理者看
+  return NextResponse.json(sortAndRank(rows, isMgr(role)));
 });
 
 const Body = z

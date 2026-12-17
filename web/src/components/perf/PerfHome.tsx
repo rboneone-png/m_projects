@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
-type Row = { id: string; employeeName: string; raterName: string | null; templateName: string; level: string; period: string; status: string; total: number | null; grade: string | null; progress: string; mine: boolean; assignedToMe: boolean };
+type Row = { id: string; rank: number | null; templateId: string; employeeName: string; raterName: string | null; templateName: string; level: string; period: string; status: string; total: number | null; grade: string | null; progress: string; mine: boolean; assignedToMe: boolean };
 type Opt = { id: string; name: string };
 const inp = "rounded border bg-white px-2 py-1.5 text-sm";
 
@@ -71,10 +71,17 @@ export default function PerfHome({ manager, templates, people }: { manager: bool
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm" aria-label="評核">
-            <thead><tr className="whitespace-nowrap text-left text-xs text-slate-500"><th className="py-1 pr-3">評核期間</th><th className="pr-3">姓名</th><th className="pr-3">職級</th><th className="pr-3">範本</th><th className="pr-3">評核主管</th><th className="pr-3">狀態</th><th className="pr-3">已評</th><th className="pr-3 text-right">綜合得分</th><th>等第</th></tr></thead>
+            <thead><tr className="whitespace-nowrap text-left text-xs text-slate-500">{manager && <th className="py-1 pr-3">名次</th>}<th className="pr-3">評核期間</th><th className="pr-3">姓名</th><th className="pr-3">職級</th><th className="pr-3">範本</th><th className="pr-3">評核主管</th><th className="pr-3">狀態</th><th className="pr-3">已評</th><th className="pr-3 text-right">綜合得分</th><th>等第</th></tr></thead>
             <tbody>
-              {shown.map((r) => (
-                <tr key={r.id} className="border-t" data-review={r.employeeName}>
+              {shown.map((r, n) => (
+                <Fragment key={r.id}>
+                {(n === 0 || shown[n - 1].templateId !== r.templateId || shown[n - 1].period !== r.period) && (
+                  <tr className="bg-slate-50 text-xs font-semibold text-slate-600" data-group={`${r.templateName} ${r.period}`}>
+                    <td colSpan={manager ? 10 : 9} className="px-1 py-1">{r.templateName}　·　{r.period}　（同範本、同期間依綜合得分排序，{shown.filter((x) => x.templateId === r.templateId && x.period === r.period).length} 人）</td>
+                  </tr>
+                )}
+                <tr className="border-t" data-review={r.employeeName}>
+                  {manager && <td className="py-1.5 pr-3 font-semibold" data-col="rank">{r.rank ?? "—"}</td>}
                   <td className="py-1.5 pr-3">{r.period}</td>
                   <td className="pr-3 font-medium"><Link href={`/perf/review/${r.id}`} className="text-blue-700 hover:underline">{r.employeeName}</Link>{r.mine && <span className="ml-1 rounded bg-blue-50 px-1 text-xs text-blue-700">我</span>}{r.assignedToMe && <span className="ml-1 rounded bg-amber-50 px-1 text-xs text-amber-700">待我評</span>}</td>
                   <td className="pr-3">{r.level || "—"}</td>
@@ -85,8 +92,9 @@ export default function PerfHome({ manager, templates, people }: { manager: bool
                   <td className="pr-3 text-right" data-col="total">{r.total ?? "—"}</td>
                   <td data-col="grade">{r.grade ?? "—"}</td>
                 </tr>
+                </Fragment>
               ))}
-              {rows && shown.length === 0 && <tr><td colSpan={9} className="py-4 text-center text-slate-400">{manager ? "還沒有評核，從上面新增一份" : "目前沒有你可以看的評核（自己的結果要等主管定稿後才會出現）"}</td></tr>}
+              {rows && shown.length === 0 && <tr><td colSpan={10} className="py-4 text-center text-slate-400">{manager ? "還沒有評核，從上面新增一份" : "目前沒有你可以看的評核（自己的結果要等主管定稿後才會出現）"}</td></tr>}
             </tbody>
           </table>
         </div>
