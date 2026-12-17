@@ -110,3 +110,19 @@ test("本機啟動：文件比較工具（.html）也有卡片與設定檔，用
   await expect(card.getByRole("link", { name: "▶ 啟動" })).toHaveAttribute("href", "mprojects-doccompare:run");
   await expect(card.getByRole("link", { name: /下載設定檔/ })).toHaveAttribute("href", "/tools/launcher/doc-compare");
 });
+
+test("本機啟動：MechSim Studio（.exe）卡片與設定檔，指令固定、工作目錄是軟體資料夾", async ({ page, context }) => {
+  const cookie = await loginCookie((await createUser({ name: "模擬軟體" })).email);
+  const res = await fetch(`${APP}/tools/launcher/mechsim`, { headers: { cookie } });
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-disposition")).toContain("mprojects-mechsim-setup.reg");
+  const txt = Buffer.from(await res.arrayBuffer()).subarray(2).toString("utf16le");
+  expect(txt).toContain("[HKEY_CURRENT_USER\\Software\\Classes\\mprojects-mechsim]");
+  expect(txt).toContain('cmd.exe /c start \\"\\" /D \\"D:\\\\MechSimStudio\\" \\"D:\\\\MechSimStudio\\\\MechSimStudio_Protected.exe\\"');
+  expect(txt).not.toContain("%1");
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/tools");
+  const card = page.locator('[data-testid="launcher"][data-launcher="mechsim"]');
+  await expect(card).toContainText("MechSim Studio");
+  await expect(card.getByRole("link", { name: "▶ 啟動" })).toHaveAttribute("href", "mprojects-mechsim:run");
+});

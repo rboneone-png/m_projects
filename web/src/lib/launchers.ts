@@ -24,6 +24,13 @@ export const LAUNCHERS: Launcher[] = [
     scheme: "mprojects-doccompare",
     path: process.env.TOOL_DOC_COMPARE_PATH || "D:\\AI_Claude\\文件比較工具.html",
   },
+  {
+    id: "mechsim",
+    name: "MechSim Studio",
+    desc: "在這台電腦上啟動 MechSim Studio 桌面軟體（MechSimStudio_Protected.exe）",
+    scheme: "mprojects-mechsim",
+    path: process.env.TOOL_MECHSIM_PATH || "D:\\MechSimStudio\\MechSimStudio_Protected.exe",
+  },
 ];
 
 export function findLauncher(id: string) {
