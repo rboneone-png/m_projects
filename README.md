@@ -176,7 +176,7 @@ web/
 ## 安全標頭
 
 - 所有回應帶 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy`、`Permissions-Policy`、`Strict-Transport-Security`（https 才生效）
-- 頁面（非 API）另帶 CSP：只准載入自己網站的資源（圖片可 https）、不准被外站嵌入、禁用 `<object>`；工具頁用 Google Fonts 所以放行該字型來源。設定在 `web/next.config.ts`
+- 頁面（非 API）另帶 CSP：只准載入自己網站的資源（圖片可 https）、不准被外站嵌入、禁用 `<object>`；工具頁用 Google Fonts 所以放行該字型來源；3D／STEP 用 WebAssembly 所以 script-src 有 `wasm-unsafe-eval`（只允許編譯 wasm，不開放一般 eval）。設定在 `web/next.config.ts`
 - 要在頁面加外部腳本／樣式來源時，記得同步改 CSP
 
 ## 績效管理
