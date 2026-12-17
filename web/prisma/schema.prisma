@@ -751,3 +751,75 @@ model Industry {
   position  Int      @default(0)
   createdAt DateTime @default(now())
 }
+
+// ---- 績效管理 ----
+// 評核範本（例如「機構設計工程師」）：一組評核項目＋等第對照
+model PerfTemplate {
+  id        String       @id @default(cuid())
+  name      String       @unique
+  // 等第對照 JSON：[{ "min": 0, "label": "U 待改善" }, …]（min 由小到大）
+  grades    String       @default("[]")
+  position  Int          @default(0)
+  createdAt DateTime     @default(now())
+  items     PerfItem[]
+  reviews   PerfReview[]
+}
+
+// 評核項目：佔比 weight 單位是「分數比例」（0.05＝5%）
+model PerfItem {
+  id         String       @id @default(cuid())
+  templateId String
+  template   PerfTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  dimension  String
+  name       String
+  weight     Float
+  criteria   String       @default("")
+  source     String       @default("")
+  rater      String       @default("")
+  std5       String       @default("")
+  std3       String       @default("")
+  std1       String       @default("")
+  position   Int          @default(0)
+  scores     PerfScore[]
+
+  @@index([templateId, position])
+}
+
+// 一份評核（某人在某期間用某範本被評）
+model PerfReview {
+  id          String       @id @default(cuid())
+  templateId  String
+  template    PerfTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  employeeId  String
+  raterId     String?
+  level       String       @default("")
+  period      String
+  comment     String       @default("")
+  // draft＝評核中；final＝定稿（員工本人看得到結果，之後不能再改分數）
+  status      String       @default("draft")
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  scores      PerfScore[]
+
+  @@unique([templateId, employeeId, period])
+  @@index([employeeId])
+  @@index([raterId])
+}
+
+model PerfScore {
+  id       String     @id @default(cuid())
+  reviewId String
+  review   PerfReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  itemId   String
+  item     PerfItem   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  score    Int
+
+  @@unique([reviewId, itemId])
+}
+
+// 績效管理權限（由全站管理者設定）：self 只看自己定稿的結果｜rater 評核被指派給自己的人｜manager 管理範本與所有評核。沒有這筆資料＝完全不能進入
+model PerfAccess {
+  userId String @id
+  role   String
+}

@@ -6,6 +6,7 @@ import NotificationBell from "@/components/NotificationBell";
 import { countUnread } from "@/lib/notificationQueries";
 import { countMyOverdue } from "@/lib/myOverdue";
 import { isAdmin } from "@/lib/admin";
+import { perfRole } from "@/lib/perf";
 import Shortcuts from "@/components/Shortcuts";
 import SidebarProjects from "@/components/SidebarProjects";
 import SidebarMech from "@/components/SidebarMech";
@@ -49,6 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <SidebarProjects />
               <SidebarMech />
               <Link href="/tools" className="whitespace-nowrap text-sm hover:underline">工具</Link>
+              {(await perfRole(user)) && <Link href="/perf" className="whitespace-nowrap text-sm hover:underline">績效管理</Link>}
               {(await isAdmin(user)) && (
                 <Link href="/admin/users" className="whitespace-nowrap text-sm hover:underline">管理</Link>
               )}
