@@ -5,7 +5,8 @@ import { MEC_SIM_ORIGIN } from "./src/lib/mecSim";
 // Next 與內建工具頁（O 型環、彈簧計算器）有行內 script／style，所以 script-src、style-src 需要 'unsafe-inline'；工具頁用 Google Fonts 字型。
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"),
+  // 'wasm-unsafe-eval'：只允許編譯 WebAssembly（彈簧計算的 3D／STEP 用 wasm），不開放一般 eval
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" + (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
