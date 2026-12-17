@@ -5,7 +5,7 @@ import { getRole } from "@/lib/permissions";
 import ActivityView from "@/components/views/ActivityView";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "專案動態 · M Projects" };
+export const metadata = { title: "專案動態 · 機構研發平台" };
 
 export default async function ActivityPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ before?: string; kind?: string; actor?: string }> }) {
   const user = await getCurrentUser();

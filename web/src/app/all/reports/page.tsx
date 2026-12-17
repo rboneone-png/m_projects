@@ -9,7 +9,7 @@ import Markdown from "@/components/Markdown";
 import LocalTime from "@/components/LocalTime";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "週報 · M Projects" };
+export const metadata = { title: "週報 · 機構研發平台" };
 
 /** 所有專案的週報：每個專案最近一份，由新到舊；要產生新的或看歷史，進該專案的週報頁 */
 export default async function AllReportsPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {

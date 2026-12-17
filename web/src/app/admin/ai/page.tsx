@@ -6,7 +6,7 @@ import AdminAi from "@/components/AdminAi";
 import AdminNav from "@/components/AdminNav";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "AI 使用管理 · M Projects" };
+export const metadata = { title: "AI 使用管理 · 機構研發平台" };
 
 export default async function AdminAiPage() {
   const user = await getCurrentUser();

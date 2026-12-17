@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "彈簧計算 · M Projects" };
+export const metadata = { title: "彈簧計算 · 機構研發平台" };
 
 // 彈簧計算器網頁版放在 public/spring（含 3D／STEP 用的檔案），這裡用 iframe 嵌入同網域頁面
 export default async function SpringToolPage() {

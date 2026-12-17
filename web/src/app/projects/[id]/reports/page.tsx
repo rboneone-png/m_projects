@@ -16,7 +16,7 @@ function scheduleText() {
 }
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "專案週報 · M Projects" };
+export const metadata = { title: "專案週報 · 機構研發平台" };
 
 export default async function ReportsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();

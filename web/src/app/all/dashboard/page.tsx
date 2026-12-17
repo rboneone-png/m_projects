@@ -5,7 +5,7 @@ import ProjectScopeSelect from "@/components/ProjectScopeSelect";
 import DashboardView from "@/components/views/DashboardView";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "儀表板 · M Projects" };
+export const metadata = { title: "儀表板 · 機構研發平台" };
 
 export default async function AllDashboardPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
   const user = await getCurrentUser();

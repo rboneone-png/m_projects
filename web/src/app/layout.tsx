@@ -13,7 +13,7 @@ import SidebarMech from "@/components/SidebarMech";
 import ThemeToggle from "@/components/ThemeToggle";
 import "./globals.css";
 
-export const metadata: Metadata = { title: "M Projects", description: "專案管理 + AI Agent" };
+export const metadata: Metadata = { title: "機構研發平台", description: "專案管理 + AI Agent" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -29,11 +29,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {user ? (
             <>
               {/* 電腦寬度：標題不可點，首頁入口改成下方「我的專案」項目；手機沒空間放，標題維持連結 */}
-              <span className="hidden shrink-0 font-semibold md:inline">M Projects</span>
-              <Link href="/" className="shrink-0 font-semibold md:hidden">M Projects</Link>
+              <span className="hidden shrink-0 font-semibold md:inline">機構研發平台</span>
+              <Link href="/" className="shrink-0 text-xs font-semibold sm:text-base md:hidden">機構研發平台</Link>
             </>
           ) : (
-            <Link href="/" className="shrink-0 font-semibold">M Projects</Link>
+            <Link href="/" className="shrink-0 font-semibold">機構研發平台</Link>
           )}
           {/* 手機寬度間距縮小，連結多了也不會撐出橫向捲動 */}
           <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1 md:flex-col md:items-stretch md:gap-3">

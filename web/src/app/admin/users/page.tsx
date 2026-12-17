@@ -7,7 +7,7 @@ import AdminNav from "@/components/AdminNav";
 import AdminUsers from "@/components/AdminUsers";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "使用者與邀請 · M Projects" };
+export const metadata = { title: "使用者與邀請 · 機構研發平台" };
 
 export default async function AdminUsersPage() {
   const user = await getCurrentUser();

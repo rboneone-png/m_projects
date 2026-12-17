@@ -5,7 +5,7 @@ import { isAdmin } from "@/lib/admin";
 import IndustrySettings from "@/components/IndustrySettings";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "設定 · M Projects" };
+export const metadata = { title: "設定 · 機構研發平台" };
 
 export default async function AllSettingsPage() {
   const user = await getCurrentUser();

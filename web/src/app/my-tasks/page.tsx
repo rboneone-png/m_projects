@@ -6,7 +6,7 @@ import { addDays, toDateOnly, todayIn } from "@/lib/dates";
 import { reminderTimeZone } from "@/lib/reminders";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "我的任務 · M Projects" };
+export const metadata = { title: "我的任務 · 機構研發平台" };
 
 const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中" };
 const PRIORITY: Record<string, string> = { high: "高", medium: "中", low: "低" };

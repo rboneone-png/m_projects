@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "O型環設計 · M Projects" };
+export const metadata = { title: "O型環設計 · 機構研發平台" };
 
 export default async function OringToolPage() {
   if (!(await getCurrentUser())) redirect("/login?next=/tools/oring");

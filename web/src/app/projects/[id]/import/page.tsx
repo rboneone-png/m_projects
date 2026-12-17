@@ -5,7 +5,7 @@ import { canEdit, getRole } from "@/lib/permissions";
 import ImportTasks from "@/components/ImportTasks";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "匯入任務 · M Projects" };
+export const metadata = { title: "匯入任務 · 機構研發平台" };
 
 export default async function ImportPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();

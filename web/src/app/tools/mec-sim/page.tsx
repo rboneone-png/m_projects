@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { MEC_SIM_URL } from "@/lib/mecSim";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "應力應變模擬 · M Projects" };
+export const metadata = { title: "應力應變模擬 · 機構研發平台" };
 
 // MecSim 是獨立部署在 GitHub Pages 的網頁（計算全在瀏覽器執行，不經過本平台伺服器），這裡用 iframe 嵌入
 export default async function MecSimToolPage() {

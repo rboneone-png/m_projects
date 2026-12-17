@@ -5,7 +5,7 @@ import ProjectScopeSelect from "@/components/ProjectScopeSelect";
 import ActivityView from "@/components/views/ActivityView";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "動態 · M Projects" };
+export const metadata = { title: "動態 · 機構研發平台" };
 
 export default async function AllActivityPage({ searchParams }: { searchParams: Promise<{ before?: string; kind?: string; actor?: string; project?: string }> }) {
   const user = await getCurrentUser();
