@@ -56,7 +56,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
               <a href={`${l.scheme}:run`} className="rounded bg-slate-900 px-3 py-1.5 text-white">▶ 啟動</a>
               <a href={`/tools/launcher/${l.id}`} className="text-blue-600 hover:underline">第一次使用：下載設定檔（.reg）</a>
             </div>
-            <p className="mt-2 text-xs text-slate-500">在要執行的那台 Windows 電腦上，先下載並雙擊設定檔、按「是」（只寫入目前使用者，一次就好）。之後按「啟動」就會執行 <code className="break-all">{l.path}</code>。</p>
+            <p className="mt-2 text-xs text-slate-500">在要執行的那台 Windows 電腦上，先下載並雙擊設定檔、按「是」（只寫入目前使用者，一次就好）。之後按「啟動」就會啟動（.bat 直接執行、.html 用預設瀏覽器開啟）<code className="break-all">{l.path}</code>。</p>
           </li>
         ))}
       </ul>

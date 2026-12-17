@@ -7,7 +7,7 @@
 export type Launcher = { id: string; name: string; desc: string; scheme: string; path: string };
 
 // 路徑只允許一般的 Windows 路徑字元；不准有引號、% 、& 等會讓 cmd 解讀成別的指令的字元
-const SAFE_PATH = /^[A-Za-z]:\\[^"%&|<>^\r\n]+\.(bat|cmd|exe)$/i;
+const SAFE_PATH = /^[A-Za-z]:\\[^"%&|<>^\r\n]+\.(bat|cmd|exe|html?)$/i;
 
 export const LAUNCHERS: Launcher[] = [
   {
@@ -16,6 +16,13 @@ export const LAUNCHERS: Launcher[] = [
     desc: "在這台電腦上啟動「產品3D繪圖網頁」（執行 產品3D繪圖啟動.bat）",
     scheme: "mprojects-3d",
     path: process.env.TOOL_3D_PATH || "D:\\AI_Claude\\產品3D繪圖網頁\\產品3D繪圖啟動.bat",
+  },
+  {
+    id: "doc-compare",
+    name: "文件比較工具",
+    desc: "在這台電腦上用預設瀏覽器開啟「文件比較工具.html」",
+    scheme: "mprojects-doccompare",
+    path: process.env.TOOL_DOC_COMPARE_PATH || "D:\\AI_Claude\\文件比較工具.html",
   },
 ];
 
