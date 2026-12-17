@@ -50,3 +50,31 @@ test("彈簧計算：工具頁有入口；要登入；內嵌計算器與 3D／wa
   await expect(page).toHaveURL(/\/tools\/spring$/);
   await expect(page.frameLocator('iframe[title="彈簧計算器"]').locator("body")).toContainText("彈簧", { timeout: 15000 });
 });
+
+test("本機啟動：工具頁有「產品3D繪圖」卡片與啟動連結；設定檔 .reg 要登入、內容是固定指令", async ({ page, context }) => {
+  const u = await createUser({ name: "啟動者" });
+  const cookie = await loginCookie(u.email);
+  expect((await fetch(`${APP}/tools/launcher/3d`, { redirect: "manual" })).status).toBe(307); // 沒登入：導向登入頁
+  expect((await fetch(`${APP}/tools/launcher/不存在`, { headers: { cookie } })).status).toBe(404);
+
+  const res = await fetch(`${APP}/tools/launcher/3d`, { headers: { cookie } });
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-disposition")).toContain("mprojects-3d-setup.reg");
+  const buf = Buffer.from(await res.arrayBuffer());
+  expect([buf[0], buf[1]]).toEqual([0xff, 0xfe]); // UTF-16 LE BOM
+  const txt = buf.subarray(2).toString("utf16le");
+  expect(txt).toContain("Windows Registry Editor Version 5.00");
+  expect(txt).toContain("[HKEY_CURRENT_USER\\Software\\Classes\\mprojects-3d]"); // 只寫目前使用者
+  expect(txt).toContain('"URL Protocol"=""');
+  expect(txt).toContain('cmd.exe /c start \\"\\" /D \\"D:\\\\AI_Claude\\\\產品3D繪圖網頁\\" \\"D:\\\\AI_Claude\\\\產品3D繪圖網頁\\\\產品3D繪圖啟動.bat\\"');
+  expect(txt).not.toContain("%1"); // 不把網址參數帶進指令
+
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/tools");
+  const card = page.getByTestId("launcher");
+  await expect(card).toContainText("產品3D繪圖");
+  await expect(card.getByRole("link", { name: "▶ 啟動" })).toHaveAttribute("href", "mprojects-3d:run");
+  await expect(card.getByRole("link", { name: /下載設定檔/ })).toHaveAttribute("href", "/tools/launcher/3d");
+  await page.goto("/tools?q=彈簧");
+  await expect(page.getByTestId("launcher")).toHaveCount(0);
+});

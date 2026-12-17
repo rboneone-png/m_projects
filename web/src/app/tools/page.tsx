@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { LAUNCHERS } from "@/lib/launchers";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "工具 · M Projects" };
@@ -23,6 +24,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
   if (!(await getCurrentUser())) redirect("/login?next=/tools");
   const q = ((await searchParams).q ?? "").trim().toLowerCase();
   const tools = TOOLS.filter((t) => !q || `${t.name} ${t.desc}`.toLowerCase().includes(q));
+  const launchers = LAUNCHERS.filter((l) => !q || `${l.name} ${l.desc}`.toLowerCase().includes(q));
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">工具</h1>
@@ -30,7 +32,7 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
         <input name="q" type="search" aria-label="搜尋工具" defaultValue={q} placeholder="搜尋工具" className="min-w-0 flex-1 rounded border bg-white px-2 py-1.5 sm:max-w-xs" />
         <button className="rounded border bg-white px-3 py-1.5">搜尋</button>
       </form>
-      {tools.length === 0 && <p className="text-sm text-slate-500" data-testid="no-tools">沒有符合的工具</p>}
+      {tools.length + launchers.length === 0 && <p className="text-sm text-slate-500" data-testid="no-tools">沒有符合的工具</p>}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {tools.map((t) => (
           <li key={t.href}>
@@ -38,6 +40,18 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
               <div className="font-semibold">{t.name}</div>
               <div className="mt-1 text-sm text-slate-600">{t.desc}</div>
             </Link>
+          </li>
+        ))}
+        {launchers.map((l) => (
+          <li key={l.id} className="rounded border bg-white p-4" data-testid="launcher" data-launcher={l.id}>
+            <div className="font-semibold">{l.name} <span className="rounded bg-amber-50 px-1.5 text-xs font-normal text-amber-700">本機程式</span></div>
+            <div className="mt-1 text-sm text-slate-600">{l.desc}</div>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+              {/* 自訂網址協定：Windows 會交給使用者電腦上註冊的程式；第一次瀏覽器會問「要開啟嗎」，可勾選「一律允許」 */}
+              <a href={`${l.scheme}:run`} className="rounded bg-slate-900 px-3 py-1.5 text-white">▶ 啟動</a>
+              <a href={`/tools/launcher/${l.id}`} className="text-blue-600 hover:underline">第一次使用：下載設定檔（.reg）</a>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">在要執行的那台 Windows 電腦上，先下載並雙擊設定檔、按「是」（只寫入目前使用者，一次就好）。之後按「啟動」就會執行 <code className="break-all">{l.path}</code>。</p>
           </li>
         ))}
       </ul>
