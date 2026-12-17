@@ -71,7 +71,7 @@ test("本機啟動：工具頁有「產品3D繪圖」卡片與啟動連結；設
 
   await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
   await page.goto("/tools");
-  const card = page.getByTestId("launcher");
+  const card = page.locator('[data-testid="launcher"][data-launcher="3d"]');
   await expect(card).toContainText("產品3D繪圖");
   await expect(card.getByRole("link", { name: "▶ 啟動" })).toHaveAttribute("href", "mprojects-3d:run");
   await expect(card.getByRole("link", { name: /下載設定檔/ })).toHaveAttribute("href", "/tools/launcher/3d");
@@ -92,4 +92,21 @@ test("應力應變模擬：工具頁有入口；要登入；用 iframe 嵌入外
   await expect(page).toHaveURL(/\/tools\/mec-sim$/);
   await expect(page.locator('iframe[title="應力應變模擬"]')).toHaveAttribute("src", "https://rboneone-png.github.io/Mec_simulation/");
   await expect(page.getByRole("link", { name: /在新分頁開啟/ })).toHaveAttribute("href", "https://rboneone-png.github.io/Mec_simulation/");
+});
+
+test("本機啟動：文件比較工具（.html）也有卡片與設定檔，用預設瀏覽器開啟", async ({ page, context }) => {
+  const cookie = await loginCookie((await createUser({ name: "比較人" })).email);
+  const res = await fetch(`${APP}/tools/launcher/doc-compare`, { headers: { cookie } });
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-disposition")).toContain("mprojects-doccompare-setup.reg");
+  const txt = Buffer.from(await res.arrayBuffer()).subarray(2).toString("utf16le");
+  expect(txt).toContain("[HKEY_CURRENT_USER\\Software\\Classes\\mprojects-doccompare]");
+  expect(txt).toContain('cmd.exe /c start \\"\\" /D \\"D:\\\\AI_Claude\\" \\"D:\\\\AI_Claude\\\\文件比較工具.html\\"');
+  expect(txt).not.toContain("%1");
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/tools");
+  const card = page.locator('[data-testid="launcher"][data-launcher="doc-compare"]');
+  await expect(card).toContainText("文件比較工具");
+  await expect(card.getByRole("link", { name: "▶ 啟動" })).toHaveAttribute("href", "mprojects-doccompare:run");
+  await expect(card.getByRole("link", { name: /下載設定檔/ })).toHaveAttribute("href", "/tools/launcher/doc-compare");
 });
