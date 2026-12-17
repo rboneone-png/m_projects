@@ -157,3 +157,21 @@ export function reviewCsv(d: ReviewDetail) {
   const dims = [[], ["構面彙總", "佔比(%)", "得分(%)", "達成率(%)"], ...c.dims.map((x) => [x.name, pct(x.weight), Math.round(x.score * 100 * 100) / 100, x.rate == null ? "" : Math.round(x.rate * 1000) / 10])];
   return toCsv([...head, ...rows, ...dims, [], ["主管評語", d.comment]]);
 }
+
+/**
+ * 排序與名次：同範本、同評核期間的人放在一起，綜合得分高的在前（沒有總分的排最後，依姓名）；
+ * 名次＝得分比你高的人數＋1（同分同名次，例如 1、2、2、4）。withRank＝false 時不給名次（只有績效管理者看得到名次，避免洩漏別人的成績）
+ */
+export function sortAndRank<T extends { templateName: string; period: string; total: number | null; employeeName: string }>(rows: T[], withRank: boolean): (T & { rank: number | null })[] {
+  const sorted = [...rows].sort(
+    (a, b) =>
+      a.templateName.localeCompare(b.templateName, "zh-Hant") ||
+      b.period.localeCompare(a.period, "zh-Hant") ||
+      (b.total ?? -1) - (a.total ?? -1) ||
+      a.employeeName.localeCompare(b.employeeName, "zh-Hant"),
+  );
+  return sorted.map((r) => ({
+    ...r,
+    rank: withRank && r.total != null ? 1 + sorted.filter((x) => x.templateName === r.templateName && x.period === r.period && x.total != null && x.total > r.total!).length : null,
+  }));
+}
