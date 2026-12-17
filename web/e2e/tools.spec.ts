@@ -78,3 +78,18 @@ test("本機啟動：工具頁有「產品3D繪圖」卡片與啟動連結；設
   await page.goto("/tools?q=彈簧");
   await expect(page.getByTestId("launcher")).toHaveCount(0);
 });
+
+test("應力應變模擬：工具頁有入口；要登入；用 iframe 嵌入外部網頁，CSP 允許該來源", async ({ page, context }) => {
+  expect((await fetch(`${APP}/tools/mec-sim`, { redirect: "manual" })).headers.get("location")).toContain("/login");
+  const cookie = await loginCookie((await createUser({ name: "模擬人" })).email);
+  const res = await fetch(`${APP}/tools/mec-sim`, { headers: { cookie } });
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-security-policy")).toContain("frame-src 'self' https://rboneone-png.github.io");
+
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/tools");
+  await page.getByRole("link", { name: /應力應變模擬/ }).click();
+  await expect(page).toHaveURL(/\/tools\/mec-sim$/);
+  await expect(page.locator('iframe[title="應力應變模擬"]')).toHaveAttribute("src", "https://rboneone-png.github.io/Mec_simulation/");
+  await expect(page.getByRole("link", { name: /在新分頁開啟/ })).toHaveAttribute("href", "https://rboneone-png.github.io/Mec_simulation/");
+});

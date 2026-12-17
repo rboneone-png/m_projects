@@ -18,6 +18,11 @@ const TOOLS = [
     name: "彈簧計算",
     desc: "壓縮／扭力／拉伸彈簧計算、強度與疲勞壽命、鬆弛估算、工程圖、3D 模型與 STEP 匯出",
   },
+  {
+    href: "/tools/mec-sim",
+    name: "應力應變模擬",
+    desc: "匯入 STEP 組合件，做 3D 有限元素分析：線性／彈塑性、接觸、插入／拔出力、熱流與熱應力、PDF 報告",
+  },
 ];
 
 export default async function ToolsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {

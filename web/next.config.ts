@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { MEC_SIM_ORIGIN } from "./src/lib/mecSim";
 
 // 頁面的內容安全政策（CSP）：只准載入自己網站的資源；不准被別的網站嵌入；不准 <object>／改 base。
 // Next 與內建工具頁（O 型環、彈簧計算器）有行內 script／style，所以 script-src、style-src 需要 'unsafe-inline'；工具頁用 Google Fonts 字型。
@@ -9,7 +10,7 @@ const CSP = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self'",
-  "frame-src 'self'",
+  `frame-src 'self' ${MEC_SIM_ORIGIN}`, // 工具頁嵌入的外部網頁（應力應變模擬）
   "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",
