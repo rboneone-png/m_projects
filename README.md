@@ -179,6 +179,12 @@ web/
 - 頁面（非 API）另帶 CSP：只准載入自己網站的資源（圖片可 https）、不准被外站嵌入、禁用 `<object>`；工具頁用 Google Fonts 所以放行該字型來源。設定在 `web/next.config.ts`
 - 要在頁面加外部腳本／樣式來源時，記得同步改 CSP
 
+## 工具：應力應變模擬（MecSim）
+
+- 「工具」頁的「應力應變模擬」用 iframe 嵌入 GitHub Pages 上的獨立網頁（`https://rboneone-png.github.io/Mec_simulation/`，原始碼在 `rboneone-png/Mec_simulation`）：STEP 匯入、3D 有限元素（線性／彈塑性、接觸）、插入／拔出力、熱流與熱應力、PDF 報告。計算全在使用者瀏覽器內，不經過本平台伺服器
+- 網址可用環境變數 `MEC_SIM_URL` 改（需 https）；CSP 的 `frame-src` 會自動放行該網址的來源。該工具更新並重新部署到 Pages 後，這裡立刻是最新版，不用重新部署本平台
+- 需要能連到網際網路；若要完全離線／內網使用，要改成把它的建置結果放進本平台（像彈簧計算那樣）
+
 ## 工具：本機啟動（產品3D繪圖）
 
 - 「工具」頁有「產品3D繪圖」卡片（標示「本機程式」）：按「▶ 啟動」就在**你自己的 Windows 電腦**執行 `D:\AI_Claude\產品3D繪圖網頁\產品3D繪圖啟動.bat`
