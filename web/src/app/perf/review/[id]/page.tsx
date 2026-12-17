@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import PerfReviewView from "@/components/perf/PerfReviewView";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "績效評核 · M Projects" };
+export const metadata = { title: "績效評核 · 機構研發平台" };
 
 export default async function PerfReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();

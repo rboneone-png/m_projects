@@ -5,7 +5,7 @@ import { getRole } from "@/lib/permissions";
 import ProjectSettings from "@/components/ProjectSettings";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "專案設定 · M Projects" };
+export const metadata = { title: "專案設定 · 機構研發平台" };
 
 export default async function ProjectSettingsPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();

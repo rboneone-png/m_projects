@@ -5,7 +5,7 @@ import ProjectScopeSelect from "@/components/ProjectScopeSelect";
 import CalendarView from "@/components/views/CalendarView";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "行事曆 · M Projects" };
+export const metadata = { title: "行事曆 · 機構研發平台" };
 
 export default async function AllCalendarPage({ searchParams }: { searchParams: Promise<{ m?: string; mine?: string; hideDone?: string; project?: string }> }) {
   const user = await getCurrentUser();

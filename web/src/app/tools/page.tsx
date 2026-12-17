@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { LAUNCHERS } from "@/lib/launchers";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "工具 · M Projects" };
+export const metadata = { title: "工具 · 機構研發平台" };
 
 /** 工程工具：平台成員（已登入）都可以使用 */
 const TOOLS = [

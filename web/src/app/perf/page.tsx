@@ -6,7 +6,7 @@ import PerfNav from "@/components/perf/PerfNav";
 import PerfHome from "@/components/perf/PerfHome";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "績效管理 · M Projects" };
+export const metadata = { title: "績效管理 · 機構研發平台" };
 
 export default async function PerfPage() {
   const user = await getCurrentUser();

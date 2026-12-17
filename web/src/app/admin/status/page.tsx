@@ -6,7 +6,7 @@ import AdminNav from "@/components/AdminNav";
 import AdminStatus from "@/components/AdminStatus";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "系統狀態 · M Projects" };
+export const metadata = { title: "系統狀態 · 機構研發平台" };
 
 export default async function AdminStatusPage() {
   const user = await getCurrentUser();

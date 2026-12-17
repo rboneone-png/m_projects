@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import ImportTasks from "@/components/ImportTasks";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "匯入任務 · M Projects" };
+export const metadata = { title: "匯入任務 · 機構研發平台" };
 
 /** 匯入 CSV：先選要匯入哪個專案（只列自己能編輯的），再進入原本的匯入流程 */
 export default async function AllImportPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {

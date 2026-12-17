@@ -4,7 +4,7 @@ import { rfqOptions } from "@/lib/rfq";
 import RfqApp from "@/components/RfqApp";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "RFQ評估 · M Projects" };
+export const metadata = { title: "RFQ評估 · 機構研發平台" };
 
 export default async function RfqPage() {
   const user = await getCurrentUser();

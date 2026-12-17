@@ -5,7 +5,7 @@ import { getRole } from "@/lib/permissions";
 import DashboardView from "@/components/views/DashboardView";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "專案儀表板 · M Projects" };
+export const metadata = { title: "專案儀表板 · 機構研發平台" };
 
 export default async function DashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();

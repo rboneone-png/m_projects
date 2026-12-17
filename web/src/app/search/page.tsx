@@ -5,7 +5,7 @@ import { MAX_QUERY, SEARCH_LIMIT, searchTasks } from "@/lib/search";
 import { highlightParts } from "@/lib/snippet";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "搜尋 · M Projects" };
+export const metadata = { title: "搜尋 · 機構研發平台" };
 
 const STATUS: Record<string, string> = { todo: "待辦", in_progress: "進行中", done: "完成" };
 
