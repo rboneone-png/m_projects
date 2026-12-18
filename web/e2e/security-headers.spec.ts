@@ -52,3 +52,12 @@ test("CSP 允許編譯 WebAssembly（彈簧計算 3D 模型用），但不開放
   expect(r.wasm).toBe("ok");
   expect(r.eval).toBe("blocked");
 });
+
+test("/spring 頁面的 CSP 允許 unsafe-eval（3D 函式庫需要），其他頁面不允許", async () => {
+  const sp = await fetch(`${APP}/spring/index.html`, { headers: { cookie: await adminCookie() } });
+  expect(sp.headers.get("content-security-policy")).toContain("'unsafe-eval'");
+  const other = await fetch(`${APP}/login`);
+  expect(other.headers.get("content-security-policy")).not.toContain("'unsafe-eval'");
+  const tool = await fetch(`${APP}/tools/spring`, { redirect: "manual" });
+  expect(tool.headers.get("content-security-policy") ?? "").not.toContain("'unsafe-eval'");
+});
