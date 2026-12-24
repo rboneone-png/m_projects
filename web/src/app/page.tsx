@@ -8,6 +8,7 @@ import { reminderTimeZone } from "@/lib/reminders";
 import NewProjectForm from "@/components/NewProjectForm";
 import LocalTime from "@/components/LocalTime";
 import StarButton from "@/components/StarButton";
+import IndustryGroup from "@/components/IndustryGroup";
 import ProjectFilter from "@/components/ProjectFilter";
 import { colorHex } from "@/lib/projectColors";
 
@@ -150,13 +151,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       {/* 依產業分組，每組預設收合；組內維持原本排序（星號優先） */}
       <div className="space-y-2">
         {groups.map((g) => (
-          <details key={g.key} className="group rounded-lg border bg-slate-50/50" data-testid="industry-group" data-industry={g.label}>
-            <summary className="flex cursor-pointer select-none items-center justify-between px-3 py-2 font-semibold">
-              <span>🏭 {g.label}</span>
-              <span className="rounded bg-slate-200 px-2 text-xs font-normal text-slate-600">{g.items.length} 個專案</span>
-            </summary>
-            <ul className="space-y-2 p-2 pt-0">{g.items.map(renderCard)}</ul>
-          </details>
+          <IndustryGroup key={g.key} groupKey={g.key} label={g.label} count={g.items.length}>{g.items.map(renderCard)}</IndustryGroup>
         ))}
       </div>
       {archivedMemberships.length > 0 && (

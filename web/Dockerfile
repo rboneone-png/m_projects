@@ -30,7 +30,9 @@ RUN DATABASE_URL="file:/tmp/build.db" npx prisma generate && DATABASE_URL="file:
 
 # ---- 執行 ----
 FROM base AS runner
-ENV NODE_ENV=production \
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \

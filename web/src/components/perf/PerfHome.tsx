@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
+import PerfTrend from "./PerfTrend";
 
 type Row = { id: string; rank: number | null; templateId: string; employeeName: string; raterName: string | null; templateName: string; level: string; period: string; status: string; total: number | null; grade: string | null; progress: string; mine: boolean; assignedToMe: boolean };
 type Opt = { id: string; name: string };
@@ -99,6 +100,7 @@ export default function PerfHome({ manager, templates, people }: { manager: bool
           </table>
         </div>
       </section>
+      <PerfTrend rows={rows ?? []} />
     </div>
   );
 }

@@ -49,7 +49,7 @@ export function launcherReg(l: Launcher): Buffer {
     "Windows Registry Editor Version 5.00",
     "",
     `[${key}]`,
-    `@="URL:${regStr(`M Projects ${l.name}`)}"`,
+    `@="URL:${regStr(`機構研發平台 ${l.name}`)}"`,
     `"URL Protocol"=""`,
     "",
     `[${key}\\shell\\open\\command]`,

@@ -104,7 +104,7 @@ test("註冊 → 信中連結設定密碼 → 登入 → 忘記密碼", async ({
   await page.click("button:has-text('寄出驗證信')");
   await expect(page.getByText("請到信箱收信")).toBeVisible();
 
-  const token = tokenOf(await waitForMail(email, "完成註冊 M Projects", t0));
+  const token = tokenOf(await waitForMail(email, "完成註冊 機構研發平台", t0));
   await page.goto(`/set-password?token=${token}`);
   await page.fill("input[name=password]", "uipassword1");
   await page.fill("input[name=confirm]", "uipassword2");

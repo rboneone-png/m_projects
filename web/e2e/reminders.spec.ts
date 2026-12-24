@@ -99,7 +99,7 @@ test.describe("截止日提醒（排程端點）", () => {
     const t0 = Date.now();
     await s.task("要寄信的任務", 1);
     await run(`Bearer ${SECRET}`);
-    const m = await waitForMail(s.bob.email, `[M Projects] 你負責的任務「要寄信的任務」明天（${addDays(today(), 1)}）到期`, t0);
+    const m = await waitForMail(s.bob.email, `[機構研發平台] 你負責的任務「要寄信的任務」明天（${addDays(today(), 1)}）到期`, t0);
     expect(m.text).toContain("/tasks/");
     await run(`Bearer ${SECRET}`);
     await sleep(300);

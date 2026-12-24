@@ -37,3 +37,23 @@ test("首頁專案依產業分組：預設收合、可展開收合、顯示數�
   await openGroups(page);
   await expect(page.locator('[data-testid="project-card"]:visible')).toHaveCount(6);
 });
+
+test("首頁產業群組的展開狀態會記住（重新整理後維持）", async ({ page, context }) => {
+  const r = Math.random().toString(36).slice(2, 7);
+  const [i1, i2] = [`記一${r}`, `記二${r}`];
+  const u = await createUser({ name: `記住${r}` });
+  await db.industry.createMany({ data: [{ name: i1, position: 910 }, { name: i2, position: 911 }] });
+  await Promise.all([i1, i2].map((i, n) => db.project.create({ data: { name: `P${n}${r}`, industry: i, members: { create: { userId: u.id, role: "owner" } } } })));
+  await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
+  await page.goto("/");
+  const g1 = page.getByTestId("industry-group").filter({ hasText: i1 });
+  const g2 = page.getByTestId("industry-group").filter({ hasText: i2 });
+  await g1.locator("summary").click();
+  await expect(g1).toHaveAttribute("open", "");
+  await page.reload();
+  await expect(g1).toHaveAttribute("open", "");
+  await expect(g2).not.toHaveAttribute("open", "");
+  await g1.locator("summary").click(); // 再收合 → 也要記住
+  await page.reload();
+  await expect(g1).not.toHaveAttribute("open", "");
+});

@@ -17,8 +17,8 @@ test.describe("註冊（Email 驗證）", () => {
     expect(r2.status).toBe(r1.status);
     expect(r2.body).toEqual(r1.body);
 
-    const m1 = await waitForMail(fresh, "完成註冊 M Projects", t0);
-    await waitForMail(existing.email, "你已經有 M Projects 帳號", t0);
+    const m1 = await waitForMail(fresh, "完成註冊 機構研發平台", t0);
+    await waitForMail(existing.email, "你已經有 機構研發平台 帳號", t0);
     expect(linkOf(m1)).toMatch(/^http:\/\/localhost:3123\/set-password\?token=/); // 使用 APP_URL
     expect((await login(fresh, "zoepassword1")).status).toBe(401);
   });
@@ -27,7 +27,7 @@ test.describe("註冊（Email 驗證）", () => {
     const email = uniqueEmail("zoe");
     const t0 = Date.now();
     await api("POST", "/api/auth/register", { body: { name: "Zoe", email } });
-    const token = tokenOf(await waitForMail(email, "完成註冊 M Projects", t0));
+    const token = tokenOf(await waitForMail(email, "完成註冊 機構研發平台", t0));
 
     expect(await page("/set-password?token=bad")).toContain("連結無效");
     const html = await page(`/set-password?token=${token}`);
@@ -48,11 +48,11 @@ test.describe("註冊（Email 驗證）", () => {
     const email = uniqueEmail("kim");
     let t0 = Date.now();
     await api("POST", "/api/auth/register", { body: { name: "Kim", email } });
-    const t1 = tokenOf(await waitForMail(email, "完成註冊 M Projects", t0));
+    const t1 = tokenOf(await waitForMail(email, "完成註冊 機構研發平台", t0));
     await sleep(5);
     t0 = Date.now();
     await api("POST", "/api/auth/register", { body: { name: "Kim", email } });
-    const t2 = tokenOf(await waitForMail(email, "完成註冊 M Projects", t0));
+    const t2 = tokenOf(await waitForMail(email, "完成註冊 機構研發平台", t0));
     expect((await complete(t1, "kimpassword1")).status).toBe(400);
     expect((await complete(t2, "kimpassword1")).status).toBe(200);
   });
@@ -74,7 +74,7 @@ test.describe("忘記密碼", () => {
     const b = await api("POST", "/api/auth/forgot", { body: { email: ghost } });
     expect(a.status).toBe(200);
     expect(b.body).toEqual(a.body);
-    await waitForMail(u.email, "重設 M Projects 密碼", t0);
+    await waitForMail(u.email, "重設 機構研發平台 密碼", t0);
     await sleep(300);
     expect(mailsTo(ghost)).toHaveLength(0);
   });
@@ -87,7 +87,7 @@ test.describe("忘記密碼", () => {
 
     const t0 = Date.now();
     await api("POST", "/api/auth/forgot", { body: { email: u.email } });
-    const token = tokenOf(await waitForMail(u.email, "重設 M Projects 密碼", t0));
+    const token = tokenOf(await waitForMail(u.email, "重設 機構研發平台 密碼", t0));
     const r = await complete(token, "newpassword9");
     expect(r.status).toBe(200);
     expect(r.cookie).toBeTruthy();
@@ -102,7 +102,7 @@ test.describe("忘記密碼", () => {
     const u = await createUser();
     const t0 = Date.now();
     await api("POST", "/api/auth/forgot", { body: { email: u.email } });
-    const token = tokenOf(await waitForMail(u.email, "重設 M Projects 密碼", t0));
+    const token = tokenOf(await waitForMail(u.email, "重設 機構研發平台 密碼", t0));
     const stored = await db.emailToken.findMany({ where: { email: u.email } });
     expect(stored.every((t) => t.tokenHash !== token && t.tokenHash.length === 64)).toBe(true);
 
@@ -117,7 +117,7 @@ test.describe("忘記密碼", () => {
       body: { email: u.email },
       headers: { "x-forwarded-host": "evil.example" },
     });
-    const m = await waitForMail(u.email, "重設 M Projects 密碼", t0);
+    const m = await waitForMail(u.email, "重設 機構研發平台 密碼", t0);
     expect(linkOf(m)).toMatch(/^http:\/\/localhost:3123\//);
   });
 });

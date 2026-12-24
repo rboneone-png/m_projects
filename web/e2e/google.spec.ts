@@ -209,7 +209,7 @@ test.describe("連結 Google", () => {
     const t0 = Date.now();
     const r = await googleFlow(g, { mode: "link", session });
     expect(r.location.pathname + r.location.search).toBe("/settings?google=linked");
-    await waitForMail(u.email, "你的 M Projects 帳號已連結 Google", t0);
+    await waitForMail(u.email, "你的 機構研發平台 帳號已連結 Google", t0);
 
     const viaGoogle = await googleFlow(g);
     expect((await me(viaGoogle.session!)).id).toBe(u.id);
@@ -251,7 +251,7 @@ test.describe("只用 Google 登入的帳號", () => {
     // 用忘記密碼設定密碼
     const t0 = Date.now();
     await api("POST", "/api/auth/forgot", { body: { email: g.email } });
-    const token = tokenOf(await waitForMail(g.email, "重設 M Projects 密碼", t0));
+    const token = tokenOf(await waitForMail(g.email, "重設 機構研發平台 密碼", t0));
     expect((await api("POST", "/api/auth/complete", { body: { token, password: "mypassword1" } })).status).toBe(200);
     const pwSession = await loginCookie(g.email, "mypassword1");
 

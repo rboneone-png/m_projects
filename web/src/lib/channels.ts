@@ -66,7 +66,7 @@ const withLink = (p: Payload) => {
   } catch {
     // 沒設定 APP_URL 時只送站內路徑
   }
-  return { text: `[M Projects] ${p.message}`, link };
+  return { text: `[機構研發平台] ${p.message}`, link };
 };
 
 function buildRequest(c: { kind: string; url: string; token: string | null; target: string | null }, p: Payload) {
@@ -152,7 +152,7 @@ export async function deleteChannel(userId: string, id: string) {
 /** 傳測試訊息。成功會一併重新啟用被自動停用的管道。 */
 export async function testChannel(userId: string, id: string) {
   const c = await own(userId, id);
-  const error = await sendToChannel(c, { type: "test", message: "這是一則測試通知，收到代表設定成功 🎉", link: "/notifications", actor: "M Projects", at: new Date().toISOString() });
+  const error = await sendToChannel(c, { type: "test", message: "這是一則測試通知，收到代表設定成功 🎉", link: "/notifications", actor: "機構研發平台", at: new Date().toISOString() });
   await record(c.id, error);
   if (!error && !c.enabled) await db.notifyChannel.update({ where: { id }, data: { enabled: true } });
   return { ok: !error, error };

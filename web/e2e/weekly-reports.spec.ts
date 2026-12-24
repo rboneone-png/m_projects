@@ -55,7 +55,7 @@ test.describe("每週自動週報", () => {
         link: `/projects/${s.P}/reports#${reports[0].id}`,
       });
     }
-    const m = await waitForMail(s.viewer.email, "[M Projects] 專案「自動週報專案」的本週週報已產生", t0);
+    const m = await waitForMail(s.viewer.email, "[機構研發平台] 專案「自動週報專案」的本週週報已產生", t0);
     expect(m.text).toContain(`/projects/${s.P}/reports#${reports[0].id}`);
 
     await runCron();
