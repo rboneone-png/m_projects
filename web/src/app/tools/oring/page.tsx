@@ -21,7 +21,7 @@ export default async function OringToolPage() {
         title="O型環設計"
         className="h-[calc(100vh-9rem)] min-h-[600px] w-full rounded border bg-white"
       />
-      <p className="text-xs text-slate-500">設計存檔存在各自瀏覽器中，不會分享給其他成員；需要分享時請下載 PDF 報告。</p>
+      <p className="text-xs text-slate-500">設計存檔存在平台上：存到專案的設計，該專案成員都看得到（檢視者只能看）；選「只有我」只有自己看得到。</p>
     </div>
   );
 }
