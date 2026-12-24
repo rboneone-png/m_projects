@@ -29,6 +29,7 @@ export default function SetPasswordForm({
         const res = await fetch("/api/auth/complete", { method: "POST", body: JSON.stringify({ token, password }) });
         setLoading(false);
         if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "發生錯誤");
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 刻意整頁導向（Next 16 會快取登入前的轉址）
         window.location.assign("/");
       }}
     >

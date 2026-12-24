@@ -35,6 +35,7 @@ export default function PerfAccess() {
       </ul>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <input type="search" aria-label="搜尋成員" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 搜尋姓名或 Email" className="w-full rounded border px-3 py-1.5 text-sm sm:max-w-xs" />
+      <div className="overflow-x-auto">
       <table className="w-full text-sm" aria-label="成員權限">
         <thead><tr className="text-left text-xs text-slate-500"><th className="py-1">成員</th><th>Email</th><th>績效管理權限</th></tr></thead>
         <tbody>
@@ -56,6 +57,7 @@ export default function PerfAccess() {
           {rows && shown.length === 0 && <tr><td colSpan={3} className="py-3 text-center text-slate-400">沒有符合的成員</td></tr>}
         </tbody>
       </table>
+      </div>
     </section>
   );
 }

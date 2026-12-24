@@ -31,7 +31,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     }
   };
   const body = buildIcs(
-    "M Projects 我的任務",
+    "機構研發平台 我的任務",
     tasks.map((t) => ({
       uid: `${t.id}@m-projects`,
       date: toDateOnly(t.dueDate!),

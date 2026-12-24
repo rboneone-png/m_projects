@@ -1,4 +1,4 @@
-# 在家裡的 Windows 電腦架設 M Projects
+# 在家裡的 Windows 電腦架設 機構研發平台
 
 適合少數人使用。全部免費（只有電費；AI 功能的 Claude API 按用量付費、可不開）。
 
@@ -38,7 +38,7 @@
    - `APP_URL=` 填第 3 步的網址
    - `SMTP_URL=`、`MAIL_FROM=` 填寄信設定（Gmail 範例寫在檔案裡；應用程式密碼到 https://myaccount.google.com/apppasswords 建立，**去掉空格**，帳號的 `@` 寫成 `%40`）
    - `ANTHROPIC_API_KEY=`（選填）AI 功能
-3. 再雙擊一次 **start.bat**，第一次大約 5～10 分鐘，出現「M Projects 已啟動！」就完成
+3. 再雙擊一次 **start.bat**，第一次大約 5～10 分鐘，出現「機構研發平台 已啟動！」就完成
 4. **建立你自己的管理者帳號**（網站一開始沒有任何帳號，也不需要寄信）：
    1. 雙擊 **create-link.bat**，輸入你的 Email 後按 Enter
    2. 連結會自動複製到剪貼簿（畫面上也會顯示）。在這台電腦的瀏覽器網址列貼上、按 Enter
@@ -56,14 +56,15 @@
 | `start.bat` | 啟動（改了 `selfhost.env` 之後也要執行一次） |
 | `stop.bat` | 停止 |
 | `update.bat` | 更新到最新版本（會先自動備份） |
-| `backup.bat` | 備份資料到 `backups` 資料夾 |
+| `backup.bat` | 備份資料到 `backups` 資料夾（只留最近 30 份；`selfhost.env` 可設 `BACKUP_KEEP=份數`、`BACKUP_COPY_DIR=異地資料夾` 自動多複製一份） |
+| `schedule-backup.bat` | 設定每天 02:00 自動備份（加時間如 `03:30` 可改；加 `remove` 取消；需系統管理員身分） |
 | `restore.bat` | 還原：把備份檔拖曳到這個檔案上 |
 | `logs.bat` | 看伺服器記錄（收不到信時找 `[mail]` 那幾行） |
 | `reset.bat` | **全部重來**：刪除所有帳號與資料（刪除前會先自動備份；要輸入大寫 RESET 確認）。之後依序執行 `start.bat`、`create-link.bat` 建立新的管理者 |
 | `create-link.bat` | 產生「建立帳號」或「重設密碼」的一次性連結（第一次建立管理者、管理者自己忘記密碼時用） |
 
 - 電腦重開機、登入 Windows 後，Docker Desktop 會自動啟動網站，不用再按 start.bat
-- **建議每週執行一次 backup.bat**，並把 `backups` 資料夾複製到隨身碟或雲端硬碟
+- **建議執行一次 schedule-backup.bat 設定每日自動備份**（或每週手動執行 backup.bat），並把 `backups` 資料夾複製到隨身碟或雲端硬碟
 
 ## 三、邀請與重設密碼（不需要寄信）
 

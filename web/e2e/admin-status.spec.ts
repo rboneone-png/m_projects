@@ -54,6 +54,6 @@ test("寄測試信：寄給管理者自己", async ({ page }) => {
   const t0 = Date.now();
   await page.getByRole("button", { name: "寄一封測試信給我" }).click();
   await expect(page.getByTestId("mail-result")).toContainText("已寄出");
-  const m = await waitForMail(ADMIN, "[M Projects] 測試信", t0);
+  const m = await waitForMail(ADMIN, "[機構研發平台] 測試信", t0);
   expect(m.text).toContain("寄信設定正常");
 });

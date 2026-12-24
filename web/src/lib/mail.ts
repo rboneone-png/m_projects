@@ -14,7 +14,7 @@ export async function sendMail(mail: Mail) {
   const url = process.env.SMTP_URL;
   if (url) {
     transporter ??= nodemailer.createTransport(url);
-    await transporter.sendMail({ from: process.env.MAIL_FROM || "M Projects <no-reply@localhost>", ...mail });
+    await transporter.sendMail({ from: process.env.MAIL_FROM || "機構研發平台 <no-reply@localhost>", ...mail });
     return;
   }
   // 測試用：把信件以 JSON 一行一封寫進檔案，E2E 測試從這裡取得信中連結

@@ -219,7 +219,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
         <button type="button" onClick={() => fileRef.current?.click()} className="rounded border bg-white px-2 py-1 hover:bg-slate-50">⬆️ 匯入 CSV</button>
         <input ref={fileRef} type="file" accept=".csv,text/csv" aria-label="RFQ CSV 檔案" className="sr-only" tabIndex={-1}
           onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) await previewFile(await f.text()); }} />
-        <input type="search" aria-label="搜尋 RFQ" placeholder="🔍 關鍵字搜尋 RFQ（空白分隔多個）" value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value.trim()) setListOpen(true); }} className={`${inp} w-72`} />
+        <input type="search" aria-label="搜尋 RFQ" placeholder="🔍 關鍵字搜尋 RFQ（空白分隔多個）" value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value.trim()) setListOpen(true); }} className={`${inp} w-full sm:w-72`} />
       </div>
       {imp.res && (
         <section aria-label="匯入 CSV" data-testid="rfq-import" className="space-y-2 rounded-lg border bg-white p-3 text-sm">

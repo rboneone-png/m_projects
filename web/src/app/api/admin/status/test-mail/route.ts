@@ -11,7 +11,7 @@ export const POST = withUser(async (user) => {
   if (wait) return NextResponse.json({ error: `測試太頻繁，${waitMessage(wait)}` }, { status: 429 });
   if (!process.env.SMTP_URL && !process.env.MAIL_DEV_OUTBOX) return NextResponse.json({ ok: false, error: "尚未設定 SMTP_URL（selfhost.env）" });
   try {
-    await sendMail({ to: user.email, subject: "[M Projects] 測試信", text: "收到這封信代表寄信設定正常。" });
+    await sendMail({ to: user.email, subject: "[機構研發平台] 測試信", text: "收到這封信代表寄信設定正常。" });
     return NextResponse.json({ ok: true, error: null });
   } catch (e) {
     const err = e as { code?: string; responseCode?: number; message?: string };

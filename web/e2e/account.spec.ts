@@ -38,7 +38,7 @@ test.describe("修改密碼", () => {
     expect((await api("GET", "/api/account", { cookie: b })).status).toBe(401); // 其他裝置登出
     expect((await login(u.email, u.password)).status).toBe(401);
     expect((await login(u.email, "password-two")).status).toBe(200);
-    await waitForMail(u.email, "你的 M Projects 密碼已變更", t0);
+    await waitForMail(u.email, "你的 機構研發平台 密碼已變更", t0);
   });
 
   test("猜目前密碼會被鎖定", async () => {
@@ -62,8 +62,8 @@ test.describe("修改 Email", () => {
 
     const t0 = Date.now();
     expect((await requestEmailChange(c, newEmail, u.password)).status).toBe(200);
-    const token = tokenOf(await waitForMail(newEmail, "確認變更 M Projects 登入 Email", t0));
-    await waitForMail(u.email, "有人申請變更你的 M Projects 登入 Email", t0);
+    const token = tokenOf(await waitForMail(newEmail, "確認變更 機構研發平台 登入 Email", t0));
+    await waitForMail(u.email, "有人申請變更你的 機構研發平台 登入 Email", t0);
 
     const html = await (await fetch(`http://localhost:3123/confirm-email?token=${token}`)).text();
     expect(html).toContain(newEmail);
@@ -80,7 +80,7 @@ test.describe("修改 Email", () => {
     expect((await login(newEmail, u.password)).status).toBe(200);
     expect((await login(u.email, u.password)).status).toBe(401);
     expect((await confirmEmail(token)).status).toBe(400);
-    await waitForMail(u.email, "你的 M Projects 登入 Email 已變更", t0);
+    await waitForMail(u.email, "你的 機構研發平台 登入 Email 已變更", t0);
   });
 
   test("新 Email 已被使用時，回應與舊信箱通知都相同", async () => {
@@ -104,18 +104,18 @@ test.describe("修改 Email", () => {
     const c = await loginCookie(u.email);
     let t0 = Date.now();
     await api("POST", "/api/auth/forgot", { body: { email: u.email } });
-    const oldReset = tokenOf(await waitForMail(u.email, "重設 M Projects 密碼", t0));
+    const oldReset = tokenOf(await waitForMail(u.email, "重設 機構研發平台 密碼", t0));
 
     const newEmail = uniqueEmail("moved");
     t0 = Date.now();
     await requestEmailChange(c, newEmail, u.password);
-    await confirmEmail(tokenOf(await waitForMail(newEmail, "確認變更 M Projects 登入 Email", t0)));
+    await confirmEmail(tokenOf(await waitForMail(newEmail, "確認變更 機構研發平台 登入 Email", t0)));
     expect((await api("POST", "/api/auth/complete", { body: { token: oldReset, password: "hijack123" } })).status).toBe(400);
 
     // 有人用舊 Email 註冊
     t0 = Date.now();
     await api("POST", "/api/auth/register", { body: { name: "新主人", email: u.email } });
-    const signup = tokenOf(await waitForMail(u.email, "完成註冊 M Projects", t0));
+    const signup = tokenOf(await waitForMail(u.email, "完成註冊 機構研發平台", t0));
     expect((await api("POST", "/api/auth/complete", { body: { token: signup, password: "someone-else1" } })).status).toBe(200);
     expect((await api("POST", "/api/auth/complete", { body: { token: oldReset, password: "hijack123" } })).status).toBe(400);
     expect((await login(u.email, "someone-else1")).status).toBe(200);
@@ -127,12 +127,12 @@ test.describe("修改 Email", () => {
     const target = uniqueEmail("race");
     let t0 = Date.now();
     await requestEmailChange(c, target, u.password);
-    const token = tokenOf(await waitForMail(target, "確認變更 M Projects 登入 Email", t0));
+    const token = tokenOf(await waitForMail(target, "確認變更 機構研發平台 登入 Email", t0));
 
     t0 = Date.now();
     await api("POST", "/api/auth/register", { body: { name: "搶先者", email: target } });
     await api("POST", "/api/auth/complete", {
-      body: { token: tokenOf(await waitForMail(target, "完成註冊 M Projects", t0)), password: "racer-pass1" },
+      body: { token: tokenOf(await waitForMail(target, "完成註冊 機構研發平台", t0)), password: "racer-pass1" },
     });
 
     const r = await confirmEmail(token);

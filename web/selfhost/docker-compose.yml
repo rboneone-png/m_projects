@@ -7,6 +7,8 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
     image: m-projects:local
     restart: unless-stopped
     # 只開給本機（127.0.0.1），外部連線透過 Tailscale Funnel 進來，不會直接暴露在區網

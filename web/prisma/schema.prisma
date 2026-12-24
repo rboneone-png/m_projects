@@ -100,6 +100,7 @@ model ProjectMember {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([projectId, userId])
+  @@index([userId]) // 首頁「我的專案」
 }
 
 model Task {
@@ -135,6 +136,11 @@ model Task {
   blockedBy     TaskDependency[] @relation("blocked")
   blocking      TaskDependency[] @relation("blocker")
   watchers      TaskWatch[]
+
+  // 查詢任務清單、我的任務、到期提醒、儀表板最常用的條件
+  @@index([projectId, status])
+  @@index([assigneeId, status])
+  @@index([dueDate])
 }
 
 model Comment {
@@ -687,6 +693,8 @@ model Rfq {
   images         RfqImage[]
 
   @@index([createdById])
+  @@index([status, createdAt])
+  @@index([projectId])
 }
 
 model RfqCriterion {

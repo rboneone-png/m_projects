@@ -48,7 +48,7 @@ export async function sendSignupEmail(email: string, name: string) {
   const token = await issue("signup", { email, name });
   sendMailInBackground({
     to: email,
-    subject: "完成註冊 M Projects",
+    subject: "完成註冊 機構研發平台",
     text: `${name} 你好：\n\n請點以下連結設定密碼、完成註冊（24 小時內有效）：\n${setPasswordLink(token)}\n\n如果不是你本人申請，請忽略這封信。`,
   });
 }
@@ -62,7 +62,7 @@ export async function sendResetEmail(user: { id: string; email: string }, reason
       : "我們收到重設密碼的申請。";
   sendMailInBackground({
     to: user.email,
-    subject: reason === "already-registered" ? "你已經有 M Projects 帳號" : "重設 M Projects 密碼",
+    subject: reason === "already-registered" ? "你已經有 機構研發平台 帳號" : "重設 機構研發平台 密碼",
     text: `${intro}\n\n重設密碼連結（1 小時內有效，只能使用一次）：\n${setPasswordLink(token)}\n\n如果不是你本人申請，請忽略這封信，密碼不會被變更。`,
   });
 }
@@ -72,7 +72,7 @@ export async function sendChangeEmail(user: { id: string; email: string; name: s
   const token = await issue("change_email", { email: newEmail, userId: user.id });
   sendMailInBackground({
     to: newEmail,
-    subject: "確認變更 M Projects 登入 Email",
+    subject: "確認變更 機構研發平台 登入 Email",
     text: `${user.name} 你好：\n\n請點以下連結，確認把登入 Email 改為 ${newEmail}（24 小時內有效）：\n${appUrl(`/confirm-email?token=${encodeURIComponent(token)}`)}\n\n如果不是你本人申請，請忽略這封信。`,
   });
 }
@@ -80,7 +80,7 @@ export async function sendChangeEmail(user: { id: string; email: string; name: s
 export function notifyEmailChangeRequested(oldEmail: string, newEmail: string) {
   sendMailInBackground({
     to: oldEmail,
-    subject: "有人申請變更你的 M Projects 登入 Email",
+    subject: "有人申請變更你的 機構研發平台 登入 Email",
     text: `我們收到把登入 Email 改為 ${newEmail} 的申請，需要在新信箱點連結確認後才會生效。\n\n${NOT_YOU}\n${appUrl("/forgot")}`,
   });
 }
@@ -88,7 +88,7 @@ export function notifyEmailChangeRequested(oldEmail: string, newEmail: string) {
 export function notifyEmailChanged(oldEmail: string, newEmail: string) {
   sendMailInBackground({
     to: oldEmail,
-    subject: "你的 M Projects 登入 Email 已變更",
+    subject: "你的 機構研發平台 登入 Email 已變更",
     text: `你的登入 Email 已改為 ${newEmail}，之後請用新 Email 登入。\n\n如果不是你本人操作，請盡快聯絡管理員。`,
   });
 }
@@ -96,7 +96,7 @@ export function notifyEmailChanged(oldEmail: string, newEmail: string) {
 export function notifyGoogleLinked(email: string, googleEmail: string) {
   sendMailInBackground({
     to: email,
-    subject: "你的 M Projects 帳號已連結 Google",
+    subject: "你的 機構研發平台 帳號已連結 Google",
     text: `你的帳號已連結 Google 帳號 ${googleEmail}，之後可以用 Google 登入。\n\n${NOT_YOU}\n${appUrl("/forgot")}`,
   });
 }
@@ -104,7 +104,7 @@ export function notifyGoogleLinked(email: string, googleEmail: string) {
 export function notifyPasswordChanged(email: string) {
   sendMailInBackground({
     to: email,
-    subject: "你的 M Projects 密碼已變更",
+    subject: "你的 機構研發平台 密碼已變更",
     text: `你的密碼剛剛已變更，其他裝置都已登出。\n\n${NOT_YOU}\n${appUrl("/forgot")}`,
   });
 }

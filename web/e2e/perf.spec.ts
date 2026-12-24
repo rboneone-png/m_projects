@@ -283,12 +283,13 @@ test("排名：同範本、同期間依綜合得分排序（同分同名次）�
   const [a, b, c, d] = await Promise.all(["甲", "乙", "丙", "丁"].map((n) => createUser({ name: `${n}${s.r}` })));
   const tid = (await api("POST", "/api/perf/templates", { cookie: s.cm, body: { name: `排名${s.r}` } })).body.id as string;
   const i1 = (await api("POST", `/api/perf/templates/${tid}/items`, { cookie: s.cm, body: { dimension: "D", name: "唯一", weight: 1 } })).body.id as string;
-  const mk = async (u: { id: string }, period: string, score: number | null) => {
+  const mk = async (u: { id: string }, period: string, score: number | null, draft = false) => {
     const r = await api("POST", "/api/perf/reviews", { cookie: s.cm, body: { templateId: tid, employeeId: u.id, raterId: s.rater.id, period } });
     if (score != null) await api("PUT", `/api/perf/reviews/${r.body.id}/scores`, { cookie: s.cm, body: { itemId: i1, score } });
+    if (score != null && !draft) await api("PATCH", `/api/perf/reviews/${r.body.id}`, { cookie: s.cm, body: { status: "final" } });
     return r.body.id as string;
   };
-  // 2026：甲 4 分(80)、乙 5 分(100)、丙 4 分(80，和甲同分)、丁還沒評；2025：甲 3 分(60)
+  // 2026：甲 4 分(80)、乙 5 分(100)、丙 4 分(80，和甲同分)、丁還沒評；2025：甲 3 分(60)；名次只算已定稿的
   await mk(a, "2026", 4); await mk(b, "2026", 5); await mk(c, "2026", 4); await mk(d, "2026", null); await mk(a, "2025", 3);
 
   const list = async (cookie: string) => ((await api("GET", "/api/perf/reviews", { cookie })).body as { employeeName: string; period: string; total: number | null; rank: number | null; templateName: string }[]).filter((x) => x.templateName === `排名${s.r}`);
@@ -309,4 +310,39 @@ test("排名：同範本、同期間依綜合得分排序（同分同名次）�
   expect(lines.map((l) => l.split(",")[2])).toEqual(["1", "2", "2", "", "1"]);
   expect(lines.map((l) => l.split(",")[8])).toEqual(["100", "80", "80", "", "60"]);
   expect(lines[0]).toContain(`乙${s.r}`);
+});
+
+test("排名：草稿（評核中）不參與名次，也不影響已定稿者的名次", async () => {
+  const s = await setup();
+  const [a, b, c] = await Promise.all(["甲", "乙", "丙"].map((n) => createUser({ name: `${n}${s.r}` })));
+  const tid = (await api("POST", "/api/perf/templates", { cookie: s.cm, body: { name: `草稿排名${s.r}` } })).body.id as string;
+  const i1 = (await api("POST", `/api/perf/templates/${tid}/items`, { cookie: s.cm, body: { dimension: "D", name: "唯一", weight: 1 } })).body.id as string;
+  const mk = async (u: { id: string }, score: number, final: boolean) => {
+    const r = await api("POST", "/api/perf/reviews", { cookie: s.cm, body: { templateId: tid, employeeId: u.id, raterId: s.rater.id, period: "2026" } });
+    await api("PUT", `/api/perf/reviews/${r.body.id}/scores`, { cookie: s.cm, body: { itemId: i1, score } });
+    if (final) await api("PATCH", `/api/perf/reviews/${r.body.id}`, { cookie: s.cm, body: { status: "final" } });
+  };
+  await mk(a, 3, true); await mk(b, 5, false); await mk(c, 4, true); // 乙分數最高但還是草稿
+  const rows = ((await api("GET", "/api/perf/reviews", { cookie: s.cm })).body as { employeeName: string; rank: number | null; status: string; templateName: string }[]).filter((x) => x.templateName === `草稿排名${s.r}`);
+  const byName = Object.fromEntries(rows.map((x) => [x.employeeName.replace(s.r, ""), x.rank]));
+  expect(byName).toEqual({ 甲: 2, 乙: null, 丙: 1 });
+});
+
+test("歷年趨勢：選成員看各期間已定稿的得分，草稿不列入", async ({ page, context }) => {
+  const s = await setup();
+  const tid = (await api("POST", "/api/perf/templates", { cookie: s.cm, body: { name: `趨勢${s.r}` } })).body.id as string;
+  const i1 = (await api("POST", `/api/perf/templates/${tid}/items`, { cookie: s.cm, body: { dimension: "D", name: "唯一", weight: 1 } })).body.id as string;
+  const mk = async (period: string, score: number, final: boolean) => {
+    const r = await api("POST", "/api/perf/reviews", { cookie: s.cm, body: { templateId: tid, employeeId: s.emp.id, raterId: s.rater.id, period } });
+    await api("PUT", `/api/perf/reviews/${r.body.id}/scores`, { cookie: s.cm, body: { itemId: i1, score } });
+    if (final) await api("PATCH", `/api/perf/reviews/${r.body.id}`, { cookie: s.cm, body: { status: "final" } });
+  };
+  await mk("2024", 3, true); await mk("2025", 4, true); await mk("2026", 5, false);
+  await context.addCookies([{ name: "session", value: s.ce.split("=")[1], url: APP }]);
+  await page.goto("/perf");
+  const t = page.getByTestId("perf-trend");
+  await expect(t.locator('[data-col="trend-row"]')).toHaveCount(2);
+  await expect(t.locator('[data-col="trend-row"]').nth(0)).toContainText("2024");
+  await expect(t.locator('[data-col="trend-row"]').nth(0)).toContainText("60");
+  await expect(t.locator('[data-col="trend-row"]').nth(1)).toContainText("80");
 });

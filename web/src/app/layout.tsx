@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased md:flex">
         {/* 電腦寬度：固定在左側的功能選單；手機寬度：維持頂端橫列 */}
-        <header className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:px-6 md:sticky md:top-0 md:h-screen md:w-48 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-6 md:overflow-y-auto md:border-b-0 md:border-r md:px-4 md:py-5">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 md:flex-nowrap border-b bg-white px-4 py-3 sm:px-6 md:sticky md:top-0 md:h-screen md:w-48 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:gap-6 md:overflow-y-auto md:border-b-0 md:border-r md:px-4 md:py-5">
           {user ? (
             <>
               {/* 電腦寬度：標題不可點，首頁入口改成下方「我的專案」項目；手機沒空間放，標題維持連結 */}
@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/" className="shrink-0 font-semibold">機構研發平台</Link>
           )}
           {/* 手機寬度間距縮小，連結多了也不會撐出橫向捲動 */}
-          <div className="flex min-w-0 items-center gap-2 sm:gap-4 md:flex-1 md:flex-col md:items-stretch md:gap-3">
+          <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-4 md:basis-auto md:flex-1 md:flex-nowrap md:flex-col md:items-stretch md:gap-3">
             <div className="md:order-last md:mt-2"><ThemeToggle /></div>
           {user && (
             <>

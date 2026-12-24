@@ -174,7 +174,7 @@ test.describe("Email 通知", () => {
 
     t0 = Date.now();
     await patchTask(s.a, s.T, { status: "done" });
-    const m = await waitForMail(s.bob.email, "[M Projects] Alice 把你負責的任務「設計登入頁」改成「完成」", t0);
+    const m = await waitForMail(s.bob.email, "[機構研發平台] Alice 把你負責的任務「設計登入頁」改成「完成」", t0);
     expect(m.text).toContain(`${APP}/projects/${s.P}/tasks/${s.T}`);
 
     await api("PATCH", "/api/account", { cookie: s.b, body: { emailNotifications: false } });

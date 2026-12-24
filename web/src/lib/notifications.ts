@@ -63,7 +63,7 @@ export async function notify(recipientIds: (string | null | undefined)[], n: Inp
       if (!m.user.emailNotifications) continue;
       sendMailInBackground({
         to: m.user.email,
-        subject: `[M Projects] ${n.message}`.slice(0, 150),
+        subject: `[機構研發平台] ${n.message}`.slice(0, 150),
         text: `${n.message}\n\n查看：${appUrl(n.link)}\n\n不想收到 Email 通知，可以到帳號設定關閉：${appUrl("/settings")}`,
       });
     }

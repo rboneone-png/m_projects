@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-title M Projects - 啟動
+title 機構研發平台 - 啟動
 
 rem ===== 第一次執行：建立設定檔並打開記事本 =====
 if not exist selfhost.env (
@@ -37,7 +37,10 @@ if errorlevel 1 (
 )
 
 echo.
-echo 正在建置並啟動 M Projects（第一次大約需要 5～10 分鐘）...
+rem 把目前程式版本（Git 提交）帶進映像，update.bat 用它確認網站真的換成新版
+for /f %%i in ('git -C "%~dp0..\.." rev-parse --short HEAD 2^>nul') do set APP_VERSION=%%i
+if "%APP_VERSION%"=="" set APP_VERSION=dev
+echo 正在建置並啟動 機構研發平台（第一次大約需要 5～10 分鐘）...
 echo.
 docker compose up -d --build
 if errorlevel 1 (
@@ -63,12 +66,12 @@ goto wait
 for /f "tokens=1,* delims==" %%a in ('findstr /r /c:"^APP_URL=" selfhost.env') do set APPURL=%%b
 echo.
 echo ==============================================
-echo  M Projects 已啟動！
+echo  機構研發平台 已啟動！
 echo  本機：http://localhost:3000
 echo  對外網址：%APPURL%
 echo ==============================================
 echo.
-pause
+if not "%~1"=="nopause" pause
 exit /b 0
 
 :notready
@@ -81,5 +84,5 @@ echo.
 echo ---------- 最近 40 行記錄 ----------
 docker compose logs --tail 40 app
 echo.
-pause
+if not "%~1"=="nopause" pause
 exit /b 1
