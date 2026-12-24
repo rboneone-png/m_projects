@@ -47,6 +47,7 @@ model User {
   savedViews         SavedView[]
   notifyMutes        NotificationMute[]
   starredProjects    ProjectStar[]
+  toolDesigns        ToolDesign[]
 }
 
 model Session {
@@ -76,6 +77,7 @@ model Project {
   stars         ProjectStar[]
   templates     TaskTemplate[]
   images        ProjectImage[]
+  toolDesigns   ToolDesign[]
   // 封存時間（null＝使用中）。封存的專案從首頁主清單與「我的任務」收起來，自動提醒、週報、風險提醒也都停止；資料完整保留，隨時可以取消封存
   archivedAt    DateTime?
   // 「進行中」欄的 WIP 上限（同時進行的任務數）；null＝不限制。只是提醒，超過時看板標題變紅，不會擋住操作
@@ -830,4 +832,22 @@ model PerfScore {
 model PerfAccess {
   userId String @id
   role   String
+}
+
+// 工具的設計存檔（目前只有 O 型環設計）：projectId 為 null＝只有建立者看得到；有專案＝該專案成員都看得到
+model ToolDesign {
+  id          String   @id @default(cuid())
+  tool        String
+  name        String
+  // 工具的輸入資料（JSON 字串，格式由工具自己定義）
+  data        String
+  projectId   String?
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([tool, projectId])
+  @@index([tool, createdById])
 }

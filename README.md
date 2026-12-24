@@ -836,5 +836,6 @@ AI 助理與週報的費用都記在你的 Claude API 帳號，所以「誰能�
   cd web
   node scripts/sync-oring.mjs <Orings>/web/oring-designer.html   # 重新產生 src/lib/tools/oringHtml.ts
   ```
-- 設計存檔存在使用者各自的瀏覽器（localStorage），不會分享給其他成員；需要分享時下載 PDF 報告
 - 測試：`e2e/tools.spec.ts`
+- **共享存檔**：工具內「儲存設計」可選「只有我」或專案；存到專案的設計該專案成員都看得到（檢視者只能看、不能存入），同名覆蓋；建立者或專案擁有者可以刪除。資料表 `ToolDesign`，API `/api/tools/oring/designs`（`src/lib/toolDesigns.ts`），測試 `e2e/tool-designs.spec.ts`
+- **PDF 元件**放在 `public/vendor/pdf/`（jsPDF 2.5.1、html2canvas 1.4.1，MIT），由本站載入：頁面 CSP 只准本站 script，也不需要連外
