@@ -23,6 +23,11 @@ const TOOLS = [
     name: "應力應變模擬",
     desc: "匯入 STEP 組合件，做 3D 有限元素分析：線性／彈塑性、接觸、插入／拔出力、熱流與熱應力、PDF 報告",
   },
+  {
+    href: "/tools/cad-2d",
+    name: "2D CAD",
+    desc: "網頁版 2D 繪圖工具：直接在瀏覽器畫圖、編輯與輸出",
+  },
 ];
 
 export default async function ToolsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
