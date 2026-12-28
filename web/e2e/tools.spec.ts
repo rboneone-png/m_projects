@@ -94,6 +94,21 @@ test("應力應變模擬：工具頁有入口；要登入；用 iframe 嵌入外
   await expect(page.getByRole("link", { name: /在新分頁開啟/ })).toHaveAttribute("href", "https://rboneone-png.github.io/Mec_simulation/");
 });
 
+test("2D CAD：工具頁有入口；要登入；用 iframe 嵌入外部網頁，CSP 允許該來源", async ({ page, context }) => {
+  expect((await fetch(`${APP}/tools/cad-2d`, { redirect: "manual" })).headers.get("location")).toContain("/login");
+  const cookie = await loginCookie((await createUser({ name: "繪圖人" })).email);
+  const res = await fetch(`${APP}/tools/cad-2d`, { headers: { cookie } });
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-security-policy")).toContain("frame-src 'self' https://rboneone-png.github.io");
+
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  await page.goto("/tools");
+  await page.getByRole("link", { name: /2D CAD/ }).click();
+  await expect(page).toHaveURL(/\/tools\/cad-2d$/);
+  await expect(page.locator('iframe[title="2D CAD"]')).toHaveAttribute("src", "https://rboneone-png.github.io/2DCad/");
+  await expect(page.getByRole("link", { name: /在新分頁開啟/ })).toHaveAttribute("href", "https://rboneone-png.github.io/2DCad/");
+});
+
 test("本機啟動：文件比較工具（.html）也有卡片與設定檔，用預設瀏覽器開啟", async ({ page, context }) => {
   const cookie = await loginCookie((await createUser({ name: "比較人" })).email);
   const res = await fetch(`${APP}/tools/launcher/doc-compare`, { headers: { cookie } });
