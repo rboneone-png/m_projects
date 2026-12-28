@@ -85,7 +85,12 @@ export async function consumeAiRequest(user: { id: string; email: string }) {
   if (q.reason === "blocked") throw blockedError();
   const day = aiDay();
   const key = { userId_day: { userId: user.id, day } };
-  await db.aiUsage.upsert({ where: key, create: { userId: user.id, day, count: 0 }, update: {} });
+  // 同一天第一批請求同時進來時，可能兩邊都想建立當天的用量列；撞到唯一鍵就當作已經有了
+  if (!(await db.aiUsage.findUnique({ where: key }))) {
+    await db.aiUsage.create({ data: { userId: user.id, day, count: 0 } }).catch((e: { code?: string }) => {
+      if (e?.code !== "P2002") throw e;
+    });
+  }
   if (q.limit === 0) {
     await db.aiUsage.update({ where: key, data: { count: { increment: 1 } } });
     return;

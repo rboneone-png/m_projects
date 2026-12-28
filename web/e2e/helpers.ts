@@ -75,51 +75,6 @@ export async function loginCookie(email: string, password = SEED_PASSWORD) {
   return r.cookie;
 }
 
-// ---- AI 串流 ----
-export type AgentEvent = { type: string; t: number; [k: string]: any };
-
-/** 呼叫 /api/agent 並收集所有串流事件（t 為收到時間 ms） */
-export async function chat(
-  cookie: string,
-  projectId: string,
-  message: string,
-  conversationId?: string,
-  opts: { abortAfterMs?: number } = {},
-) {
-  const ac = new AbortController();
-  const t0 = Date.now();
-  const res = await fetch(`${APP}/api/agent`, {
-    method: "POST",
-    headers: { cookie },
-    signal: ac.signal,
-    body: JSON.stringify({ projectId, message, conversationId }),
-  });
-  if (!res.ok || !res.body) return { status: res.status, body: await res.json().catch(() => null), events: [] as AgentEvent[] };
-  if (opts.abortAfterMs) setTimeout(() => ac.abort(), opts.abortAfterMs);
-
-  const events: AgentEvent[] = [];
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buf = "";
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split("\n");
-      buf = lines.pop() ?? "";
-      for (const l of lines) if (l) events.push({ ...JSON.parse(l), t: Date.now() - t0 });
-    }
-  } catch (e) {
-    if (!ac.signal.aborted) throw e;
-  }
-  const conversationId_ = events.find((e) => e.type === "conversation")?.id as string | undefined;
-  return { status: res.status, events, conversationId: conversationId_, body: null };
-}
-
-export const textOf = (events: AgentEvent[]) =>
-  events.filter((e) => e.type === "text").map((e) => e.text).join("");
-
 // ---- 測試用信箱（MAIL_DEV_OUTBOX） ----
 export type Mail = { to: string; subject: string; text: string; at: number };
 

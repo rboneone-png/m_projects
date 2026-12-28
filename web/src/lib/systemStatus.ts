@@ -4,7 +4,7 @@ import path from "node:path";
 import { db } from "@/lib/db";
 import { lastSchedulerRun } from "@/lib/heartbeat";
 import { aiDay, getAiDefaults } from "@/lib/aiQuota";
-import { MODEL } from "@/lib/agent/agent";
+import { MODEL } from "@/lib/aiModel";
 import { reminderTimeZone } from "@/lib/reminders";
 import { weeklyReportSchedule } from "@/lib/weeklyReports";
 import { isRegistrationOpen } from "@/lib/registration";

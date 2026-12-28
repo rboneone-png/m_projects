@@ -98,21 +98,6 @@ test.describe("通知觸發", () => {
     await api("POST", members, { cookie: s.o, body: { email: newbie.email, role: "editor" } });
     expect((await list(c)).items[0]).toMatchObject({ type: "role_changed", message: "老闆 把你在專案「通知測試專案」的角色改成編輯者" });
   });
-
-  test("透過 AI 提案確認的變更也會通知，並標示「透過 AI」", async () => {
-    const s = await setup();
-    const a = await db.pendingAction.create({
-      data: {
-        userId: s.alice.id,
-        projectId: s.P,
-        type: "create_task",
-        summary: "t",
-        payload: JSON.stringify({ projectId: s.P, title: "AI 建的任務", assigneeId: s.bob.id }),
-      },
-    });
-    await api("POST", `/api/actions/${a.id}`, { cookie: s.a, body: { decision: "approve" } });
-    expect((await list(s.b)).items[0].message).toBe("Alice 把任務「AI 建的任務」指派給你（透過 AI）");
-  });
 });
 
 test.describe("已讀與可見範圍", () => {

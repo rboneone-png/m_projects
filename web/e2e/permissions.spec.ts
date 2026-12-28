@@ -87,20 +87,4 @@ test.describe("專案權限", () => {
     expect((await api("DELETE", members, { cookie: s.o, body: { userId: s.viewer.id } })).status).toBe(200);
     expect((await api("GET", `/api/projects/${s.P}`, { cookie: s.v })).status).toBe(404);
   });
-
-  test("AI 提案：只有提出者能確認，且確認時重新檢查權限", async () => {
-    const s = await setup();
-    const mk = (userId: string) =>
-      db.pendingAction.create({
-        data: { userId, projectId: s.P, type: "create_task", summary: "t", payload: JSON.stringify({ projectId: s.P, title: "AI 任務" }) },
-      });
-    const [a1, a2, a3] = [await mk(s.editor.id), await mk(s.viewer.id), await mk(s.editor.id)];
-    const decide = (cookie: string, id: string, decision: string) => api("POST", `/api/actions/${id}`, { cookie, body: { decision } });
-
-    expect((await decide(s.v, a1.id, "approve")).status).toBe(404); // 別人的
-    expect((await decide(s.v, a2.id, "approve")).status).toBe(403); // 檢視者不能寫入
-    expect((await decide(s.e, a1.id, "approve")).status).toBe(200);
-    expect((await decide(s.e, a1.id, "approve")).status).toBe(403); // 已處理
-    expect((await decide(s.e, a3.id, "reject")).status).toBe(200);
-  });
 });

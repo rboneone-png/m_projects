@@ -3,7 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { db } from "@/lib/db";
 import { addDays, toDateOnly, todayIn } from "@/lib/dates";
 import { reminderTimeZone } from "@/lib/reminders";
-import { MODEL } from "@/lib/agent/agent";
+import { MODEL } from "@/lib/aiModel";
 
 /**
  * AI 專案週報。

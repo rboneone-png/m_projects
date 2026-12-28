@@ -177,6 +177,7 @@ model TaskActivity {
   @@index([taskId, createdAt])
 }
 
+// 【已停用】AI 助理已移除，以下 PendingAction／Conversation／Message 三張表不再使用；保留是為了不刪既有資料（db push 不加 --accept-data-loss 時刪表會失敗）
 // AI 提出、等待使用者確認的寫入動作
 model PendingAction {
   id        String   @id @default(cuid())
