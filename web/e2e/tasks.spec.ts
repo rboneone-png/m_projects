@@ -158,29 +158,6 @@ test.describe("留言", () => {
   });
 });
 
-test.describe("AI 提案與活動紀錄", () => {
-  test("AI 建立／修改任務會標示「透過 AI」；不合法的修改不會執行", async () => {
-    const s = await setup();
-    const propose = (type: string, payload: object) =>
-      db.pendingAction.create({ data: { userId: s.editor.id, projectId: s.P, type, summary: "t", payload: JSON.stringify(payload) } });
-    const approve = (id: string) => api("POST", `/api/actions/${id}`, { cookie: s.e, body: { decision: "approve" } });
-
-    const a1 = await propose("create_task", { projectId: s.P, title: "AI 建的任務", dueDate: "2027-03-01T10:00:00Z" });
-    expect((await approve(a1.id)).status).toBe(200);
-    const t = await db.task.findFirstOrThrow({ where: { projectId: s.P, title: "AI 建的任務" }, include: { activities: true } });
-    expect(t.dueDate?.toISOString()).toBe("2027-03-01T00:00:00.000Z"); // 只取日期
-    expect(t.activities[0]).toMatchObject({ field: "created", viaAi: true, actorId: s.editor.id });
-
-    const a2 = await propose("update_task", { taskId: t.id, status: "done" });
-    expect((await approve(a2.id)).status).toBe(200);
-    expect((await detail(s.e, t.id)).activities[0]).toMatchObject({ field: "status", toValue: "done", viaAi: true });
-
-    const bad = await propose("update_task", { taskId: t.id, dueDate: "明天" });
-    expect((await approve(bad.id)).status).toBe(400);
-    expect((await db.pendingAction.findUniqueOrThrow({ where: { id: bad.id } })).status).toBe("pending");
-  });
-});
-
 test("逾期判斷以日期為準：今天到期不算逾期", () => {
   expect(isOverdue("2027-01-15", "todo", "2027-01-15")).toBe(false);
   expect(isOverdue("2027-01-14", "todo", "2027-01-15")).toBe(true);

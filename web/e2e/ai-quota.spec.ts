@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { APP, api, chat, createUser, db, loginCookie, mockLog } from "./helpers";
+import { APP, api, createUser, db, loginCookie, mockLog } from "./helpers";
 
 const ADMIN = "admin-e2e@example.com"; // 與 playwright.config.ts 的 ADMIN_EMAILS 相同
 
@@ -20,6 +20,11 @@ async function setup(names: [string, string] = ["Alice", "Bob"]) {
   return { alice, bob, P: project.id, a, b, admin };
 }
 
+/** 手動產生一份週報（現在唯一會計次的 AI 功能） */
+const ask = async (cookie: string, projectId: string) => {
+  const r = await api("POST", `/api/projects/${projectId}/reports`, { cookie });
+  return { status: r.status, body: r.body };
+};
 const quota = async (cookie: string) => (await api("GET", "/api/ai/quota", { cookie })).body;
 const adminPatch = (cookie: string, path: string, body: object) => api("PATCH", path, { cookie, body });
 const setUser = (cookie: string, id: string, body: object) => adminPatch(cookie, `/api/admin/ai/users/${id}`, body);
@@ -30,45 +35,42 @@ test.afterEach(async () => {
 });
 
 test.describe("模型", () => {
-  test("預設用 Sonnet 5.5（AI 助理、摘要、週報都是）", async () => {
+  test("預設用 Sonnet 5.5（週報）", async () => {
     const s = await setup();
     const before = mockLog().length;
-    await chat(s.a, s.P, "你好");
-    await api("POST", `/api/projects/${s.P}/reports`, { cookie: s.a });
+    await ask(s.a, s.P);
     const calls = mockLog().slice(before);
-    const models = calls.filter((c) => c.stream || c.reportReq || c.summaryReq).map((c) => c.model);
-    expect(models.length).toBeGreaterThanOrEqual(3); // 兩輪對話（呼叫工具再回答）＋週報
+    const models = calls.filter((c) => c.reportReq).map((c) => c.model);
+    expect(models.length).toBeGreaterThanOrEqual(1);
     expect(new Set(models)).toEqual(new Set(["claude-sonnet-5-5"]));
   });
 });
 
 test.describe("每日次數", () => {
-  test("用完回 429；每問一次計 1 次；剩餘次數即時更新；別人不受影響", async () => {
+  test("用完回 429；每產生一份週報計 1 次；剩餘次數即時更新；別人不受影響", async () => {
     const s = await setup();
     await setUser(s.admin, s.alice.id, { dailyLimit: 2 });
     expect(await quota(s.a)).toMatchObject({ allowed: true, limit: 2, used: 0, remaining: 2, admin: false });
 
-    expect((await chat(s.a, s.P, "第一次")).status).toBe(200);
+    expect((await ask(s.a, s.P)).status).toBe(200);
     expect((await quota(s.a)).remaining).toBe(1);
-    expect((await chat(s.a, s.P, "第二次")).status).toBe(200);
-    const r3 = await chat(s.a, s.P, "第三次");
+    expect((await ask(s.a, s.P)).status).toBe(200);
+    const r3 = await ask(s.a, s.P);
     expect(r3.status).toBe(429);
     expect(r3.body.error).toBe("你今天的 AI 使用次數已用完（每天 2 次），明天再試，或請管理者調整");
     expect(await quota(s.a)).toMatchObject({ allowed: false, used: 2, remaining: 0 });
-    // 被擋下不會新增對話或訊息
-    expect(await db.message.count({ where: { conversation: { userId: s.alice.id } } })).toBe(4);
 
-    expect((await chat(s.b, s.P, "Bob 照常可以問")).status).toBe(200); // 預設 1000 次
+    expect((await ask(s.b, s.P)).status).toBe(200); // 預設 1000 次
 
     // 管理者調高後立刻生效
     await setUser(s.admin, s.alice.id, { dailyLimit: 3 });
-    expect((await chat(s.a, s.P, "調高後")).status).toBe(200);
+    expect((await ask(s.a, s.P)).status).toBe(200);
   });
 
   test("同時送出多個請求也不會超過上限", async () => {
     const s = await setup();
     await setUser(s.admin, s.alice.id, { dailyLimit: 3 });
-    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => chat(s.a, s.P, `同時 ${i}`)));
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => ask(s.a, s.P)));
     expect(results.filter((r) => r.status === 200)).toHaveLength(3);
     expect(results.filter((r) => r.status === 429)).toHaveLength(7 - 2);
     const usage = await db.aiUsage.findFirstOrThrow({ where: { userId: s.alice.id } });
@@ -81,25 +83,24 @@ test.describe("每日次數", () => {
     expect(await quota(s.a)).toMatchObject({ limit: 1, remaining: 1 });
     await setUser(s.admin, s.alice.id, { dailyLimit: 0 });
     expect(await quota(s.a)).toMatchObject({ limit: 0, remaining: null, allowed: true });
-    for (let i = 0; i < 3; i++) expect((await chat(s.a, s.P, `不限 ${i}`)).status).toBe(200);
+    for (let i = 0; i < 3; i++) expect((await ask(s.a, s.P)).status).toBe(200);
     await setUser(s.admin, s.alice.id, { dailyLimit: null });
     expect(await quota(s.a)).toMatchObject({ limit: 1, used: 3, remaining: 0, allowed: false });
   });
 
-  test("手動產生週報也算 1 次；系統自動摘要不算", async () => {
+  test("手動產生週報算 1 次", async () => {
     const s = await setup();
     await setUser(s.admin, s.alice.id, { dailyLimit: 2 });
-    expect((await api("POST", `/api/projects/${s.P}/reports`, { cookie: s.a })).status).toBe(200);
+    expect((await ask(s.a, s.P)).status).toBe(200);
     expect((await quota(s.a)).used).toBe(1);
-    expect((await chat(s.a, s.P, "問一次")).status).toBe(200);
-    expect((await api("POST", `/api/projects/${s.P}/reports`, { cookie: s.a })).status).toBe(429);
+    expect((await ask(s.a, s.P)).status).toBe(200);
+    expect((await ask(s.a, s.P)).status).toBe(429);
   });
 
-  test("沒有權限（非成員 404）、輸入錯誤（400）不會計次", async () => {
+  test("沒有權限（非成員 404）不會計次", async () => {
     const s = await setup();
     const outsider = await loginCookie((await createUser()).email);
-    expect((await chat(outsider, s.P, "我不是成員")).status).toBe(404);
-    expect((await chat(s.a, s.P, "   ")).status).toBe(400);
+    expect((await ask(outsider, s.P)).status).toBe(404);
     expect((await quota(outsider)).used).toBe(0);
     expect((await quota(s.a)).used).toBe(0);
   });
@@ -109,20 +110,20 @@ test.describe("使用權限", () => {
   test("禁用的人 403，開放後立刻可用；全站預設禁用時只有被開放的人能用", async () => {
     const s = await setup();
     await setUser(s.admin, s.alice.id, { access: "blocked" });
-    const r = await chat(s.a, s.P, "被禁用");
+    const r = await ask(s.a, s.P);
     expect(r.status).toBe(403);
     expect(r.body.error).toBe("管理者尚未開放你使用 AI 功能，需要的話請聯絡管理者");
     expect((await api("POST", `/api/projects/${s.P}/reports`, { cookie: s.a })).status).toBe(403);
     expect(await quota(s.a)).toMatchObject({ allowed: false, reason: "blocked" });
-    expect((await chat(s.b, s.P, "Bob 不受影響")).status).toBe(200);
+    expect((await ask(s.b, s.P)).status).toBe(200);
 
     await setUser(s.admin, s.alice.id, { access: "allowed" });
-    expect((await chat(s.a, s.P, "開放後")).status).toBe(200);
+    expect((await ask(s.a, s.P)).status).toBe(200);
 
     // 全站預設改成禁用：Bob（依預設）被擋，Alice（個別開放）可用
     await adminPatch(s.admin, "/api/admin/ai", { access: "blocked" });
-    expect((await chat(s.b, s.P, "預設禁用")).status).toBe(403);
-    expect((await chat(s.a, s.P, "個別開放")).status).toBe(200);
+    expect((await ask(s.b, s.P)).status).toBe(403);
+    expect((await ask(s.a, s.P)).status).toBe(200);
     // 被擋下的請求不會用掉專案的週報次數
     await db.rateLimit.deleteMany({ where: { key: `report:${s.P}` } });
     for (let i = 0; i < 12; i++) await api("POST", `/api/projects/${s.P}/reports`, { cookie: s.b });
@@ -134,7 +135,7 @@ test.describe("使用權限", () => {
     await adminPatch(s.admin, "/api/admin/ai", { access: "blocked", dailyLimit: 1 });
     await db.project.update({ where: { id: s.P }, data: { members: { create: { userId: (await db.user.findUniqueOrThrow({ where: { email: ADMIN } })).id, role: "editor" } } } });
     expect(await quota(s.admin)).toMatchObject({ allowed: true, admin: true, remaining: null });
-    for (let i = 0; i < 3; i++) expect((await chat(s.admin, s.P, `管理者 ${i}`)).status).toBe(200);
+    for (let i = 0; i < 3; i++) expect((await ask(s.admin, s.P)).status).toBe(200);
   });
 });
 
@@ -173,7 +174,7 @@ test.describe("管理 API 權限與驗證", () => {
   test("GET：全站預設、每位使用者的設定與今天／7 天用量", async () => {
     const s = await setup();
     await setUser(s.admin, s.alice.id, { dailyLimit: 5 });
-    await chat(s.a, s.P, "一次");
+    await ask(s.a, s.P);
     const body = (await api("GET", "/api/admin/ai", { cookie: s.admin })).body;
     expect(body.defaults).toEqual({ access: "allowed", dailyLimit: 1000 });
     const alice = body.users.find((u: { id: string }) => u.id === s.alice.id);

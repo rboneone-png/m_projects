@@ -95,33 +95,6 @@ test.describe("檢查清單 API", () => {
   });
 });
 
-test.describe("AI 提案", () => {
-  const pending = (userId: string, projectId: string, type: string, payload: object) =>
-    db.pendingAction.create({ data: { userId, projectId, type, summary: "t", payload: JSON.stringify(payload) } });
-
-  test("新增任務時附檢查清單；在既有任務加項目；活動標示透過 AI", async () => {
-    const s = await setup();
-    const a1 = await pending(s.editor.id, s.P, "create_task", { projectId: s.P, title: "AI 任務", checklist: ["步驟一", "步驟二"] });
-    expect((await api("POST", `/api/actions/${a1.id}`, { cookie: s.e, body: { decision: "approve" } })).status).toBe(200);
-    const t = await db.task.findFirstOrThrow({ where: { projectId: s.P, title: "AI 任務" } });
-    expect(await texts(t.id)).toEqual(["步驟一", "步驟二"]);
-
-    const a2 = await pending(s.editor.id, s.P, "add_checklist", { taskId: s.T, items: ["檢查 log"] });
-    await api("POST", `/api/actions/${a2.id}`, { cookie: s.e, body: { decision: "approve" } });
-    expect(await texts(s.T)).toEqual(["檢查 log"]);
-    const act = await db.taskActivity.findFirstOrThrow({ where: { taskId: s.T, field: "checklist" } });
-    expect(act.viaAi).toBe(true);
-  });
-
-  test("確認時重新檢查權限：提出後被降為檢視者就不能執行", async () => {
-    const s = await setup();
-    const a = await pending(s.editor.id, s.P, "add_checklist", { taskId: s.T, items: ["x"] });
-    await db.projectMember.update({ where: { projectId_userId: { projectId: s.P, userId: s.editor.id } }, data: { role: "viewer" } });
-    expect((await api("POST", `/api/actions/${a.id}`, { cookie: s.e, body: { decision: "approve" } })).status).toBe(403);
-    expect(await texts(s.T)).toEqual([]);
-  });
-});
-
 test("瀏覽器：新增（含多行貼上）、勾選、進度、改字、排序、刪除；看板顯示進度；檢視者唯讀", async ({ page, browser }) => {
   const s = await setup();
   const errors: string[] = [];
