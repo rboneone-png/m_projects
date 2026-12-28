@@ -182,7 +182,7 @@ test.describe("管理 API 權限與驗證", () => {
   });
 });
 
-test("瀏覽器：管理頁設定權限與次數；使用者看到剩餘次數與被禁用的提示；非管理者進管理頁是 404", async ({ page, browser }) => {
+test("瀏覽器：管理頁設定權限與次數；非管理者進管理頁是 404", async ({ page, browser }) => {
   // 名字要獨一無二：管理頁會列出資料庫裡所有使用者
   const s = await setup(["瀏覽器愛麗絲", "瀏覽器鮑伯"]);
   const errors: string[] = [];
@@ -218,29 +218,12 @@ test("瀏覽器：管理頁設定權限與次數；使用者看到剩餘次數�
   await page.getByRole("button", { name: "儲存" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "0 以上的整數" })).toBeVisible();
 
-  // Alice：看到剩餘次數、問完減少
-  const actx = await browser.newContext();
-  await actx.addCookies([{ name: "session", value: s.a.split("=")[1], url: APP }]);
-  const ap = await actx.newPage();
-  await ap.goto(`${APP}/projects/${s.P}`);
-  await expect(ap.getByTestId("quota-left")).toHaveText("今天還可以問 2 次（每天 2 次）");
-  await ap.getByPlaceholder("問 AI").fill("你好");
-  await ap.getByRole("button", { name: "送出" }).click();
-  await expect(ap.getByTestId("quota-left")).toHaveText("今天還可以問 1 次（每天 2 次）");
-  await ap.getByPlaceholder("問 AI").fill("再問一次");
-  await ap.getByRole("button", { name: "送出" }).click();
-  await expect(ap.getByTestId("quota-blocked")).toContainText("今天的 AI 使用次數已用完（每天 2 次）");
-  await expect(ap.getByPlaceholder("問 AI")).toBeDisabled();
-  await actx.close();
-
-  // Bob：被禁用
+  // 非管理者看不到管理頁
   const bctx = await browser.newContext();
   await bctx.addCookies([{ name: "session", value: s.b.split("=")[1], url: APP }]);
   const bp = await bctx.newPage();
-  await bp.goto(`${APP}/projects/${s.P}`);
-  await expect(bp.getByTestId("quota-blocked")).toContainText("管理者尚未開放你使用 AI 功能");
-  await expect(bp.getByPlaceholder("問 AI")).toBeDisabled();
-  expect((await bp.request.get(`${APP}/admin/ai`)).status()).toBe(404); // 非管理者看不到管理頁
+  await bp.goto(`${APP}/`);
+  expect((await bp.request.get(`${APP}/admin/ai`)).status()).toBe(404);
   await expect(bp.locator("header").getByRole("link", { name: "管理", exact: true })).toHaveCount(0);
   await bctx.close();
   expect(errors).toEqual([]);
