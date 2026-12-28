@@ -43,56 +43,6 @@ test("檢視者看到唯讀提示", async ({ page }) => {
   await expect(page.getByPlaceholder("新增任務")).toHaveCount(0);
 });
 
-test("AI 串流聊天 → 提案 → 確認 → 看板出現新任務", async ({ page }) => {
-  const errors = trackErrors(page);
-  const u = await createUser({ role: "editor" });
-  await signIn(page, u.email);
-  await page.click("text=官網改版");
-  const input = page.getByPlaceholder("問 AI 或叫它幫你建任務…");
-
-  await input.fill("幫我摘要 SLOW");
-  await page.click("button:has-text('送出')");
-  await expect(page.getByText("「建立登入頁」已逾期")).toBeVisible();
-  await expect(page.getByRole("button", { name: "停止" })).toBeVisible(); // 仍在串流
-  await expect(page.getByRole("button", { name: "送出" })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Amy 手上有 2 個高優先任務")).toBeVisible();
-
-  await input.fill("新增任務：寫 API 文件");
-  await page.click("button:has-text('送出')");
-  await expect(page.getByText("新增任務「寫 API 文件」")).toBeVisible();
-  await expect(page.getByRole("button", { name: "送出" })).toBeVisible();
-  await page.click("button:has-text('確認')");
-  await expect(page.getByText("已確認")).toBeVisible();
-  await expect(page.locator(".cursor-grab", { hasText: "寫 API 文件" }).first()).toBeVisible();
-  expect(errors).toEqual([]);
-});
-
-test("Markdown 排版，且 AI 輸出的 HTML／javascript: 連結不會執行；重新整理後對話還在", async ({ page }) => {
-  const errors = trackErrors(page);
-  const u = await createUser({ role: "editor" });
-  await signIn(page, u.email);
-  await page.click("text=官網改版");
-  await page.getByPlaceholder("問 AI 或叫它幫你建任務…").fill("顯示 MD 範例");
-  await page.click("button:has-text('送出')");
-  await expect(page.getByRole("button", { name: "送出" })).toBeVisible({ timeout: 15_000 });
-
-  const prose = page.locator(".prose").last();
-  await expect(prose.locator("table")).toHaveCount(1);
-  await expect(prose.locator("h2")).toHaveCount(1);
-  await expect(prose.locator("img")).toHaveCount(0);
-  await expect(prose.locator("script")).toHaveCount(0);
-  const hrefs = await prose.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""));
-  expect(hrefs.every((h) => !h.startsWith("javascript:"))).toBe(true);
-  expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss ?? null)).toBeNull();
-
-  await page.reload();
-  const select = page.getByLabel("對話紀錄");
-  await expect(select.locator("option")).toHaveCount(2);
-  await select.selectOption({ label: "顯示 MD 範例" });
-  await expect(page.locator(".prose table")).toHaveCount(1);
-  expect(errors).toEqual([]);
-});
-
 test("註冊 → 信中連結設定密碼 → 登入 → 忘記密碼", async ({ page }) => {
   const errors = trackErrors(page);
   const email = uniqueEmail("ui");

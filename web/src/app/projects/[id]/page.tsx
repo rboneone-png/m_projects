@@ -10,7 +10,6 @@ import { listViews } from "@/lib/savedViews";
 import { listTemplates } from "@/lib/templates";
 import Board from "@/components/Board";
 import StarButton from "@/components/StarButton";
-import AgentChat from "@/components/AgentChat";
 import Members from "@/components/Members";
 import ProjectOverview from "@/components/ProjectOverview";
 import ProjectImages from "@/components/ProjectImages";
@@ -115,9 +114,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
       </section>
-      <aside className="w-full lg:w-96">
-        <AgentChat projectId={project.id} canEdit={canEdit(role)} />
-      </aside>
     </div>
   );
 }

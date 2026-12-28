@@ -66,8 +66,8 @@ export default function AdminAi({ initial }: { initial: Data }) {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">🤖 AI 使用管理</h1>
       <p className="text-sm text-slate-500">
-        AI 助理與週報的費用都記在你的 Claude API 帳號。這裡決定誰可以用、每人每天幾次。你（管理者）不受限制。
-        AI 助理每問一次、手動產生一份週報各算 1 次；系統自動執行的對話摘要與每週自動週報不算。
+        AI 週報的費用都記在你的 Claude API 帳號。這裡決定誰可以用、每人每天幾次。你（管理者）不受限制。
+        手動產生一份週報算 1 次；每週自動週報不算。
       </p>
       {error && <div role="alert" className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">⚠️ {error}</div>}
       {notice && <div role="status" className="rounded bg-green-50 px-3 py-2 text-sm text-green-700">✓ {notice}</div>}
