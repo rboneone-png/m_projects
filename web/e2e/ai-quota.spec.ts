@@ -21,7 +21,9 @@ async function setup(names: [string, string] = ["Alice", "Bob"]) {
 }
 
 /** 手動產生一份週報（現在唯一會計次的 AI 功能） */
-const ask = async (cookie: string, projectId: string) => {
+const ask = async (cookie: string, projectId: string, keepLimit = false) => {
+  // 測試環境每個專案每小時只能產生 2 份週報（REPORT_MAX_PER_HOUR）；這裡要測的是 AI 次數，所以每次先清掉專案限制
+  if (!keepLimit) await db.rateLimit.deleteMany({ where: { key: `report:${projectId}` } });
   const r = await api("POST", `/api/projects/${projectId}/reports`, { cookie });
   return { status: r.status, body: r.body };
 };
@@ -69,12 +71,14 @@ test.describe("每日次數", () => {
 
   test("同時送出多個請求也不會超過上限", async () => {
     const s = await setup();
-    await setUser(s.admin, s.alice.id, { dailyLimit: 3 });
-    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => ask(s.a, s.P)));
-    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
-    expect(results.filter((r) => r.status === 429)).toHaveLength(7 - 2);
+    await setUser(s.admin, s.alice.id, { dailyLimit: 2 });
+    // 專案每小時限制是分開的：開 4 個專案同時送，才測得到「每人每天次數」的上限
+    const projects = await Promise.all(Array.from({ length: 4 }, (_, i) => db.project.create({ data: { name: `同時${i}`, members: { create: { userId: s.alice.id, role: "editor" } } } })));
+    const results = await Promise.all(projects.map((p) => ask(s.a, p.id)));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(2);
     const usage = await db.aiUsage.findFirstOrThrow({ where: { userId: s.alice.id } });
-    expect(usage.count).toBe(3);
+    expect(usage.count).toBe(2);
   });
 
   test("0＝不限；留空（null）＝依全站預設；全站預設可改", async () => {
