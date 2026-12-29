@@ -24,6 +24,23 @@ export async function requireRfq(user: U, id: string) {
   return rfq;
 }
 
+/** 能不能修改這張 RFQ：管理者、建立者、掛在一般專案時是該專案的編輯者以上、掛在機構專案時（看得到就是相關人員）；只是檢視者只能看 */
+export async function canEditRfq(user: U, rfq: { createdById: string | null; projectId: string | null }): Promise<boolean> {
+  if (rfq.createdById === user.id || (await isAdmin(user))) return true;
+  if (rfq.projectId) {
+    const m = await db.projectMember.findFirst({ where: { userId: user.id, projectId: rfq.projectId }, select: { role: true } });
+    return !!m && m.role !== "viewer";
+  }
+  return true;
+}
+
+/** 看得到，而且有編輯權限；只能看的人回 403 */
+export async function requireRfqEdit(user: U, id: string) {
+  const rfq = await requireRfq(user, id);
+  if (!(await canEditRfq(user, rfq))) throw new PermissionError("你只有檢視權限，不能修改這張 RFQ", 403);
+  return rfq;
+}
+
 /** 掛上去的專案是否是這個人能掛的（一般專案要是成員、機構專案要看得到） */
 export async function checkLink(user: U, projectId?: string | null, mechProjectId?: string | null) {
   if (projectId && !(await db.projectMember.findFirst({ where: { userId: user.id, projectId }, select: { userId: true } }))) throw new PermissionError("找不到這個專案", 404);

@@ -71,6 +71,15 @@ test("API：建立 RFQ、報價、評分排名、決標、匯出；權限隔離"
   await db.projectMember.create({ data: { projectId: p.id, userId: b.id, role: "viewer" } });
   expect((await api("GET", `/api/rfq/${id}`, { cookie: cb })).status).toBe(200);
   expect((await api("DELETE", `/api/rfq/${id}`, { cookie: cb })).status).toBe(403);
+  // 專案的檢視者只能看：不能改 RFQ、報價、評分項目；升成編輯者就可以
+  expect((await detail(cb)).canEdit).toBe(false);
+  expect((await api("PATCH", `/api/rfq/${id}`, { cookie: cb, body: { title: "亂改" } })).status).toBe(403);
+  expect((await api("POST", `/api/rfq/${id}/quotes`, { cookie: cb, body: { vendor: "C廠" } })).status).toBe(403);
+  expect((await api("PATCH", `/api/rfq/${id}/quotes/${qa}`, { cookie: cb, body: { note: "x" } })).status).toBe(403);
+  expect((await api("POST", `/api/rfq/${id}/criteria`, { cookie: cb, body: { name: "新項", weight: 1 } })).status).toBe(403);
+  await db.projectMember.update({ where: { projectId_userId: { projectId: p.id, userId: b.id } }, data: { role: "editor" } });
+  expect((await detail(cb)).canEdit).toBe(true);
+  expect((await api("PATCH", `/api/rfq/${id}`, { cookie: cb, body: { title: `外殼${r}` } })).status).toBe(200);
 
   // 刪掉得標的報價 → 回到詢價中；刪 RFQ 連同報價
   await api("DELETE", `/api/rfq/${id}/quotes/${qb}`, { cookie: ca });
@@ -504,4 +513,32 @@ test("RFQ 統計：可切換依客戶、產業統計（每張算一次，沒填�
   // 年度範圍同樣適用
   await box.getByLabel("統計起年").selectOption("2026");
   await expect(t2.locator(`tr[data-member="${i1}"]`)).toHaveCount(0);
+});
+
+test("RFQ清單：點整列開啟內容；沒有編輯權限的人欄位唯讀", async ({ page, context }) => {
+  const r = rnd();
+  const [a, b] = await Promise.all([createUser({ name: `編${r}` }), createUser({ name: `看${r}` })]);
+  const ca = await loginCookie(a.email);
+  const p = await db.project.create({ data: { name: `專案${r}`, members: { create: [{ userId: a.id, role: "owner" }, { userId: b.id, role: "viewer" }] } } });
+  const id = (await api("POST", "/api/rfq", { cookie: ca, body: { title: `點開${r}`, customer: "客甲", projectId: p.id } })).body.id as string;
+
+  for (const [u, editable] of [[a, true], [b, false]] as const) {
+    await context.clearCookies();
+    await context.addCookies([{ name: "session", value: (await loginCookie(u.email)).split("=")[1], url: APP }]);
+    await page.goto("/rfq");
+    await openList(page);
+    await page.locator(`tr[data-code]`, { hasText: `點開${r}` }).locator("td").nth(3).click(); // 點「客戶」欄，不是標題連結
+    const detail = page.getByRole("region", { name: "RFQ 內容" });
+    await expect(detail).toBeVisible();
+    await expect(detail.getByLabel("RFQ 客戶")).toHaveValue(editable ? "客甲" : "客乙");
+    if (editable) {
+      await expect(detail.getByLabel("RFQ 客戶")).toBeEnabled();
+      await detail.getByLabel("RFQ 客戶").fill("客乙");
+      await detail.getByLabel("RFQ 客戶").blur();
+      await expect.poll(async () => (await api("GET", `/api/rfq/${id}`, { cookie: ca })).body.customer).toBe("客乙");
+    } else {
+      await expect(detail.getByLabel("RFQ 客戶")).toBeDisabled();
+      await expect(page.getByText("你只有檢視權限")).toBeVisible();
+    }
+  }
 });

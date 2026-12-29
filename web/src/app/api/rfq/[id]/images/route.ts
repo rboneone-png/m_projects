@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
 import { ATTACHMENT_LIMITS, cleanFilename, sniffImage } from "@/lib/attachments";
-import { RFQ_IMAGE_LIMIT, requireRfq } from "@/lib/rfq";
+import { RFQ_IMAGE_LIMIT, requireRfqEdit } from "@/lib/rfq";
 import { deleteFiles, newKey, putFile } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 // 上傳（或貼上）一張圖片：multipart，欄位 file。只收 PNG／JPEG／GIF／WebP（依檔案內容判斷）
 export const POST = withUser<Ctx>(async (user, req, { params }) => {
-  const rfq = await requireRfq(user, (await params).id);
+  const rfq = await requireRfqEdit(user, (await params).id);
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return NextResponse.json({ error: "請選擇圖片" }, { status: 400 });

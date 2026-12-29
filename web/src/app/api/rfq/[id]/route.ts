@@ -5,7 +5,7 @@ import { isAdmin } from "@/lib/admin";
 import { readJson, withUser } from "@/lib/api";
 import { PermissionError } from "@/lib/permissions";
 import { deleteFiles } from "@/lib/storage";
-import { checkLink, margin, requireRfq, scoreQuotes } from "@/lib/rfq";
+import { canEditRfq, checkLink, margin, requireRfq, requireRfqEdit, scoreQuotes } from "@/lib/rfq";
 import { RfqFields } from "@/lib/rfqSchemas";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -36,6 +36,7 @@ export const GET = withUser<Ctx>(async (user, _req, { params }) => {
     projectName: project?.name ?? null,
     mechProjectName: mech ? `${mech.code} ${mech.name}` : null,
     margin: margin(rfq.quotePrice, rfq.cost),
+    canEdit: await canEditRfq(user, rfq),
     canDelete: rfq.createdById === user.id || (await isAdmin(user)),
     results: scoreQuotes(rfq.criteria, rfq.quotes),
     quotes: rfq.quotes.map((q) => ({ ...q, createdAt: q.createdAt.toISOString() })),
@@ -43,7 +44,7 @@ export const GET = withUser<Ctx>(async (user, _req, { params }) => {
 });
 
 export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
-  const rfq = await requireRfq(user, (await params).id);
+  const rfq = await requireRfqEdit(user, (await params).id);
   const b = Patch.parse(await readJson(req));
   const projectId = b.projectId !== undefined ? b.projectId : rfq.projectId;
   const mechProjectId = b.mechProjectId !== undefined ? b.mechProjectId : rfq.mechProjectId;
@@ -63,7 +64,7 @@ export const PATCH = withUser<Ctx>(async (user, req, { params }) => {
 });
 
 export const DELETE = withUser<Ctx>(async (user, _req, { params }) => {
-  const rfq = await requireRfq(user, (await params).id);
+  const rfq = await requireRfqEdit(user, (await params).id);
   if (rfq.createdById !== user.id && !(await isAdmin(user))) throw new PermissionError("只有建立者或管理者可以刪除", 403);
   const keys = (await db.rfqImage.findMany({ where: { rfqId: rfq.id }, select: { storageKey: true } })).map((i) => i.storageKey);
   await db.rfq.delete({ where: { id: rfq.id } });
