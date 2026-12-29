@@ -8,7 +8,7 @@ type Quote = { id: string; vendor: string; price: number | null; currency: strin
 type Detail = {
   images: { id: string; filename: string }[];
   id: string; code: string | null; industry: string; customer: string; dept: string; evaluator: string; sales: string; startDate: string; target: string; annualVolume: number | null; quotePrice: number | null; cost: number | null; margin: number | null; title: string; description: string; status: string; dueDate: string; awardedQuoteId: string | null;
-  projectId: string | null; mechProjectId: string | null; projectName: string | null; mechProjectName: string | null; canDelete: boolean;
+  projectId: string | null; mechProjectId: string | null; projectName: string | null; mechProjectName: string | null; canDelete: boolean; canEdit: boolean;
   criteria: Criterion[]; quotes: Quote[]; results: { id: string; per: Record<string, number>; total: number; rank: number }[];
 };
 
@@ -87,6 +87,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
   const [kind, setKind] = useState<string>(initialKind);
   const [list, setList] = useState<Summary[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const detailRef = useRef<HTMLElement>(null);
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
@@ -110,6 +111,10 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
     if (!openId) return setD(null);
     loadDetail(openId).catch((e) => setError(e.message));
   }, [openId, loadDetail]);
+  const shownId = d?.id;
+  useEffect(() => {
+    if (shownId) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); // 點清單後捲到下面的內容
+  }, [shownId]);
 
   const run = async (fn: () => Promise<unknown>, after?: () => Promise<unknown>) => {
     setError("");
@@ -253,7 +258,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
           </tr></thead>
           <tbody>
             {sortRows(shown, sort).map((r) => (
-              <tr key={r.id} className={`border-t ${openId === r.id ? "bg-slate-50" : ""}`} data-code={r.code ?? ""}>
+              <tr key={r.id} className={`cursor-pointer border-t hover:bg-slate-50 ${openId === r.id ? "bg-slate-100" : ""}`} data-code={r.code ?? ""} onClick={(e) => { if ((e.target as HTMLElement).closest("button,a")) return; setOpenId(r.id); setArmDel(false); setPickAward(false); }}>
                 <td className="px-3 py-1" data-col="thumb">
                   {r.thumbId ? (
                     <button type="button" onClick={() => { setOpenId(r.id); setArmDel(false); setPickAward(false); }} aria-label={`${r.title} 的圖片（共 ${r.imageCount} 張）`} className="relative block">
@@ -289,7 +294,9 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
       </details>
 
       {d && (
-        <section aria-label="RFQ 內容" className="space-y-4 rounded-lg border bg-white p-3" key={d.id}>
+        <section aria-label="RFQ 內容" ref={detailRef} className="scroll-mt-4 rounded-lg border bg-white p-3" key={d.id}>
+          {!d.canEdit && <p role="status" className="mb-3 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">你只有檢視權限，不能修改這張 RFQ（要修改請找建立者、管理者或專案擁有者把你設成編輯者）。</p>}
+          <fieldset disabled={!d.canEdit} className="m-0 min-w-0 space-y-4 border-0 p-0">
           <div className="flex flex-wrap items-center gap-2">
             <input aria-label="RFQ 專案名稱" defaultValue={d.title} onBlur={(e) => e.target.value.trim() && e.target.value !== d.title && patchRfq({ title: e.target.value })} className={`${inp} w-64 font-semibold`} />
             <select aria-label="RFQ 狀態" value={pickAward ? "awarded" : d.status} onChange={(e) => (e.target.value === "awarded" ? setPickAward(true) : (setPickAward(false), patchRfq({ status: e.target.value })))} className={inp}>
@@ -334,7 +341,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
                 ))}
               </ul>
             )}
-            <PasteZone label="RFQ 貼上圖片" onFiles={(fs) => run(async () => { for (const f of fs) await uploadImage(d.id, f); })} />
+            {d.canEdit && <PasteZone label="RFQ 貼上圖片" onFiles={(fs) => run(async () => { for (const f of fs) await uploadImage(d.id, f); })} />}
           </div>
           <textarea aria-label="RFQ 說明" defaultValue={d.description} onBlur={(e) => e.target.value !== d.description && patchRfq({ description: e.target.value })} placeholder="需求說明、規格、數量…（離開欄位自動儲存）" rows={2} className={`${inp} w-full`} />
 
@@ -399,6 +406,7 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
               <button disabled={!nq.vendor.trim()} onClick={() => run(async () => { await call("POST", `/api/rfq/${d.id}/quotes`, { vendor: nq.vendor, price: num(nq.price), leadDays: num(nq.leadDays) }); setNq({ vendor: "", price: "", leadDays: "" }); })} className="rounded bg-slate-900 px-3 py-1.5 text-white disabled:opacity-40">＋ 新增供應商</button>
             </div>
           </div>
+          </fieldset>
         </section>
       )}
     </div>
