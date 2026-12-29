@@ -19,7 +19,7 @@ export async function rfqScope(user: U): Promise<Prisma.RfqWhereInput> {
 }
 
 export async function requireRfq(user: U, id: string) {
-  const rfq = await db.rfq.findFirst({ where: { AND: [{ id }, await rfqScope(user)] }, include: { criteria: { orderBy: { position: "asc" } }, quotes: { orderBy: { createdAt: "asc" } }, images: { orderBy: { createdAt: "asc" }, select: { id: true, filename: true } } } });
+  const rfq = await db.rfq.findFirst({ where: { AND: [{ id }, await rfqScope(user)] }, include: { criteria: { orderBy: { position: "asc" } }, quotes: { orderBy: { createdAt: "asc" } }, images: { orderBy: { createdAt: "asc" }, select: { id: true, filename: true } }, files: { orderBy: { createdAt: "asc" }, select: { id: true, filename: true, size: true } } } });
   if (!rfq) throw new PermissionError("找不到這張 RFQ", 404);
   return rfq;
 }
@@ -147,3 +147,4 @@ export function rfqListCsv(rows: { code: string | null; industry: string; custom
 
 /** 每張 RFQ 最多幾張圖片 */
 export const RFQ_IMAGE_LIMIT = 8;
+export const RFQ_FILE_LIMIT = 30;
