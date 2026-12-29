@@ -94,6 +94,27 @@ test("應力應變模擬：工具頁有入口；要登入；用 iframe 嵌入外
   await expect(page.getByRole("link", { name: /在新分頁開啟/ })).toHaveAttribute("href", "https://rboneone-png.github.io/Mec_simulation/");
 });
 
+test("CPK 常態分析：工具頁有入口；要登入；內建頁面能算出 Cpk", async ({ page, context }) => {
+  expect((await fetch(`${APP}/tools/cpk`, { redirect: "manual" })).headers.get("location")).toContain("/login");
+  expect((await fetch(`${APP}/cpk/index.html`, { redirect: "manual" })).status).toBeGreaterThanOrEqual(300); // 未登入不給靜態檔
+  const cookie = await loginCookie((await createUser({ name: "製程人" })).email);
+  expect((await fetch(`${APP}/cpk/index.html`, { headers: { cookie } })).status).toBe(200);
+
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  const bad: string[] = [];
+  page.on("console", (m) => { if (/content security policy/i.test(m.text())) bad.push(m.text()); });
+  page.on("pageerror", (e) => bad.push(e.message));
+  await page.goto("/tools");
+  await page.getByRole("link", { name: /CPK 常態分析/ }).click();
+  await expect(page).toHaveURL(/\/tools\/cpk$/);
+  const f = page.frameLocator('iframe[title="CPK 常態分析"]');
+  await f.locator("#demo").click(); // 載入範例：100 筆、規格 9.95～10.05
+  await expect(f.locator("#kpis")).toContainText("Cpk（短期）");
+  await expect(f.locator("#verdict")).toContainText("製程等級");
+  await expect(f.locator("#hist svg")).toBeVisible();
+  expect(bad).toEqual([]);
+});
+
 test("2D CAD：工具頁有入口；要登入；用 iframe 嵌入外部網頁，CSP 允許該來源", async ({ page, context }) => {
   expect((await fetch(`${APP}/tools/cad-2d`, { redirect: "manual" })).headers.get("location")).toContain("/login");
   const cookie = await loginCookie((await createUser({ name: "繪圖人" })).email);
