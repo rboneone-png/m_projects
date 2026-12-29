@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPK 常態分析</title>
+<meta name="claude:search" content="製程能力分析工具：貼上量測數據或開啟 Excel、CSV、TXT 檔，輸入規格上下限後計算 Cp、Cpk、Pp、Ppk、不良率 PPM。附直方圖與常態曲線、Anderson-Darling 常態性檢定、管制圖與常態機率圖。又稱 SPC、process capability。">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1c2530;--sub:#64707d;--line:#dde3e9;--accent:#1f6feb;--bar:#a9c8f5;--good:#1a7f45;--warn:#a86a00;--bad:#c62f2f;--within:#e07b00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161b;--card:#1b2129;--ink:#e6ebf0;--sub:#95a1ae;--line:#2d3641;--accent:#5b9bff;--bar:#35527d;--good:#4cc47e;--warn:#e0a63a;--bad:#f0706a;--within:#ffa23e}}
+:root[data-theme="dark"]{--bg:#12161b;--card:#1b2129;--ink:#e6ebf0;--sub:#95a1ae;--line:#2d3641;--accent:#5b9bff;--bar:#35527d;--good:#4cc47e;--warn:#e0a63a;--bad:#f0706a;--within:#ffa23e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft JhengHei",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 2px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:14px;min-width:0}
+.input{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.input .card{margin-top:14px}
+textarea{width:100%;resize:vertical;font:13px/1.5 Consolas,monospace;white-space:pre}
+.gridbox{height:340px;min-height:160px;overflow:auto;resize:vertical;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.gridbox table{width:100%;border-collapse:separate;border-spacing:0;font:13px/1.4 Consolas,"Microsoft JhengHei",monospace}
+.gridbox th,.gridbox td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:92px}
+.gridbox th{position:sticky;top:0;background:var(--card);z-index:1}
+.gridbox tr>:first-child{min-width:46px;width:46px;text-align:center;color:var(--sub);background:var(--card)}
+.gridbox input{border:0;border-radius:0;background:transparent;font:inherit;padding:5px 8px}
+.gridbox th input{text-align:center;font-weight:600}
+.gridbox input:focus{outline:2px solid var(--accent);outline-offset:-2px}
+textarea,input,select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+input,select{width:100%;font:inherit}
+label{display:block;font-size:13px;color:var(--sub)}
+.fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.fields2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button,.file{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:7px 14px;display:inline-block}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.drag{outline:2px dashed var(--accent)}
+#msg{margin-top:10px;font-size:13px;color:var(--warn);white-space:pre-line}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:4px 2px;border-bottom:1px solid var(--line);text-align:right}
+td:first-child,th:first-child{text-align:left;color:var(--sub)}
+svg{width:100%;height:auto;display:block;font:11px "Segoe UI","Microsoft JhengHei",sans-serif}
+svg text{fill:var(--sub)}
+.verdict{margin:12px 0 0;font-size:15px}
+.scroll{overflow-x:auto}
+#sumfold summary{cursor:pointer;user-select:none}
+#sumfold summary h2{display:inline;margin:0 10px 0 4px}
+#sumtable{font-size:13px;white-space:nowrap}
+#sumtable th,#sumtable td{padding:4px 6px}
+#sumtable input{width:84px;padding:4px 6px}
+#sumtable tr.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.checks label{display:inline-block;margin:0 14px 6px 0;color:var(--ink)}
+.checks input{width:auto;margin-right:5px}
+.fields3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.viol{font-size:13px;color:var(--warn);white-space:pre-line}
+#report{position:fixed;inset:0;z-index:20;overflow:auto;background:#777d;padding:12px}
+#rbar{max-width:760px;margin:0 auto 10px;background:var(--card);border-radius:8px;padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+dialog{width:min(440px,92vw);border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:18px}
+dialog::backdrop{background:#0007}
+[hidden]{display:none!important}
+@media (max-width:760px){.input{grid-template-columns:minmax(0,1fr)}}
+@media print{body{background:#fff}main,#rbar{display:none!important}#report{position:static;overflow:visible;background:none;padding:0}}
+</style>
+<style id="rcss">
+.sheet{--card:#fff;--ink:#111;--sub:#444;--line:#ccc;--accent:#1f6feb;--bar:#a9c8f5;--good:#1a7f45;--warn:#a86a00;--bad:#c62f2f;--within:#e07b00;box-sizing:border-box;width:100%;max-width:680px;margin:0 auto 12px;background:#fff;color:#111;padding:20px;font:12px/1.4 "Segoe UI","Microsoft JhengHei",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet h1{font-size:19px;text-align:center;margin:0 0 8px}
+.sheet h3{font-size:13px;margin:8px 0 2px}
+.sheet table{width:100%;border-collapse:collapse}
+.sheet th,.sheet td{border:1px solid #bbb;padding:2px 6px;text-align:left}
+.sheet th{background:#eef1f5;font-weight:600;color:#111}
+.sheet svg{width:100%;height:auto;display:block;font:11px "Segoe UI","Microsoft JhengHei",sans-serif}
+.sheet svg text{fill:#444}
+.sheet svg{max-height:210px;margin:0 auto}
+.sheet .cols{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
+.sheet .cols>*{flex:1;min-width:0}
+.sheet .good{color:#1a7f45}.sheet .warn{color:#a86a00}.sheet .bad{color:#c62f2f}
+.sheet .sign{display:flex;gap:24px;margin-top:22px}
+.sheet .sign div{flex:1;border-bottom:1px solid #111;padding-bottom:2px}
+@page{size:A4;margin:8mm}
+@media print{.sheet{zoom:.95;width:680px;max-width:none;margin:0 auto;padding:0;break-after:page}.sheet:last-child{break-after:auto}}
+</style>
+</head>
+<body>
+<main>
+<h1>CPK 常態分析</h1>
+<div class="sub">貼上數據或開啟檔案（Excel .xlsx、CSV、TXT）。所有計算都在你的瀏覽器內完成，數據不會上傳。</div>
+
+<div class="input">
+  <section class="card" id="drop">
+    <h2>1. 量測數據</h2>
+    <div class="sub" style="margin-bottom:8px">點任一格後按 Ctrl+V 貼上（可整欄或多欄）。Enter 往下一格，格子不夠會自動增加。檔案也可拖曳到這裡。</div>
+    <div class="gridbox" id="grid"></div>
+    <textarea id="data" hidden></textarea>
+    <div class="row">
+      <button id="toend">到最後一筆</button>
+      <button id="addcol">＋欄</button>
+      <button id="delcol">刪除欄</button>
+      <button id="delrow">刪除列</button>
+      <button id="undo" disabled>復原</button>
+      <span class="sub" id="count"></span>
+    </div>
+    <div class="row">
+      <label class="file">開啟檔案<input type="file" id="file" accept=".xlsx,.csv,.txt,.tsv,.json" hidden></label>
+      <select id="sheet" hidden style="width:auto" aria-label="工作表"></select>
+      <button id="demo">載入範例</button>
+      <button id="clear">清除</button>
+    </div>
+    <input type="hidden" id="fname"><input type="hidden" id="rname">
+    <div class="row">
+      <button id="saveproj">儲存專案檔</button>
+      <button id="savecsv">儲存結果（Excel 可開）</button>
+      <span class="sub" id="fmsg" role="status"></span>
+    </div>
+    <div class="sub" style="margin-top:6px">專案檔（.json）保存數據、規格、設定和報告欄位，之後用「開啟檔案」接著做。</div>
+  </section>
+  <section class="card">
+    <h2>2. 規格與設定</h2>
+    <div class="fields">
+      <label>規格下限 LSL<input id="lsl" inputmode="decimal"></label>
+      <label>目標值 Target<input id="tgt" inputmode="decimal" placeholder="可空白"></label>
+      <label>規格上限 USL<input id="usl" inputmode="decimal"></label>
+    </div>
+    <div class="fields2">
+      <label>分析欄位<select id="col"></select></label>
+      <label>子組大小 n<input id="sub" type="number" min="1" max="50" value="1"></label>
+    </div>
+    <div class="sub" style="margin-top:8px">單邊規格只填一邊即可。n=1 用移動全距估計組內標準差；n=2～10 用 R̄/d₂；n&gt;10 用合併標準差。</div>
+    <label style="margin-top:10px">非常態處理<select id="trans"><option value="none">不轉換</option><option value="boxcox">Box-Cox 轉換（只套用在非常態的尺寸，數據須大於 0）</option></select></label>
+    <div class="row"><button class="primary" id="run">開始分析</button></div>
+    <div id="msg" role="status"></div>
+  </section>
+</div>
+
+<section class="card" id="summary" hidden>
+  <details id="sumfold">
+  <summary><h2>多尺寸總表</h2><span class="sub" id="sumhint"></span></summary>
+  <div class="sub" style="margin:10px 0 8px">每個尺寸各自填規格，結果立即更新。按「看圖」查看該尺寸的詳細分析。</div>
+  <div class="scroll"><table id="sumtable"></table></div>
+  <div class="row"><button id="sumcopy">複製總表</button><button id="sumreport">全部尺寸報告</button><span class="sub" id="sumcopied"></span></div>
+  </details>
+</section>
+
+<div id="out" hidden>
+  <section class="card">
+    <h2>分析結果</h2>
+    <div class="kpis" id="kpis"></div>
+    <p class="verdict" id="verdict"></p>
+    <div class="tables" id="tables"></div>
+    <div id="outliers" style="margin-top:14px"></div>
+    <div class="row noprint"><button id="copy">複製結果（可貼到 Excel）</button><span class="sub" id="copied"></span></div>
+    <textarea id="copybox" hidden readonly style="height:140px;margin-top:8px"></textarea>
+  </section>
+  <section class="card"><h2>直方圖與常態曲線</h2><div id="hist"></div></section>
+  <section class="card"><h2 id="t1">管制圖</h2><div id="c1"></div><div class="viol" id="v1"></div><h2 id="t2" style="margin-top:14px"></h2><div id="c2"></div><div class="viol" id="v2"></div><div class="sub">紅點：超出管制界限；橘點：符合異常判讀規則。</div></section>
+  <section class="card"><h2>常態機率圖</h2><div style="max-width:620px" id="pp"></div><div class="sub">點越貼近直線，資料越接近常態分布。</div></section>
+  <section class="card">
+    <h2>一頁式報告</h2>
+    <div class="fields3">
+      <label>料號<input id="r_part"></label>
+      <label>品名<input id="r_name"></label>
+      <label>尺寸 / 特性名稱<input id="r_dim" placeholder="空白則用欄名"></label>
+      <label>量測人員<input id="r_op"></label>
+      <label>量測儀器<input id="r_gauge"></label>
+      <label>日期<input id="r_date" type="date"></label>
+    </div>
+    <label style="margin-top:10px">備註<input id="r_note"></label>
+    <div class="row"><button class="primary" id="preview">預覽報告</button></div>
+  </section>
+</div>
+</main>
+<dialog id="namebox" aria-labelledby="nametitle">
+  <label id="nametitle" for="nameinput">儲存檔名</label>
+  <div class="row" style="flex-wrap:nowrap"><input id="nameinput" autocomplete="off"><span id="nameext"></span></div>
+  <div class="sub" style="margin-top:8px">這個畫面無法取代原有檔案，同名時瀏覽器通常會另存成「檔名 (1)」。要取代原檔，請用 Edge 或 Chrome 開啟電腦上的 CPK常態分析.html。</div>
+  <div class="row" style="justify-content:flex-end"><button id="namecancel">取消</button><button class="primary" id="nameok">儲存</button></div>
+</dialog>
+<div id="report" hidden>
+  <div id="rbar"><button id="rprint" hidden>列印 / 存 PDF</button><button class="primary" id="rsave" hidden>下載報告檔</button><button id="rclose">關閉</button><span class="sub" id="rmsg"></span></div>
+  <div id="sheets"></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const NUM = /^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/;
+const D2 = [0,0,1.128,1.693,2.059,2.326,2.534,2.704,2.847,2.970,3.078];
+const D3 = [0,0,0,0,0,0,0,0.076,0.136,0.184,0.223];
+const D4 = [0,0,3.267,2.574,2.282,2.114,2.004,1.924,1.864,1.816,1.777];
+
+/* ---------- 解析 ---------- */
+function parse(text){
+  const kept = text.replace(/\r/g,'').split('\n').map((l,i) => [l,i]).filter(x => x[0].trim() !== '');
+  const lines = kept.map(x => x[0]), src = kept.map(x => x[1]);
+  const tab = lines.some(l => l.includes('\t'));
+  const rows = lines.map(l => (tab ? l.split('\t') : l.trim().split(/[,;，；、\s]+/))
+    .map(c => c.trim().replace(/^"(.*)"$/,'$1')));
+  let header = null;
+  if (rows.length > 1 && rows[0].some(c => c !== '' && !NUM.test(c)) && !rows[0].some(c => NUM.test(c))) { header = rows.shift(); src.shift(); }
+  const width = rows.reduce((m,r) => Math.max(m,r.length), 0);
+  return {rows, header, width, src: src.map(i => header ? i-1 : i)};
+}
+// 單列或單欄（或不規則換行）視為一串數據
+function isTable(p){
+  if (p.rows.length < 2 || p.width < 2) return false;
+  const full = p.rows.filter(r => r.length === p.width).length;
+  return full >= p.rows.length * 0.8;
+}
+function numericCols(p){
+  const out = [];
+  for (let j=0;j<p.width;j++){
+    const n = p.rows.filter(r => NUM.test(r[j] ?? '')).length;
+    const filled = p.rows.filter(r => (r[j] ?? '') !== '').length;
+    if (n >= 2 && n >= filled*0.5) out.push(j);
+  }
+  return out;
+}
+function isIndex(p,j){
+  const v = p.rows.map(r => r[j]).filter(c => NUM.test(c ?? '')).map(Number);
+  return v.length > 2 && v.every((x,i) => Number.isInteger(x) && (i===0 || x === v[i-1]+1));
+}
+let colKey = '';
+function refreshColumns(){
+  const p = parse($('data').value), sel = $('col');
+  const cols = isTable(p) ? numericCols(p) : [];
+  const key = JSON.stringify([cols, p.header]);
+  if (key === colKey) return;
+  colKey = key;
+  const prev = sel.value;
+  sel.textContent = '';
+  if (cols.length < 2 && !(cols.length === 1 && p.width > 1)){
+    sel.add(new Option('全部數據','all'));
+    return;
+  }
+  cols.forEach(j => sel.add(new Option(p.header?.[j] || `第 ${j+1} 欄`, String(j))));
+  if (cols.length > 1) sel.add(new Option('全部欄位（每列為一組子組）','rows'));
+  const best = cols.find(j => !isIndex(p,j));
+  if (best !== undefined) sel.value = String(best);
+  if (prev !== 'all' && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+}
+// mode: 'all'、'rows' 或欄位索引
+function collect(mode, p){
+  let skipped = 0, groups = null, size = null;
+  const items = [], outAll = [];
+  const take = (c,r,key) => {
+    if (c === undefined || c === '') return null;
+    if (!NUM.test(c)){ skipped++; return null; }
+    const it = {v:Number(c), row:p.src[r]+1, id:`${key}|${p.src[r]}|${Number(c)}`, name:key};
+    if (excluded.has(it.id)){ outAll.push(it); return null; }
+    items.push(it); return it;
+  };
+  if (mode === 'rows'){
+    const cols = dimCols(p);
+    groups = []; size = cols.length;
+    p.rows.forEach((row,r) => {
+      const g = cols.map(j => take(row[j],r,keyOf(p,j))).filter(Boolean);
+      if (g.length) groups.push(g.map(x => x.v));
+    });
+  } else p.rows.forEach((row,r) => {
+    if (mode === 'all') row.forEach((c,j) => take(c,r,keyOf(p,j)));
+    else take(row[Number(mode)],r,keyOf(p,Number(mode)));
+  });
+  return {items, values: items.map(x => x.v), removed: outAll, skipped, groups, size};
+}
+const keyOf = (p,j) => p.header?.[j] || '#'+j;
+function dimCols(p){
+  const cols = numericCols(p), real = cols.filter(j => !isIndex(p,j));
+  return real.length ? real : cols;
+}
+
+/* ---------- 統計 ---------- */
+const sum = a => a.reduce((s,x) => s+x, 0);
+const mean = a => sum(a)/a.length;
+const sd = (a,m=mean(a)) => Math.sqrt(sum(a.map(x => (x-m)**2))/(a.length-1));
+const range = a => Math.max(...a) - Math.min(...a);
+function erfc(x){
+  const z = Math.abs(x), t = 1/(1+0.5*z);
+  const r = t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));
+  return x >= 0 ? r : 2-r;
+}
+const cdf = z => 0.5*erfc(-z/Math.SQRT2);
+function inv(p){
+  const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],
+    b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],
+    c=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+    d=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416];
+  if (p < 0.02425 || p > 0.97575){
+    const q = Math.sqrt(-2*Math.log(p<0.5?p:1-p));
+    const x = (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    return p<0.5 ? x : -x;
+  }
+  const q = p-0.5, r = q*q;
+  return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+function andersonDarling(sorted,m,s){
+  const n = sorted.length; let acc = 0;
+  for (let i=0;i<n;i++){
+    const lo = Math.max(cdf((sorted[i]-m)/s),1e-300);
+    const hi = Math.max(cdf(-(sorted[n-1-i]-m)/s),1e-300);
+    acc += (2*i+1)*(Math.log(lo)+Math.log(hi));
+  }
+  const a2 = -n - acc/n, z = a2*(1+0.75/n+2.25/(n*n));
+  let p;
+  if (z >= 0.6) p = Math.exp(1.2937-5.709*z+0.0186*z*z);
+  else if (z >= 0.34) p = Math.exp(0.9177-4.279*z-1.38*z*z);
+  else if (z >= 0.2) p = 1-Math.exp(-8.318+42.796*z-59.938*z*z);
+  else p = 1-Math.exp(-13.436+101.14*z-223.73*z*z);
+  return {a2, p: z > 13 ? 0 : Math.min(1,Math.max(0,p))};
+}
+function withinSigma(v,groups,n){
+  if (n === 1){
+    const mr = v.slice(1).map((x,i) => Math.abs(x-v[i]));
+    return {sigma: mean(mr)/D2[2], mr, method:'移動全距 MR̄/d₂'};
+  }
+  const full = groups.filter(g => g.length === n);
+  if (!full.length) return null;
+  if (n <= 10) return {sigma: mean(full.map(range))/D2[n], full, method:'R̄/d₂'};
+  const sp = Math.sqrt(sum(full.map(g => sd(g)**2))/full.length);
+  return {sigma: sp, full, method:'合併標準差'};
+}
+function capability(m,s,lsl,usl){
+  const u = usl === null ? null : (usl-m)/(3*s), l = lsl === null ? null : (m-lsl)/(3*s);
+  return {
+    c: u !== null && l !== null ? (usl-lsl)/(6*s) : null,
+    u, l, k: Math.min(...[u,l].filter(x => x !== null)),
+    ppm: ((usl === null ? 0 : cdf((m-usl)/s)) + (lsl === null ? 0 : cdf((lsl-m)/s)))*1e6
+  };
+}
+
+/* ---------- 顯示 ---------- */
+const f = (x,d=3) => x === null || x === undefined || !Number.isFinite(x) ? '—' : x.toFixed(d);
+const g = x => x === null || !Number.isFinite(x) ? '—' : String(Number(x.toPrecision(7)));
+const cls = x => x === null ? '' : x >= 1.33 ? 'good' : x >= 1 ? 'warn' : 'bad';
+function grade(k){
+  if (k >= 1.67) return ['A+','能力非常充足'];
+  if (k >= 1.33) return ['A','能力足夠，維持管制'];
+  if (k >= 1.0) return ['B','能力尚可，需加強管制與改善'];
+  if (k >= 0.67) return ['C','能力不足，需改善製程並加嚴檢驗'];
+  return ['D','能力嚴重不足，應停線檢討'];
+}
+const ticks = (a,b,n=6) => Array.from({length:n},(_,i) => a+(b-a)*i/(n-1));
+const short = x => String(Number(x.toPrecision(5)));
+const line = (x1,y1,x2,y2,color,extra='') => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" ${extra}/>`;
+const text = (x,y,t,anchor='middle',style='') => `<text x="${x}" y="${y}" text-anchor="${anchor}" style="${style}">${t}</text>`;
+
+function histogram(v,m,s,sw,lsl,usl,tgt,density){
+  const W=900,H=340,L=44,R=14,T=34,B=30;
+  const min = Math.min(...v), max = Math.max(...v);
+  let bins = Math.max(7,Math.min(30,Math.ceil(Math.sqrt(v.length))));
+  const bw = (max-min)/bins || s;
+  const counts = Array(bins).fill(0);
+  v.forEach(x => counts[Math.min(bins-1,Math.floor((x-min)/bw))]++);
+  const refs = [lsl,usl,tgt].filter(x => x !== null);
+  let lo = Math.min(min,m-3.5*s,...refs), hi = Math.max(max,m+3.5*s,...refs);
+  const pad = (hi-lo)*0.04; lo -= pad; hi += pad;
+  const pdf = (x,sg) => v.length*bw*Math.exp(-0.5*((x-m)/sg)**2)/(sg*Math.sqrt(2*Math.PI));
+  const fit = density ? x => v.length*bw*density(x) : x => pdf(x,s);
+  const top = Math.max(...counts,...ticks(lo,hi,240).map(fit),sw>0?pdf(m,sw):0)*1.08;
+  const X = x => L+(x-lo)/(hi-lo)*(W-L-R), Y = y => H-B-y/top*(H-T-B);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="直方圖">`;
+  ticks(0,top,5).forEach(t => o += line(L,Y(t),W-R,Y(t),'var(--line)')+text(L-6,Y(t)+4,Math.round(t),'end'));
+  ticks(lo,hi,9).forEach(t => o += text(X(t),H-10,short(t)));
+  counts.forEach((c,i) => o += `<rect x="${X(min+i*bw)+.5}" y="${Y(c)}" width="${Math.max(1,X(min+(i+1)*bw)-X(min+i*bw)-1)}" height="${H-B-Y(c)}" fill="var(--bar)"><title>${short(min+i*bw)} ～ ${short(min+(i+1)*bw)}：${c} 筆</title></rect>`);
+  const curve = fn => ticks(lo,hi,240).map((x,i) => `${i?'L':'M'}${X(x).toFixed(1)} ${Y(fn(x)).toFixed(1)}`).join('');
+  o += `<path d="${curve(fit)}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  if (sw > 0) o += `<path d="${curve(x => pdf(x,sw))}" fill="none" stroke="var(--within)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  [[lsl,'LSL','var(--bad)',12],[usl,'USL','var(--bad)',12],[tgt,'T','var(--good)',26],[m,'x̄','var(--ink)',26]].forEach(([x,name,color,y]) => {
+    if (x === null) return;
+    o += line(X(x),y+4,X(x),H-B,color,'stroke-width="1.5"'+(name==='x̄'?' stroke-dasharray="3 3"':''));
+    o += text(X(x),y,`${name} ${short(x)}`,'middle',`fill:${color}`);
+  });
+  return o+`</svg><div style="font-size:12px;color:var(--sub)">${density ? '藍實線：依 Box-Cox 轉換回推的分布' : '藍實線：整體標準差　橘虛線：組內標準差'}</div>`;
+}
+function controlChart(pts,cl,ucl,lcl,flags={}){
+  const W=900,H=240,L=62,R=90,T=12,B=24;
+  let lo = Math.min(lcl,...pts), hi = Math.max(ucl,...pts);
+  const pad = (hi-lo)*0.08 || 1; lo -= pad; hi += pad;
+  const X = i => L+(pts.length === 1 ? .5 : i/(pts.length-1))*(W-L-R), Y = y => H-B-(y-lo)/(hi-lo)*(H-T-B);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="管制圖">`;
+  ticks(lo,hi,5).forEach(t => o += text(L-6,Y(t)+4,short(t),'end'));
+  [[ucl,'UCL','var(--bad)'],[cl,'CL','var(--good)'],[lcl,'LCL','var(--bad)']].forEach(([y,n,c]) =>
+    o += line(L,Y(y),W-R,Y(y),c,'stroke-dasharray="5 4"')+text(W-R+6,Y(y)+4,`${n} ${short(y)}`,'start'));
+  o += `<polyline points="${pts.map((y,i) => `${X(i)},${Y(y)}`).join(' ')}" fill="none" stroke="var(--accent)"/>`;
+  pts.forEach((y,i) => {
+    const out = y > ucl || y < lcl, hit = flags[i];
+    o += `<circle cx="${X(i)}" cy="${Y(y)}" r="${out||hit?4:pts.length>200?1.5:2.8}" fill="${out?'var(--bad)':hit?'var(--within)':'var(--accent)'}"><title>#${i+1}：${short(y)}${hit?'（'+hit.join('、')+'）':''}</title></circle>`;
+  });
+  const step = Math.max(1,Math.ceil(pts.length/15));
+  for (let i=0;i<pts.length;i+=step) o += text(X(i),H-6,i+1);
+  return o+'</svg>';
+}
+function probPlot(sorted,m,s){
+  const W=600,H=380,L=52,R=14,T=12,B=30, n=sorted.length;
+  const z = sorted.map((_,i) => inv((i+1-0.375)/(n+0.25)));
+  const lim = Math.max(3,Math.abs(z[0])+0.2);
+  let lo = Math.min(sorted[0],m-lim*s), hi = Math.max(sorted[n-1],m+lim*s);
+  const X = x => L+(x-lo)/(hi-lo)*(W-L-R), Y = q => H-B-(q+lim)/(2*lim)*(H-T-B);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="常態機率圖">`;
+  [0.1,1,5,20,50,80,95,99,99.9].forEach(pc => { const q = inv(pc/100); if (Math.abs(q) <= lim) o += line(L,Y(q),W-R,Y(q),'var(--line)')+text(L-6,Y(q)+4,pc+'%','end'); });
+  ticks(lo,hi,6).forEach(t => o += text(X(t),H-10,short(t)));
+  o += line(X(m-lim*s),Y(-lim),X(m+lim*s),Y(lim),'var(--bad)');
+  sorted.forEach((x,i) => o += `<circle cx="${X(x)}" cy="${Y(z[i])}" r="${n>300?1.6:2.8}" fill="var(--accent)"/>`);
+  return o+'</svg>';
+}
+const table = (title,rows) => `<div><table><tr><th>${title}</th><th></th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>`;
+
+/* ---------- 計算 ---------- */
+const RULES = ['超出管制界限','連續 9 點在中心線同一側','連續 6 點持續上升或下降','3 點中有 2 點超過同側 2σ','5 點中有 4 點超過同側 1σ'];
+function checkRules(pts,cl,sigma,only1){
+  const flags = {}, hits = RULES.map(() => []);
+  const flag = (i,k) => { (flags[i] ??= []).push(RULES[k]); hits[k].push(i+1); };
+  const z = pts.map(y => (y-cl)/sigma);
+  pts.forEach((y,i) => {
+    if (Math.abs(z[i]) > 3+1e-9) flag(i,0);
+    if (only1) return;
+    const last = n => i+1 >= n ? z.slice(i+1-n,i+1) : null;
+    const nine = last(9);
+    if (nine && (nine.every(x => x > 0) || nine.every(x => x < 0))) flag(i,1);
+    if (i >= 5){
+      const w = pts.slice(i-5,i+1), d = w.slice(1).map((x,j) => x-w[j]);
+      if (d.every(x => x > 0) || d.every(x => x < 0)) flag(i,2);
+    }
+    for (const side of [1,-1]){
+      const three = last(3), five = last(5);
+      if (three && z[i]*side > 2 && three.filter(x => x*side > 2).length >= 2) flag(i,3);
+      if (five && z[i]*side > 1 && five.filter(x => x*side > 1).length >= 4) flag(i,4);
+    }
+  });
+  const list = hits.map((h,k) => h.length ? `${RULES[k]}：第 ${h.slice(0,12).join('、')}${h.length>12?'…':''} 點` : null).filter(Boolean);
+  return {flags, text: list.join('\n')};
+}
+function boxCox(v){
+  const gm = Math.exp(mean(v.map(Math.log))), lz = v.map(x => Math.log(x/gm));
+  const tr = (l,z) => Math.abs(l) < 1e-9 ? z : Math.expm1(l*z)/l;
+  let best = 1, score = -Infinity;
+  for (let i=-500;i<=500;i++){
+    const l = i/100, y = lz.map(z => tr(l,z)), m = mean(y);
+    const q = -Math.log(sum(y.map(x => (x-m)**2))/y.length);
+    if (q > score){ score = q; best = l; }
+  }
+  return {
+    lambda: best, gm,
+    f: x => x > 0 ? tr(best,Math.log(x/gm)) : null,
+    slope: x => x > 0 ? Math.pow(x/gm,best-1)/gm : 0
+  };
+}
+function suspects(items){
+  if (items.length < 8) return [];
+  const med = a => { const b = [...a].sort((x,y) => x-y), h = b.length >> 1; return b.length%2 ? b[h] : (b[h-1]+b[h])/2; };
+  const c = med(items.map(x => x.v)), mad = med(items.map(x => Math.abs(x.v-c)));
+  return mad > 0 ? items.filter(x => Math.abs(0.6745*(x.v-c)/mad) > 3.5) : [];
+}
+function compute(mode, spec, p){
+  const bad = e => ({error:e});
+  const [lsl,tgt,usl] = ['lsl','tgt','usl'].map(k => { const t = (spec?.[k] ?? '').trim(); return t === '' ? null : NUM.test(t) ? Number(t) : NaN; });
+  const d = collect(mode,p), v = d.values;
+  if ([lsl,usl,tgt].some(Number.isNaN)) return bad('規格欄位只能輸入數字。');
+  if (v.length < 2) return bad('至少需要 2 筆數值資料。');
+  if (lsl === null && usl === null) return bad('請至少輸入規格下限 LSL 或上限 USL。');
+  if (lsl !== null && usl !== null && usl <= lsl) return bad('規格上限 USL 必須大於下限 LSL。');
+  const n = d.size ?? Math.max(1,Math.min(50,Math.floor(Number($('sub').value)||1)));
+  let groups = d.groups;
+  if (!groups){ groups = []; for (let i=0;i<v.length;i+=n) groups.push(v.slice(i,i+n)); }
+  const m = mean(v), s = sd(v,m);
+  if (!(s > 0)) return bad('所有數值都相同，標準差為 0，無法計算。');
+  const w = withinSigma(v,groups,n);
+  if (!w) return bad(`資料不足以組成任何一個大小為 ${n} 的子組。`);
+  if (!(w.sigma > 0)) return bad('組內變異為 0，無法計算 Cpk。請確認子組大小或量測解析度。');
+
+  // 能力指數在（可能轉換後的）空間計算
+  let bc = null, t = v, tl = lsl, tu = usl, tt = tgt, tg = groups, noLsl = false;
+  if ($('trans').value === 'boxcox' && andersonDarling([...v].sort((a,b) => a-b),m,s).p < 0.05){
+    if (v.some(x => !(x > 0))) return bad('Box-Cox 轉換只適用於全部大於 0 的數據，請改選「不轉換」。');
+    bc = boxCox(v);
+    t = v.map(bc.f); tg = groups.map(g => g.map(bc.f));
+    tl = lsl === null ? null : bc.f(lsl); tu = usl === null ? null : bc.f(usl); tt = tgt === null ? null : bc.f(tgt);
+    if (usl !== null && tu === null) return bad('Box-Cox 轉換下，規格上限必須大於 0。');
+    noLsl = lsl !== null && tl === null;
+    if (noLsl && tu === null) return bad('Box-Cox 轉換下，規格界限必須大於 0。');
+  }
+  const tm = mean(t), ts = sd(t,tm), tw = bc ? withinSigma(t,tg,n).sigma : w.sigma;
+  const cw = capability(tm,tw,tl,tu), co = capability(tm,ts,tl,tu);
+  const sorted = [...v].sort((a,b) => a-b), tsorted = [...t].sort((a,b) => a-b);
+  const below = lsl === null ? 0 : v.filter(x => x < lsl).length, above = usl === null ? 0 : v.filter(x => x > usl).length;
+  return {
+    d, v, n, groups, m, s, w, sw: w.sigma, lsl, usl, tgt, bc, t, tsorted, tm, ts, cw, co, sorted, below, above, noLsl,
+    cpm: tl !== null && tu !== null && tt !== null ? (tu-tl)/(6*Math.sqrt(ts*ts+(tm-tt)**2)) : null,
+    ad: andersonDarling(tsorted,tm,ts), ad0: andersonDarling(sorted,m,s),
+    ca: lsl !== null && usl !== null ? (m-(tgt ?? (usl+lsl)/2))/((usl-lsl)/2) : null
+  };
+}
+function charts(R){
+  const out = {};
+  const chart = (title,pts,cl,ucl,lcl,sigma,only1) => {
+    const c = checkRules(pts,cl,sigma,only1);
+    return {title, svg: controlChart(pts,cl,ucl,lcl,c.flags), text: c.text};
+  };
+  if (R.n === 1){
+    const mrbar = mean(R.w.mr);
+    out.a = chart('個別值管制圖 (I)',R.v,R.m,R.m+3*R.sw,R.m-3*R.sw,R.sw);
+    out.b = chart('移動全距管制圖 (MR)',R.w.mr,mrbar,D4[2]*mrbar,0,(D4[2]-1)*mrbar/3,true);
+  } else {
+    const means = R.w.full.map(mean), xbb = mean(means), sg = R.sw/Math.sqrt(R.n);
+    out.a = chart('X̄ 管制圖',means,xbb,xbb+3*sg,xbb-3*sg,sg);
+    if (R.n <= 10){
+      const rs = R.w.full.map(range), rbar = mean(rs);
+      const r = checkRules(rs,rbar,1,true); // 只判斷上下限
+      const hits = rs.map((x,i) => x > D4[R.n]*rbar || x < D3[R.n]*rbar ? i : -1).filter(i => i >= 0);
+      out.b = {title:'R 管制圖', svg: controlChart(rs,rbar,D4[R.n]*rbar,D3[R.n]*rbar), text: hits.length ? `${RULES[0]}：第 ${hits.map(i => i+1).join('、')} 點` : ''};
+    }
+  }
+  return out;
+}
+function histFor(R){
+  const curve = R.bc ? {
+    s: x => x > 0 ? Math.exp(-0.5*((R.bc.f(x)-R.tm)/R.ts)**2)/(R.ts*Math.sqrt(2*Math.PI))*R.bc.slope(x) : 0
+  } : null;
+  return histogram(R.v,R.m,R.s,R.bc ? 0 : R.sw,R.lsl,R.usl,R.tgt,curve?.s);
+}
+const lambdaNote = R => R.bc ? `Box-Cox λ=${R.bc.lambda.toFixed(2)}` : '';
+
+/* ---------- 顯示 ---------- */
+let report = '', result = null;
+const esc = x => String(x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fail(t){ $('msg').textContent = t; $('out').hidden = true; result = null; }
+function colName(mode,p){
+  if (mode === 'rows') return '全部欄位';
+  const j = mode === 'all' ? (dimCols(p)[0] ?? 0) : Number(mode);
+  return p.header?.[j] ?? (p.width > 1 ? `第 ${j+1} 欄` : '');
+}
+function analyze(){
+  refreshColumns(); syncSpec(); renderSummary();
+  const p = parse($('data').value), mode = $('col').value || 'all';
+  const R = compute(mode, specNow(), p);
+  if (R.error){ fail(R.error); return; }
+  result = R;
+  const {d,v,n,cw,co,ad,lsl,usl,tgt} = R;
+  const notes = [];
+  if (d.skipped) notes.push(`已略過 ${d.skipped} 個非數值內容。`);
+  if (d.removed.length) notes.push(`已排除 ${d.removed.length} 筆數據。`);
+  if (v.length < 30) notes.push(`樣本數只有 ${v.length} 筆，建議至少 30 筆（最好 100 筆以上）。`);
+  if (!d.groups && n > 1 && v.length % n) notes.push(`最後 ${v.length % n} 筆不足一組，組內標準差未納入。`);
+  if (R.noLsl) notes.push('規格下限不大於 0，Box-Cox 轉換下視為無下限（單邊規格）。');
+  if (!['all','rows'].includes(mode) && $('col').options.length > 1) notes.push(`目前分析欄位：${$('col').selectedOptions[0].text}`);
+  $('msg').textContent = notes.join('\n');
+  $('out').hidden = false;
+
+  const kpi = (name,x) => `<div class="kpi">${name}<b class="${cls(x)}">${f(x,2)}</b></div>`;
+  $('kpis').innerHTML = kpi('Cpk（短期）',cw.k)+kpi('Cp（短期）',cw.c)+kpi('Ppk（長期）',co.k)+kpi('Pp（長期）',co.c);
+  const [lv,advice] = grade(cw.k);
+  const normal = ad.p >= 0.05;
+  const pv = x => x < 0.005 ? '&lt; 0.005' : '= '+x.toFixed(3);
+  $('verdict').innerHTML = `製程等級 <b class="${cls(cw.k)}">${lv}</b>：${advice}。<br>常態性檢定：<b class="${normal?'good':'bad'}">${normal?'未拒絕常態分布':'不符合常態分布'}</b>（p ${pv(ad.p)}）`+
+    (R.bc ? `　已套用 ${lambdaNote(R)}（轉換前 p ${pv(R.ad0.p)}）` : '')+
+    (normal ? '' : '　非常態時 Cpk 與 PPM 估計可能失準，請先檢查離群值、混批，或嘗試 Box-Cox 轉換。');
+
+  const sections = [
+    ['基本統計',[['樣本數 N',v.length],['平均值 x̄',g(R.m)],['最大值',g(R.sorted.at(-1))],['最小值',g(R.sorted[0])],['全距 R',g(range(v))],['整體標準差 σ（整體）',g(R.s)],['組內標準差 σ（組內）',g(R.sw)],['組內估計方法',`${R.w.method}（n=${n}）`]]],
+    ['能力指數',[['LSL / Target / USL',`${g(lsl)} / ${g(tgt)} / ${g(usl)}`],['Ca（偏移度）',R.ca === null ? '—' : (R.ca*100).toFixed(1)+'%'],['Cpu / Cpl',`${f(cw.u)} / ${f(cw.l)}`],['Cp / Cpk',`${f(cw.c)} / ${f(cw.k)}`],['Ppu / Ppl',`${f(co.u)} / ${f(co.l)}`],['Pp / Ppk',`${f(co.c)} / ${f(co.k)}`],['Cpm',f(R.cpm)],['Anderson-Darling A²',f(ad.a2)]]],
+    ['不良率 PPM',[['實測超下限 / 超上限',`${R.below} / ${R.above} 筆`],['實測 PPM',f((R.below+R.above)/v.length*1e6,1)],['預估 PPM（組內）',f(cw.ppm,1)],['預估 PPM（整體）',f(co.ppm,1)],['預估良率（整體）',(100-co.ppm/1e4).toFixed(4)+'%']]]
+  ];
+  $('tables').innerHTML = sections.map(x => table(...x)).join('');
+  report = [['Cpk',f(cw.k)],['製程等級',lv],['常態性 p 值',f(ad.p,4)],...(R.bc ? [['轉換',lambdaNote(R)]] : []),...sections.flatMap(x => x[1])].map(r => r.join('\t')).join('\n');
+  $('copied').textContent = ''; $('copybox').hidden = true;
+
+  renderOutliers(R);
+  $('hist').innerHTML = histFor(R);
+  const c = charts(R);
+  $('t1').textContent = c.a.title; $('c1').innerHTML = c.a.svg; $('v1').textContent = c.a.text;
+  $('t2').textContent = c.b?.title ?? ''; $('c2').innerHTML = c.b?.svg ?? ''; $('v2').textContent = c.b?.text ?? '';
+  $('pp').innerHTML = probPlot(R.tsorted,R.tm,R.ts);
+}
+function renderOutliers(R){
+  const flagged = suspects(R.d.items), list = [...R.d.removed, ...flagged].slice(0,40);
+  const el = $('outliers');
+  if (!list.length){ el.innerHTML = '<div class="sub">離群值檢查：未發現可疑數據。</div>'; return; }
+  el.innerHTML = `<div>可疑離群值（勾選即排除後重算，原始數據不會刪除）</div><div class="checks">${list.map(x =>
+    `<label><input type="checkbox" data-id="${esc(x.id)}" ${excluded.has(x.id)?'checked':''}>第 ${x.row} 列：${g(x.v)}</label>`).join('')}</div>
+    <div class="sub">排除前請先確認原因（量測錯誤、混料等），不要只為了讓 Cpk 變好看。</div>`;
+}
+
+/* ---------- 多尺寸總表 ---------- */
+let specs = {}, excluded = new Set(), specKey = '';
+function currentKey(p){
+  const mode = $('col').value || 'all';
+  if (mode === 'rows') return 'rows';
+  return keyOf(p, mode === 'all' ? (dimCols(p)[0] ?? 0) : Number(mode));
+}
+const inputsSpec = () => ({lsl:$('lsl').value, tgt:$('tgt').value, usl:$('usl').value});
+const hasSpec = x => !!x && (x.lsl || x.tgt || x.usl);
+function setInputs(x){ ['lsl','tgt','usl'].forEach(k => $(k).value = x?.[k] ?? ''); }
+// 切換欄位時換上該欄的規格
+function syncSpec(){
+  const p = parse($('data').value), k = currentKey(p);
+  if (k === specKey) return;
+  specKey = k;
+  if (hasSpec(specs[k])) setInputs(specs[k]);
+  else if (dimCols(p).some(j => hasSpec(specs[keyOf(p,j)]))) setInputs(null);
+  else if (hasSpec(inputsSpec())) specs[k] = inputsSpec();
+}
+const specNow = () => inputsSpec();
+let sumSig = '';
+function summaryRows(){
+  const p = parse($('data').value);
+  if (!isTable(p)) return [];
+  const cols = dimCols(p);
+  if (cols.length < 2) return [];
+  return cols.map(j => {
+    const key = keyOf(p,j), name = p.header?.[j] || `第 ${j+1} 欄`;
+    return {j, key, name, R: compute(String(j), specs[key], p)};
+  });
+}
+function cellsFor({R}){
+  if (R.error) return ['','—','—','—','—','—','—','—',esc(R.error)];
+  const [lv] = grade(R.cw.k), c = x => `<span class="${cls(x)}">${f(x,2)}</span>`;
+  return [R.v.length, g(R.m), f(R.cw.c,2), c(R.cw.k), f(R.co.c,2), c(R.co.k), f(R.co.ppm,0), `<b class="${cls(R.cw.k)}">${lv}</b>`,
+    R.ad.p >= 0.05 ? '常態' : '<span class="bad">非常態</span>'];
+}
+const SUMHEAD = ['N','平均','Cp','Cpk','Pp','Ppk','PPM','等級','常態性'];
+function renderSummary(){
+  const rows = summaryRows();
+  $('summary').hidden = !rows.length;
+  if (!rows.length){ sumSig = ''; return; }
+  $('sumhint').textContent = `共 ${rows.length} 個尺寸，點此展開 / 收合`;
+  const sig = JSON.stringify(rows.map(r => [r.j,r.key,r.name]));
+  if (sig !== sumSig){
+    sumSig = sig;
+    $('sumtable').innerHTML = `<tr><th>尺寸</th><th>LSL</th><th>Target</th><th>USL</th>${SUMHEAD.map(h => `<th>${h}</th>`).join('')}<th></th></tr>`+
+      rows.map((r,i) => `<tr data-i="${i}"><td>${esc(r.name)}</td>${['lsl','tgt','usl'].map(k => `<td><input data-k="${esc(r.key)}" data-f="${k}" inputmode="decimal" aria-label="${esc(r.name)} ${k}"></td>`).join('')}${SUMHEAD.map(() => '<td></td>').join('')}<td><button data-view="${r.j}">看圖</button></td></tr>`).join('');
+  }
+  $('sumtable').querySelectorAll('tr[data-i]').forEach((tr,i) => {
+    const r = rows[i];
+    tr.classList.toggle('on', $('col').value === String(r.j));
+    tr.querySelectorAll('input').forEach(e => { if (e !== document.activeElement) e.value = specs[r.key]?.[e.dataset.f] ?? ''; });
+    const vals = hasSpec(specs[r.key]) ? cellsFor(r) : ['','','','','','','','','請填規格'];
+    vals.forEach((x,k) => tr.children[4+k].innerHTML = x);
+  });
+}
+
+/* ---------- 一頁式報告 ---------- */
+function pageFor(R, dimName){
+  const [lv,advice] = grade(R.cw.k), c = charts(R);
+  const val = id => esc($(id).value);
+  const kv = (title,rows) => `<table><tr><th colspan="2">${title}</th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+  const k = x => `<b class="${cls(x)}">${f(x,2)}</b>`;
+  const notes = [c.a.text, c.b?.text].filter(Boolean).join('\n');
+  return `<div class="sheet"><h1>製程能力分析報告</h1>
+  <table><tr><th>料號</th><td>${val('r_part')}</td><th>品名</th><td>${val('r_name')}</td><th>尺寸 / 特性</th><td>${esc(dimName)}</td></tr>
+  <tr><th>量測人員</th><td>${val('r_op')}</td><th>量測儀器</th><td>${val('r_gauge')}</td><th>日期</th><td>${val('r_date')}</td></tr></table>
+  <div class="cols">
+  ${kv('規格與統計',[['LSL / T / USL',`${g(R.lsl)} / ${g(R.tgt)} / ${g(R.usl)}`],['樣本數 / 子組',`${R.v.length} / ${R.n}`],['平均值',g(R.m)],['最大 / 最小',`${g(R.sorted.at(-1))} / ${g(R.sorted[0])}`],['σ 組內 / 整體',`${g(R.sw)} / ${g(R.s)}`]])}
+  ${kv('能力指數',[['Cp / Cpk',`${f(R.cw.c,2)} / ${k(R.cw.k)}`],['Pp / Ppk',`${f(R.co.c,2)} / ${k(R.co.k)}`],['Ca',R.ca === null ? '—' : (R.ca*100).toFixed(1)+'%'],['Cpm',f(R.cpm,2)],['常態性 p 值',f(R.ad.p,3)+(R.bc ? `（${lambdaNote(R)}）` : '')]])}
+  ${kv('不良率',[['實測超規',`${R.below+R.above} 筆`],['預估 PPM（組內）',f(R.cw.ppm,1)],['預估 PPM（整體）',f(R.co.ppm,1)],['製程等級',`<b class="${cls(R.cw.k)}">${lv}</b>`],['判定',advice]])}
+  </div>
+  <h3>直方圖與常態曲線</h3>${histFor(R)}
+  <h3>${c.a.title}</h3>${c.a.svg}
+  <div class="cols"><div style="flex:0 0 42%"><h3>常態機率圖</h3>${probPlot(R.tsorted,R.tm,R.ts)}</div>
+  <div><h3>異常判讀與備註</h3><div style="white-space:pre-line">${esc(notes || '管制圖未發現異常。')}</div>
+  ${R.d.removed.length ? `<div>已排除數據：${esc(R.d.removed.slice(0,15).map(x => `第 ${x.row} 列 ${x.v}`).join('、'))}${R.d.removed.length>15?' …':''}（共 ${R.d.removed.length} 筆）</div>` : ''}
+  <div>${val('r_note')}</div></div></div>
+  <div class="sign"><div>製表：</div><div>審核：</div><div>核准：</div></div></div>`;
+}
+function summaryPage(rows){
+  return `<div class="sheet"><h1>製程能力總表</h1>
+  <table><tr><th>料號</th><td>${esc($('r_part').value)}</td><th>品名</th><td>${esc($('r_name').value)}</td><th>日期</th><td>${esc($('r_date').value)}</td></tr></table>
+  <table style="margin-top:8px"><tr><th>尺寸</th><th>規格 LSL ~ USL</th>${SUMHEAD.map(h => `<th>${h}</th>`).join('')}</tr>
+  ${rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(specs[r.key]?.lsl || '—')} ~ ${esc(specs[r.key]?.usl || '—')}</td>${cellsFor(r).map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</table>
+  <div class="sign"><div>製表：</div><div>審核：</div><div>核准：</div></div></div>`;
+}
+let downloads = null;
+const inClaude = typeof window.claude?.use === 'function';
+function openReport(html){
+  $('sheets').innerHTML = html;
+  $('report').hidden = false; $('report').scrollTop = 0;
+  $('rprint').hidden = inClaude;
+  $('rsave').hidden = inClaude && !downloads;
+  $('rmsg').textContent = inClaude ? (downloads ? '下載後開啟檔案，按 Ctrl+P 可列印或另存 PDF。' : '此畫面無法下載檔案，請改用電腦上的 CPK常態分析.html。') : '';
+}
+function reportDoc(){
+  return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>製程能力分析報告</title><style>body{margin:0;background:#fff}${$('rcss').textContent}</style></head><body>${$('sheets').innerHTML}</body></html>`;
+}
+$('preview').onclick = () => {
+  if (!result) return;
+  const p = parse($('data').value);
+  openReport(pageFor(result, $('r_dim').value.trim() || colName($('col').value || 'all',p)));
+};
+$('sumreport').onclick = () => {
+  const rows = summaryRows().filter(r => hasSpec(specs[r.key])), ok = rows.filter(r => !r.R.error);
+  if (!ok.length){ $('sumcopied').textContent = '請先在總表填入至少一個尺寸的規格。'; return; }
+  openReport(summaryPage(rows) + ok.map(r => pageFor(r.R, r.name)).join(''));
+};
+$('rclose').onclick = () => $('report').hidden = true;
+$('rprint').onclick = () => window.print();
+const safe = t => t.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim().replace(/^\.+|\.+$/g,'');
+const autoName = kind => safe(`${kind}_${$('r_part').value.trim() || 'data'}_${$('r_date').value}`);
+const stem = t => safe(t.replace(/\.(json|csv|html?)\s*$/i,''));
+// 自訂的 showModal 視窗；回傳檔名（不含副檔名），取消回傳 null
+let nameDone = null;
+function askName(initial,ext){
+  $('nameinput').value = initial; $('nameext').textContent = '.'+ext;
+  $('namebox').showModal(); $('nameinput').select();
+  return new Promise(r => nameDone = r);
+}
+function closeName(value){
+  const done = nameDone; nameDone = null;
+  if ($('namebox').open) $('namebox').close();
+  done?.(value);
+}
+$('nameok').onclick = () => closeName($('nameinput').value);
+$('namecancel').onclick = () => closeName(null);
+$('namebox').addEventListener('close', () => closeName(null));
+$('nameinput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing){ e.preventDefault(); closeName(e.target.value); } });
+
+// def：預設檔名；id：記住使用者上次取的名字（可省略）
+async function saveFile(def,ext,id,data,type,note){
+  const say = t => $(note).textContent = t;
+  if (inClaude && !downloads) return say('此畫面無法下載檔案，請改用電腦上的 CPK常態分析.html。');
+  const initial = (id && $(id).value) || def;
+  const remember = base => { if (id){ $(id).value = base === def ? '' : base; save(); } };
+  // 電腦版 Edge / Chrome：系統的「另存新檔」視窗，可改檔名和資料夾
+  if (!inClaude && window.showSaveFilePicker){
+    try{
+      const handle = await window.showSaveFilePicker({id:'cpk-save', suggestedName:`${initial}.${ext}`, types:[{accept:{[type]:['.'+ext]}}]});
+      const out = await handle.createWritable();
+      await out.write(data); await out.close();
+      remember(stem(handle.name)); say(`已儲存 ${handle.name}`);
+      return;
+    }catch(e){
+      if (e.name === 'AbortError') return say('已取消儲存。');
+    }
+  }
+  const typed = await askName(initial,ext);
+  if (typed === null) return say('已取消儲存。');
+  const base = stem(typed) || def, filename = `${base}.${ext}`;
+  remember(base);
+  if (inClaude){
+    try{ await downloads.save({filename, data}); say(`已儲存 ${filename}`); }
+    catch(e){ say(e.code === 'declined' ? '已取消儲存。' : '儲存失敗：'+(e.message || e.code)); }
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data],{type}));
+  a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  say(`已下載 ${filename}`);
+}
+$('rsave').onclick = () => saveFile(autoName('CPK報告'),'html','rname',reportDoc(),'text/html','rmsg');
+
+/* ---------- 儲存與開啟 ---------- */
+$('saveproj').onclick = () => {
+  if (!$('data').value) return $('fmsg').textContent = '目前沒有數據可儲存。';
+  saveFile(autoName('CPK專案'),'json','fname', JSON.stringify({app:'cpk-analysis', version:1, ...state()}), 'application/json', 'fmsg');
+};
+// CSV 儲存格：加引號，並避免文字被 Excel 當成公式
+function csvCell(x){
+  let t = String(x ?? '');
+  if (/^[=+\-@\t\r]/.test(t) && !NUM.test(t)) t = "'"+t;
+  return /[",\r\n]/.test(t) ? `"${t.replace(/"/g,'""')}"` : t;
+}
+function resultCsv(){
+  const p = parse($('data').value), mode = $('col').value || 'all';
+  let list = summaryRows().filter(r => hasSpec(specs[r.key]));
+  if (!list.length) list = [{name:$('r_dim').value.trim() || colName(mode,p), key:currentKey(p), R:compute(mode,inputsSpec(),p)}];
+  const ok = list.filter(r => !r.R.error);
+  if (!ok.length) return null;
+  const num = x => x === null || !Number.isFinite(x) ? '' : Number(x.toPrecision(7));
+  const out = [['料號',$('r_part').value],['品名',$('r_name').value],['量測人員',$('r_op').value],['量測儀器',$('r_gauge').value],['日期',$('r_date').value],['備註',$('r_note').value],[],
+    ['尺寸','LSL','Target','USL','N','子組','平均','最小','最大','σ組內','σ整體','Ca','Cp','Cpk','Pp','Ppk','Cpm','預估PPM(組內)','預估PPM(整體)','超規筆數','等級','常態性p值','轉換','排除筆數']];
+  ok.forEach(({name,R}) => out.push([name,num(R.lsl),num(R.tgt),num(R.usl),R.v.length,R.n,num(R.m),num(R.sorted[0]),num(R.sorted.at(-1)),num(R.sw),num(R.s),num(R.ca),
+    num(R.cw.c),num(R.cw.k),num(R.co.c),num(R.co.k),num(R.cpm),num(R.cw.ppm),num(R.co.ppm),R.below+R.above,grade(R.cw.k)[0],num(R.ad.p),lambdaNote(R),R.d.removed.length]));
+  out.push([],['原始數據']);
+  if (p.header) out.push(p.header);
+  p.rows.forEach(r => out.push(r));
+  return '\ufeff'+out.map(r => r.map(csvCell).join(',')).join('\r\n');
+}
+$('savecsv').onclick = () => {
+  const csv = $('data').value ? resultCsv() : null;
+  if (!csv) return $('fmsg').textContent = '請先輸入數據和規格。';
+  // 沿用專案名稱時加上「_結果」，避免和專案檔混淆
+  saveFile($('fname').value ? $('fname').value+'_結果' : autoName('CPK結果'),'csv','', csv, 'text/csv', 'fmsg');
+};
+function applyState(x){
+  const str = v => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
+  IDS.forEach(i => { if (i in x) $(i).value = str(x[i]); });
+  if (!$('trans').value) $('trans').value = 'none';
+  specs = Object.fromEntries(Object.entries(x.specs ?? {}).map(([k,v]) => [k,{lsl:str(v?.lsl), tgt:str(v?.tgt), usl:str(v?.usl)}]));
+  excluded = new Set(Array.isArray(x.excluded) ? x.excluded.map(str) : []);
+  fromText($('data').value);
+  colKey = ''; $('col').textContent = ''; refreshColumns();
+  if ([...$('col').options].some(o => o.value === x.col)) $('col').value = x.col;
+  specKey = ''; syncSpec(); renderSummary();
+}
+function openProject(text,name){
+  let x;
+  try{ x = JSON.parse(text); }catch{ x = null; }
+  if (x?.app !== 'cpk-analysis' || typeof x.data !== 'string') return fail('這不是本工具儲存的專案檔。');
+  if ($('data').value) remember();
+  $('sheet').hidden = true; $('out').hidden = true; $('msg').textContent = '';
+  applyState(x);
+  if (x.shown) analyze();
+  save();
+  $('fname').value = name.replace(/\.json$/i,''); save();
+  $('fmsg').textContent = `已開啟 ${name}`;
+}
+
+if (inClaude) window.claude.use('downloads').then(x => {
+  downloads = x;
+  if (x && !$('report').hidden) openReport($('sheets').innerHTML);
+}).catch(() => {});
+
+/* ---------- 檔案 ---------- */
+async function unzip(buf){
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), files = {};
+  let e = buf.byteLength-22;
+  while (e >= 0 && dv.getUint32(e,true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('不是有效的 xlsx 檔案');
+  let p = dv.getUint32(e+16,true);
+  for (let i=0, n=dv.getUint16(e+10,true); i<n; i++){
+    const method = dv.getUint16(p+10,true), size = dv.getUint32(p+20,true), nl = dv.getUint16(p+28,true), local = dv.getUint32(p+42,true);
+    const name = new TextDecoder().decode(u8.subarray(p+46,p+46+nl));
+    const start = local+30+dv.getUint16(local+26,true)+dv.getUint16(local+28,true);
+    files[name] = {method, data: u8.subarray(start,start+size)};
+    p += 46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true);
+  }
+  return async name => {
+    const x = files[name];
+    if (!x) return null;
+    const stream = x.method === 0 ? new Blob([x.data]).stream() : new Blob([x.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new DOMParser().parseFromString(await new Response(stream).text(),'application/xml');
+  };
+}
+const tags = (el,name) => [...el.getElementsByTagNameNS('*',name)];
+let book = null;
+async function openXlsx(buf){
+  const read = await unzip(buf);
+  const wb = await read('xl/workbook.xml'), rels = await read('xl/_rels/workbook.xml.rels');
+  if (!wb || !rels) throw new Error('讀不到工作表');
+  const target = Object.fromEntries(tags(rels,'Relationship').map(r => [r.getAttribute('Id'), r.getAttribute('Target')]));
+  const shared = await read('xl/sharedStrings.xml');
+  const strings = shared ? tags(shared,'si').map(si => tags(si,'t').filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [];
+  book = {read, strings, sheets: tags(wb,'sheet').map(s => {
+    const id = s.getAttribute('r:id'), t = target[id];
+    return {name: s.getAttribute('name'), path: t.startsWith('/') ? t.slice(1) : 'xl/'+t};
+  })};
+  const sel = $('sheet');
+  sel.textContent = '';
+  book.sheets.forEach((s,i) => sel.add(new Option(s.name,i)));
+  sel.hidden = book.sheets.length < 2;
+  await loadSheet(0);
+}
+async function loadSheet(i){
+  const doc = await book.read(book.sheets[i].path);
+  const rows = tags(doc,'row').map(row => {
+    const cells = [];
+    tags(row,'c').forEach(c => {
+      const ref = c.getAttribute('r'), type = c.getAttribute('t');
+      const col = ref ? [...ref.match(/^[A-Z]+/)[0]].reduce((a,ch) => a*26+ch.charCodeAt(0)-64, 0)-1 : cells.length;
+      let val = tags(c,'v')[0]?.textContent ?? '';
+      if (type === 's') val = book.strings[Number(val)] ?? '';
+      else if (type === 'inlineStr') val = tags(c,'t').map(t => t.textContent).join('');
+      // 去除浮點尾數，例如 10.020000000000001
+      else if (!type && val !== '') val = String(Number(Number(val).toPrecision(15)));
+      cells[col] = val.replace(/[\t\r\n]+/g,' ');
+    });
+    return Array.from(cells, x => x ?? '');
+  }).filter(r => r.some(x => x !== ''));
+  // 去除整欄空白
+  const width = rows.reduce((m,r) => Math.max(m,r.length),0);
+  const used = [...Array(width).keys()].filter(j => rows.some(r => (r[j] ?? '') !== ''));
+  setData(rows.map(r => used.map(j => r[j] ?? '').join('\t')).join('\n'));
+}
+async function openFile(file){
+  if (!file) return;
+  try{
+    const name = file.name.toLowerCase();
+    if (name.endsWith('.json')) return openProject(await file.text(), file.name);
+    if (name.endsWith('.xls')) return fail('不支援舊版 .xls，請用 Excel 另存為 .xlsx 或 CSV，或直接複製貼上。');
+    $('fname').value = '';
+    const buf = await file.arrayBuffer();
+    if (name.endsWith('.xlsx')) await openXlsx(buf);
+    else {
+      const u = new Uint8Array(buf);
+      let t;
+      if (u[0] === 0xFF && u[1] === 0xFE) t = new TextDecoder('utf-16le').decode(buf);
+      else try { t = new TextDecoder('utf-8',{fatal:true}).decode(buf); }
+      catch { t = new TextDecoder('big5').decode(buf); }
+      $('sheet').hidden = true;
+      setData(t);
+    }
+    if ($('lsl').value.trim() || $('usl').value.trim()) analyze();
+    else { $('msg').textContent = `已開啟 ${file.name}，請輸入規格上下限後按「開始分析」。`; $('out').hidden = true; }
+  }catch(err){ fail('無法讀取檔案：'+err.message); }
+}
+
+/* ---------- 數據格子 ---------- */
+const MINROWS = 12, SPARE = 5;
+let heads = [''], cells = [], cur = {r:0, c:0}, history = [], timer = 0;
+const filledRow = r => !!r && r.some(x => x !== '' && x !== undefined);
+const lastRow = () => { let i = cells.length-1; while (i >= 0 && !filledRow(cells[i])) i--; return i; };
+function toText(){
+  const end = lastRow()+1;
+  if (!end) return '';
+  const body = cells.slice(0,end).map(r => heads.map((_,c) => r[c] ?? '').join('\t'));
+  if (heads.some(h => h !== '')) body.unshift(heads.map((h,c) => h || `第 ${c+1} 欄`).join('\t'));
+  return body.join('\n');
+}
+function fromText(t){
+  const p = parse(t);
+  if (isTable(p)){
+    heads = Array.from({length:p.width}, (_,c) => p.header?.[c] ?? '');
+    cells = p.rows.map(r => heads.map((_,c) => r[c] ?? ''));
+  } else {
+    heads = [p.header ? p.header.join(' ') : ''];
+    cells = p.rows.flat().filter(x => x !== '').map(x => [x]);
+  }
+  render();
+}
+const cellHtml = (r,c) => `<td><input data-r="${r}" data-c="${c}" inputmode="decimal" autocomplete="off" aria-label="第 ${r+1} 列第 ${c+1} 欄"></td>`;
+const rowHtml = r => `<tr><td>${r+1}</td>${heads.map((_,c) => cellHtml(r,c)).join('')}</tr>`;
+const box = (r,c) => $('grid').querySelector(`input[data-r="${r}"][data-c="${c}"]`);
+function render(){
+  const n = Math.max(MINROWS, lastRow()+1+SPARE);
+  while (cells.length < n) cells.push(heads.map(() => ''));
+  cells.length = n;
+  $('grid').innerHTML = `<table><thead><tr><th>#</th>${heads.map((_,c) => `<th><input data-h="${c}" placeholder="第 ${c+1} 欄" aria-label="第 ${c+1} 欄名稱"></th>`).join('')}</tr></thead><tbody>${cells.map((_,r) => rowHtml(r)).join('')}</tbody></table>`;
+  $('grid').querySelectorAll('input').forEach(e => e.value = e.dataset.h !== undefined ? heads[e.dataset.h] : cells[e.dataset.r][e.dataset.c] ?? '');
+  count();
+}
+function grow(){
+  while (cells.length < lastRow()+1+SPARE){
+    cells.push(heads.map(() => ''));
+    $('grid').querySelector('tbody').insertAdjacentHTML('beforeend', rowHtml(cells.length-1));
+  }
+}
+function count(){
+  const n = cells.flat().filter(x => NUM.test(x ?? '')).length;
+  $('count').textContent = `已輸入 ${n} 筆數值`;
+}
+function sync(){
+  $('data').value = toText(); count(); refreshColumns(); save();
+  clearTimeout(timer);
+  const live = !$('out').hidden;
+  timer = setTimeout(() => { if (live) analyze(); else { syncSpec(); renderSummary(); } }, 600);
+}
+function remember(){ history.push($('data').value); if (history.length > 20) history.shift(); $('undo').disabled = false; }
+function focusCell(r,c){
+  const e = box(Math.max(0,Math.min(r,cells.length-1)), Math.max(0,Math.min(c,heads.length-1)));
+  if (e){ e.focus(); e.select(); e.scrollIntoView({block:'nearest', inline:'nearest'}); }
+}
+// 剪貼簿文字轉成二維陣列
+function block(t){
+  const lines = t.replace(/\r/g,'').replace(/\n+$/,'').split('\n');
+  if (t.includes('\t')) return lines.map(l => l.split('\t').map(x => x.trim()));
+  const rows = lines.map(l => l.trim().split(/[,;，；、\s]+/));
+  return rows.length === 1 ? rows[0].map(x => [x]) : rows;
+}
+function paste(rows, r0, c0){
+  remember();
+  if (r0 === 0 && rows.length > 1 && rows[0].some(x => x !== '') && !rows[0].some(x => NUM.test(x)))
+    rows.shift().forEach((h,j) => heads[c0+j] = h);
+  const width = rows.reduce((m,r) => Math.max(m,r.length), 0);
+  while (heads.length < c0+width) heads.push('');
+  for (let c=0;c<heads.length;c++) heads[c] ??= '';
+  rows.forEach((row,i) => {
+    cells[r0+i] ??= [];
+    row.forEach((v,j) => cells[r0+i][c0+j] = v.replace(/^"(.*)"$/,'$1'));
+  });
+  for (let i=0;i<cells.length;i++) cells[i] = heads.map((_,c) => cells[i]?.[c] ?? '');
+  render(); sync();
+  focusCell(r0+rows.length, c0);
+}
+$('grid').addEventListener('focusin', e => {
+  const d = e.target.dataset;
+  cur = d.h !== undefined ? {r:0, c:Number(d.h)} : {r:Number(d.r), c:Number(d.c)};
+});
+$('grid').addEventListener('beforeinput', e => { if (!e.target.dataset.typed){ remember(); e.target.dataset.typed = 1; } });
+$('grid').addEventListener('focusout', e => delete e.target.dataset.typed);
+$('grid').addEventListener('input', e => {
+  const d = e.target.dataset;
+  if (d.h !== undefined){
+    const c = Number(d.h), old = heads[c] || '#'+c;
+    heads[c] = e.target.value.trim();
+    const now = heads[c] || '#'+c;
+    if (old !== now && specs[old]){ specs[now] = specs[old]; delete specs[old]; if (specKey === old) specKey = now; }
+  }
+  else cells[d.r][d.c] = e.target.value.trim();
+  grow(); sync();
+});
+$('grid').addEventListener('paste', e => {
+  const t = e.clipboardData.getData('text/plain'), d = e.target.dataset;
+  const rows = block(t);
+  if (rows.length === 1 && rows[0].length === 1) return;
+  e.preventDefault();
+  paste(rows, d.h !== undefined ? 0 : Number(d.r), Number(d.h ?? d.c));
+});
+$('grid').addEventListener('keydown', e => {
+  const d = e.target.dataset;
+  if (d.r === undefined) return;
+  const step = {Enter:e.shiftKey ? -1 : 1, ArrowDown:1, ArrowUp:-1}[e.key];
+  if (step === undefined) return;
+  e.preventDefault();
+  focusCell(Number(d.r)+step, Number(d.c));
+});
+$('toend').onclick = () => {
+  let r = cells.length-1;
+  while (r >= 0 && (cells[r][cur.c] ?? '') === '') r--;
+  focusCell(r+1, cur.c);
+};
+$('addcol').onclick = () => { heads.push(''); cells.forEach(r => r.push('')); render(); focusCell(0, heads.length-1); };
+$('delcol').onclick = () => {
+  remember();
+  if (heads.length === 1){ heads = ['']; cells = []; }
+  else {
+    heads.splice(cur.c,1); cells.forEach(r => r.splice(cur.c,1));
+    for (let i=cur.c;i<=heads.length;i++){ if (heads[i] ) continue; if (specs['#'+(i+1)]) specs['#'+i] = specs['#'+(i+1)]; else delete specs['#'+i]; }
+  }
+  specKey = '';
+  cur.c = Math.min(cur.c, heads.length-1);
+  render(); sync();
+};
+$('delrow').onclick = () => { remember(); cells.splice(cur.r,1); render(); sync(); focusCell(cur.r, cur.c); };
+$('undo').onclick = () => {
+  if (!history.length) return;
+  fromText(history.pop()); $('undo').disabled = !history.length; sync();
+};
+
+/* ---------- 事件與保存 ---------- */
+const KEY = 'cpk-state', IDS = ['fname','data','lsl','tgt','usl','sub','trans','r_part','r_name','r_dim','r_op','r_gauge','r_date','r_note'];
+const state = () => ({...Object.fromEntries(IDS.map(i => [i,$(i).value])), col: $('col').value, specs, excluded: [...excluded], shown: !$('out').hidden});
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state())); }catch{} }
+function setData(t){
+  if ($('data').value) remember();
+  excluded.clear(); specKey = '';
+  fromText(t); $('data').value = toText(); colKey = ''; $('col').textContent = ''; refreshColumns(); syncSpec(); renderSummary(); save();
+}
+const recalc = () => { if (!$('out').hidden) analyze(); else renderSummary(); save(); };
+
+document.addEventListener('input', save);
+['lsl','tgt','usl'].forEach(id => $(id).addEventListener('input', () => { specs[specKey] = inputsSpec(); renderSummary(); save(); }));
+$('run').onclick = () => { analyze(); save(); };
+$('col').onchange = () => { syncSpec(); recalc(); };
+$('sub').onchange = $('trans').onchange = recalc;
+$('outliers').onchange = e => {
+  const id = e.target.dataset.id;
+  if (e.target.checked) excluded.add(id); else excluded.delete(id);
+  analyze(); save();
+};
+$('sumtable').addEventListener('input', e => {
+  const {k,f:field} = e.target.dataset;
+  (specs[k] ??= {lsl:'',tgt:'',usl:''})[field] = e.target.value;
+  if (k === specKey) setInputs(specs[k]);
+  renderSummary(); save();
+});
+$('sumtable').addEventListener('change', () => { if (!$('out').hidden) analyze(); });
+$('sumtable').addEventListener('click', e => {
+  const j = e.target.dataset.view;
+  if (j === undefined) return;
+  $('col').value = j; syncSpec(); analyze(); save();
+  if (!$('out').hidden) $('out').scrollIntoView({behavior:'smooth'});
+  else $('msg').scrollIntoView({block:'center'});
+});
+async function copyText(t,note){
+  try{ await navigator.clipboard.writeText(t); $(note).textContent = '已複製'; }
+  catch{ const b = $('copybox'); b.hidden = false; b.value = t; b.select(); $(note).textContent = '請按 Ctrl+C 複製'; }
+}
+$('copy').onclick = () => copyText(report,'copied');
+$('sumcopy').onclick = () => {
+  const rows = [...$('sumtable').rows].map(tr => [...tr.cells].slice(0,-1).map(td => td.querySelector('input')?.value ?? td.textContent).join('\t'));
+  copyText(rows.join('\n'),'sumcopied');
+};
+$('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+$('sheet').onchange = async e => { await loadSheet(Number(e.target.value)); if (!$('out').hidden) analyze(); };
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('drag'); };
+$('drop').ondragleave = () => $('drop').classList.remove('drag');
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('drag'); openFile(e.dataTransfer.files[0]); };
+$('demo').onclick = () => {
+  let seed = 7; const rnd = () => (seed = seed*16807 % 2147483647)/2147483647;
+  specs = {}; setInputs({lsl:'9.95', tgt:'10.00', usl:'10.05'}); $('sub').value = 5; $('trans').value = 'none'; $('sheet').hidden = true;
+  setData(Array.from({length:100},() => (10.01+0.018*inv(rnd())).toFixed(3)).join('\n'));
+  analyze(); save();
+};
+$('clear').onclick = () => {
+  specs = {}; setInputs(null); $('fname').value = ''; $('sub').value = 1; $('trans').value = 'none';
+  setData(''); $('out').hidden = true; $('msg').textContent = ''; $('sheet').hidden = true; save();
+};
+
+function start(saved){
+  let s = saved && saved.data !== undefined ? saved : null;
+  if (!s) try{ s = JSON.parse(localStorage.getItem(KEY)); }catch{}
+  if (s) IDS.forEach(i => { if (s[i] !== undefined) $(i).value = s[i]; });
+  if (s?.specs) specs = s.specs;
+  if (s?.excluded) excluded = new Set(s.excluded);
+  if (!$('r_date').value){ const t = new Date(); $('r_date').value = new Date(t - t.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
+  fromText($('data').value);
+  refreshColumns();
+  if (s?.col && [...$('col').options].some(o => o.value === s.col)) $('col').value = s.col;
+  syncSpec(); renderSummary();
+  if (s?.shown) analyze();
+}
+window.claude?.hot?.snapshot?.(state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

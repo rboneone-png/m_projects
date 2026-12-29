@@ -195,6 +195,11 @@ web/
 - 網址可用環境變數 `MEC_SIM_URL` 改（需 https）；CSP 的 `frame-src` 會自動放行該網址的來源。該工具更新並重新部署到 Pages 後，這裡立刻是最新版，不用重新部署本平台
 - 需要能連到網際網路；若要完全離線／內網使用，要改成把它的建置結果放進本平台（像彈簧計算那樣）
 
+## 工具：CPK 常態分析
+
+- 「工具」頁的「CPK 常態分析」是放在 `web/public/cpk/index.html` 的單一網頁（用 iframe 嵌入，也可「在新分頁開啟」列印／存 PDF）：貼上或開啟 Excel／CSV／TXT 數據，輸入規格上下限，計算 Cp／Cpk／Pp／Ppk／Ca／Cpm、不良率 PPM、Anderson-Darling 常態性檢定（可選 Box-Cox 轉換）、直方圖、管制圖（含異常判讀）、常態機率圖、多尺寸總表與一頁式報告
+- 計算全在使用者瀏覽器內，數據不會上傳；要更新就取代該 HTML 檔
+
 ## 工具：2D CAD
 
 - 「工具」頁的「2D CAD」用 iframe 嵌入 GitHub Pages 上的獨立網頁（`https://rboneone-png.github.io/2DCad/`），繪圖在使用者瀏覽器內進行，不經過本平台伺服器
