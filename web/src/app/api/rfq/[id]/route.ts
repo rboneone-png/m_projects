@@ -67,7 +67,8 @@ export const DELETE = withUser<Ctx>(async (user, _req, { params }) => {
   const rfq = await requireRfqEdit(user, (await params).id);
   if (rfq.createdById !== user.id && !(await isAdmin(user))) throw new PermissionError("只有建立者或管理者可以刪除", 403);
   const keys = (await db.rfqImage.findMany({ where: { rfqId: rfq.id }, select: { storageKey: true } })).map((i) => i.storageKey);
+  const fileKeys = (await db.rfqFile.findMany({ where: { rfqId: rfq.id }, select: { storageKey: true } })).map((i) => i.storageKey);
   await db.rfq.delete({ where: { id: rfq.id } });
-  await deleteFiles(keys);
+  await deleteFiles([...keys, ...fileKeys]);
   return NextResponse.json({ ok: true });
 });

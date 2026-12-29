@@ -7,6 +7,7 @@ type Criterion = { id: string; name: string; weight: number; type: string };
 type Quote = { id: string; vendor: string; price: number | null; currency: string; leadDays: number | null; note: string; scores: string };
 type Detail = {
   images: { id: string; filename: string }[];
+  files: { id: string; filename: string; size: number }[];
   id: string; code: string | null; industry: string; customer: string; dept: string; evaluator: string; sales: string; startDate: string; target: string; annualVolume: number | null; quotePrice: number | null; cost: number | null; margin: number | null; title: string; description: string; status: string; dueDate: string; awardedQuoteId: string | null;
   projectId: string | null; mechProjectId: string | null; projectName: string | null; mechProjectName: string | null; canDelete: boolean; canEdit: boolean;
   criteria: Criterion[]; quotes: Quote[]; results: { id: string; per: Record<string, number>; total: number; rank: number }[];
@@ -51,6 +52,15 @@ async function uploadImage(rfqId: string, file: File) {
   const res = await fetch(`/api/rfq/${rfqId}/images`, { method: "POST", body: fd });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "圖片上傳失敗");
 }
+
+async function uploadFile(rfqId: string, file: File) {
+  const fd = new FormData();
+  fd.append("file", file, file.name);
+  const res = await fetch(`/api/rfq/${rfqId}/files`, { method: "POST", body: fd });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "檔案上傳失敗");
+}
+
+const fmtSize = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** 貼上圖片區：點一下讓它取得焦點後按 Ctrl+V 貼上（截圖、複製的圖片都行），也可拖放或選檔 */
 function PasteZone({ onFiles, label }: { onFiles: (files: File[]) => void; label: string }) {
@@ -342,6 +352,24 @@ export default function RfqApp({ initialKind, projects, mechProjects, people }: 
               </ul>
             )}
             {d.canEdit && <PasteZone label="RFQ 貼上圖片" onFiles={(fs) => run(async () => { for (const f of fs) await uploadImage(d.id, f); })} />}
+          </div>
+          <div className="space-y-2">
+            <h2 className="font-semibold">檔案 <span className="text-xs font-normal text-slate-500">（任何格式，單檔上限 10 MB，最多 30 個）</span></h2>
+            {d.files.length > 0 && (
+              <ul className="space-y-1 text-sm" aria-label="RFQ 檔案">
+                {d.files.map((f) => (
+                  <li key={f.id} className="flex items-center gap-2">
+                    <a href={`/api/rfq/${d.id}/files/${f.id}`} className="text-blue-700 hover:underline">📎 {f.filename}</a>
+                    <span className="text-xs text-slate-400">{fmtSize(f.size)}</span>
+                    <button aria-label={`刪除檔案 ${f.filename}`} onClick={() => run(() => call("DELETE", `/api/rfq/${d.id}/files/${f.id}`))} className="px-1 text-slate-400 hover:text-red-600">✕</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <label className="inline-block cursor-pointer rounded border bg-white px-2 py-1 text-sm text-slate-700 hover:bg-slate-100">
+              ⬆️ 上傳檔案
+              <input type="file" multiple className="sr-only" aria-label="RFQ 上傳檔案" onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; if (fs.length) run(async () => { for (const f of fs) await uploadFile(d.id, f); }); }} />
+            </label>
           </div>
           <textarea aria-label="RFQ 說明" defaultValue={d.description} onBlur={(e) => e.target.value !== d.description && patchRfq({ description: e.target.value })} placeholder="需求說明、規格、數量…（離開欄位自動儲存）" rows={2} className={`${inp} w-full`} />
 

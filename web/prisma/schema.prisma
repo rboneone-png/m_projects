@@ -694,6 +694,7 @@ model Rfq {
   criteria       RfqCriterion[]
   quotes         RfqQuote[]
   images         RfqImage[]
+  files          RfqFile[]
 
   @@index([createdById])
   @@index([status, createdAt])
@@ -728,6 +729,20 @@ model RfqQuote {
 }
 
 // RFQ 的圖片（貼上或上傳的產品圖、規格圖）；檔案存在 storage，這裡只記位置
+/// RFQ 附件：任何格式的檔案（圖片另存在 RfqImage）
+model RfqFile {
+  id         String   @id @default(cuid())
+  rfqId      String
+  rfq        Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  size       Int
+  storageKey String   @unique
+  createdAt  DateTime @default(now())
+
+  @@index([rfqId, createdAt])
+}
+
 model RfqImage {
   id         String   @id @default(cuid())
   rfqId      String

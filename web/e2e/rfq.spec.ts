@@ -542,3 +542,46 @@ test("RFQ清單：點整列開啟內容；沒有編輯權限的人欄位唯讀",
     }
   }
 });
+
+test("RFQ 檔案：任何格式都能上傳、下載（一律當附件）、刪除；檢視者不能傳", async ({ page, context }) => {
+  const r = rnd();
+  const [a, b] = await Promise.all([createUser({ name: `傳${r}` }), createUser({ name: `閱${r}` })]);
+  const [ca, cb] = await Promise.all([loginCookie(a.email), loginCookie(b.email)]);
+  const p = await db.project.create({ data: { name: `專案${r}`, members: { create: [{ userId: a.id, role: "owner" }, { userId: b.id, role: "viewer" }] } } });
+  const id = (await api("POST", "/api/rfq", { cookie: ca, body: { title: `檔案${r}`, projectId: p.id } })).body.id as string;
+  const up = (cookie: string, name: string, body: string | Buffer, size = 0) => {
+    const fd = new FormData();
+    fd.append("file", new File([new Uint8Array(size ? Buffer.alloc(size, 1) : Buffer.from(body))], name));
+    return fetch(`${APP}/api/rfq/${id}/files`, { method: "POST", headers: { cookie }, body: fd });
+  };
+
+  const html = await up(ca, "報價單.html", "<script>alert(1)</script>");
+  expect(html.status).toBe(201);
+  const fid = (await html.json()).id as string;
+  expect((await up(ca, "圖紙.dwg", "DWG")).status).toBe(201);
+  expect((await up(ca, "空.txt", "")).status).toBe(400);
+  expect((await up(ca, "大.bin", "", 11 * 1024 * 1024)).status).toBe(400);
+  expect((await up(cb, "偷傳.txt", "x")).status).toBe(403);
+
+  const dl = await fetch(`${APP}/api/rfq/${id}/files/${fid}`, { headers: { cookie: cb } }); // 檢視者可以下載
+  expect(dl.status).toBe(200);
+  expect(dl.headers.get("content-type")).toBe("application/octet-stream");
+  expect(dl.headers.get("content-disposition")).toContain("attachment");
+  expect(await dl.text()).toBe("<script>alert(1)</script>");
+  expect((await api("GET", `/api/rfq/${id}`, { cookie: ca })).body.files.map((f: { filename: string }) => f.filename)).toEqual(["報價單.html", "圖紙.dwg"]);
+  expect((await api("DELETE", `/api/rfq/${id}/files/${fid}`, { cookie: cb })).status).toBe(403);
+
+  await context.addCookies([{ name: "session", value: ca.split("=")[1], url: APP }]);
+  await page.goto("/rfq");
+  await openList(page);
+  await page.locator("tr[data-code]", { hasText: `檔案${r}` }).locator("td").nth(3).click();
+  const detail = page.getByRole("region", { name: "RFQ 內容" });
+  await detail.getByLabel("RFQ 上傳檔案").setInputFiles({ name: "規格.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await expect(detail.getByRole("link", { name: /規格\.pdf/ })).toBeVisible();
+  await detail.getByRole("button", { name: "刪除檔案 規格.pdf" }).click();
+  await expect(detail.getByRole("link", { name: /規格\.pdf/ })).toHaveCount(0);
+  expect((await api("DELETE", `/api/rfq/${id}/files/${fid}`, { cookie: ca })).status).toBe(200);
+  expect(await db.rfqFile.count({ where: { rfqId: id } })).toBe(1);
+  expect((await api("DELETE", `/api/rfq/${id}`, { cookie: ca })).status).toBe(200);
+  expect(await db.rfqFile.count({ where: { rfqId: id } })).toBe(0);
+});
