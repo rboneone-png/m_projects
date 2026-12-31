@@ -58,6 +58,16 @@ svg text{fill:var(--sub)}
 .checks label{display:inline-block;margin:0 14px 6px 0;color:var(--ink)}
 .checks input{width:auto;margin-right:5px}
 .fields3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.kpi small{display:block;font-size:12px;color:var(--sub)}
+#specbox{width:min(560px,94vw)}
+#specbox textarea{height:200px}
+#batchtable{font-size:13px;white-space:nowrap}
+#batchtable th,#batchtable td{padding:4px 6px}
+h3{font-size:14px;margin:12px 0 4px}
+details.tool{border-top:1px solid var(--line);padding:8px 0}
+details.tool>summary,#driftfold>summary{cursor:pointer;font-weight:600}
+details.tool textarea{height:150px;margin-top:6px}
+.fields3+.fields3{margin-top:8px}
 .viol{font-size:13px;color:var(--warn);white-space:pre-line}
 #report{position:fixed;inset:0;z-index:20;overflow:auto;background:#777d;padding:12px}
 #rbar{max-width:760px;margin:0 auto 10px;background:var(--card);border-radius:8px;padding:8px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -130,6 +140,8 @@ dialog::backdrop{background:#0007}
       <label>分析欄位<select id="col"></select></label>
       <label>子組大小 n<input id="sub" type="number" min="1" max="50" value="1"></label>
     </div>
+    <div class="row"><button id="specimport">匯入規格表</button><span class="sub" id="specmsg" role="status"></span></div>
+    <label style="margin-top:10px">分組比較欄（批次／機台／模穴）<select id="grp"></select></label>
     <div class="sub" style="margin-top:8px">單邊規格只填一邊即可。n=1 用移動全距估計組內標準差；n=2～10 用 R̄/d₂；n&gt;10 用合併標準差。</div>
     <label style="margin-top:10px">非常態處理<select id="trans"><option value="none">不轉換</option><option value="boxcox">Box-Cox 轉換（只套用在非常態的尺寸，數據須大於 0）</option></select></label>
     <div class="row"><button class="primary" id="run">開始分析</button></div>
@@ -156,9 +168,26 @@ dialog::backdrop{background:#0007}
     <div class="row noprint"><button id="copy">複製結果（可貼到 Excel）</button><span class="sub" id="copied"></span></div>
     <textarea id="copybox" hidden readonly style="height:140px;margin-top:8px"></textarea>
   </section>
+  <section class="card" id="batch" hidden><h2>批次比較</h2><div class="scroll"><table id="batchtable"></table></div><div class="verdict" id="batchnote"></div><div id="batchplot" style="margin-top:8px"></div><div class="sub">每一組各自計算能力指數。圖中的點是量測值，直線記號是該組平均。</div><div class="scroll" id="tests" style="margin-top:12px"></div></section>
+  <section class="card"><h2>改善試算</h2>
+    <label style="max-width:200px">目標 Cpk<input id="goal" inputmode="decimal" value="1.33"></label>
+    <div id="whatif" style="margin-top:8px"></div>
+  </section>
   <section class="card"><h2>直方圖與常態曲線</h2><div id="hist"></div></section>
   <section class="card"><h2 id="t1">管制圖</h2><div id="c1"></div><div class="viol" id="v1"></div><h2 id="t2" style="margin-top:14px"></h2><div id="c2"></div><div class="viol" id="v2"></div><div class="sub">紅點：超出管制界限；橘點：符合異常判讀規則。</div></section>
   <section class="card"><h2>常態機率圖</h2><div style="max-width:620px" id="pp"></div><div class="sub">點越貼近直線，資料越接近常態分布。</div></section>
+  <section class="card"><h2>非常態分布擬合</h2><div id="fit"></div></section>
+  <section class="card">
+    <details id="driftfold"><summary>EWMA / CUSUM 管制圖（偵測緩慢的小偏移）</summary>
+      <div class="fields3" style="margin-top:8px">
+        <label>EWMA λ<input id="ew_l" inputmode="decimal" value="0.2"></label>
+        <label>EWMA 界限 L<input id="ew_w" inputmode="decimal" value="3"></label>
+        <label>CUSUM k（σ 倍數）<input id="cu_k" inputmode="decimal" value="0.5"></label>
+        <label>CUSUM h（σ 倍數）<input id="cu_h" inputmode="decimal" value="5"></label>
+      </div>
+      <div id="drift"></div>
+    </details>
+  </section>
   <section class="card">
     <h2>一頁式報告</h2>
     <div class="fields3">
@@ -173,12 +202,51 @@ dialog::backdrop{background:#0007}
     <div class="row"><button class="primary" id="preview">預覽報告</button></div>
   </section>
 </div>
+
+<section class="card"><h2>Cpk 趨勢追蹤</h2>
+  <div class="row" style="margin-top:0"><label>批號<input id="t_lot" style="width:180px"></label><button id="record" style="align-self:flex-end">記錄本次結果</button><span class="sub" id="recmsg" role="status"></span></div>
+  <div id="trendbox" style="margin-top:8px"></div>
+</section>
+
+<section class="card"><h2>其他工具</h2>
+  <details class="tool" id="tool_grr"><summary>GR&amp;R 量具分析（交叉型）</summary>
+    <div class="sub">每列「人員、零件、第1次、第2次…」，可直接從 Excel 貼上；一列一個量測值也可以。</div>
+    <textarea id="grr_data" aria-label="GR&R 數據"></textarea>
+    <div class="fields3"><label>規格下限（算 %公差，可空白）<input id="grr_lsl" inputmode="decimal"></label><label>規格上限（可空白）<input id="grr_usl" inputmode="decimal"></label></div>
+    <div class="row"><button data-demo="grr">載入範例</button><button data-wipe="grr">清除</button><button data-copy="grrout">複製結果</button></div>
+    <div id="grrout"></div>
+  </details>
+  <details class="tool" id="tool_pos"><summary>位置度分析</summary>
+    <div class="sub">每列「實測 X、實測 Y、實測直徑」，直徑只在需要 MMC 補償時填。</div>
+    <textarea id="pos_data" aria-label="位置度數據"></textarea>
+    <div class="fields3"><label>理論 X<input id="pos_x" inputmode="decimal"></label><label>理論 Y<input id="pos_y" inputmode="decimal"></label><label>位置度公差（直徑 Ø）<input id="pos_t" inputmode="decimal"></label><label>MMC 尺寸（不補償則空白）<input id="pos_mmc" inputmode="decimal"></label><label>特徵<select id="pos_kind"><option value="hole">孔（MMC＝最小直徑）</option><option value="pin">軸（MMC＝最大直徑）</option></select></label></div>
+    <div class="row"><button data-demo="pos">載入範例</button><button data-wipe="pos">清除</button><button data-copy="posout">複製結果</button></div>
+    <div id="posout"></div>
+  </details>
+  <details class="tool" id="tool_att"><summary>計數值管制圖（p、np、c、u）</summary>
+    <label style="max-width:320px;margin-top:6px">圖別<select id="att_type"><option value="p">p：不良率（每批數量可不同）</option><option value="np">np：不良數（每批數量相同）</option><option value="c">c：缺點數（檢驗單位固定）</option><option value="u">u：單位缺點數（檢驗單位可不同）</option></select></label>
+    <div class="sub" style="margin-top:6px">p、np、u 每列「檢驗數、不良數或缺點數」；c 每列一個缺點數。不要貼標題列以外的文字。</div>
+    <textarea id="att_data" aria-label="計數值數據"></textarea>
+    <div class="row"><button data-demo="att">載入範例</button><button data-wipe="att">清除</button><button data-copy="attrout">複製結果</button></div>
+    <div id="attrout"></div>
+  </details>
+  <details class="tool" id="tool_ss"><summary>樣本數計算</summary>
+    <div class="fields3" style="margin-top:6px"><label>預期 Cpk<input id="ss_k" inputmode="decimal" value="1.67"></label><label>95% 下限希望不低於<input id="ss_low" inputmode="decimal" value="1.33"></label></div>
+    <div id="ssout" style="margin-top:8px"></div>
+  </details>
+</section>
 </main>
 <dialog id="namebox" aria-labelledby="nametitle">
   <label id="nametitle" for="nameinput">儲存檔名</label>
   <div class="row" style="flex-wrap:nowrap"><input id="nameinput" autocomplete="off"><span id="nameext"></span></div>
   <div class="sub" style="margin-top:8px">這個畫面無法取代原有檔案，同名時瀏覽器通常會另存成「檔名 (1)」。要取代原檔，請用 Edge 或 Chrome 開啟電腦上的 CPK常態分析.html。</div>
   <div class="row" style="justify-content:flex-end"><button id="namecancel">取消</button><button class="primary" id="nameok">儲存</button></div>
+</dialog>
+<dialog id="specbox" aria-labelledby="spectitle">
+  <label id="spectitle" for="spectext">從 Excel 複製規格表後貼在下方</label>
+  <textarea id="spectext" placeholder="尺寸	LSL	Target	USL&#10;外徑	9.95	10.00	10.05&#10;&#10;也可用：尺寸	標稱值	上公差	下公差"></textarea>
+  <div class="sub" style="margin-top:6px">尺寸名稱要和數據的欄名相同。沒有標題列時，依序讀「名稱、LSL、Target、USL」；只有 3 欄則為「名稱、LSL、USL」。</div>
+  <div class="row" style="justify-content:flex-end"><button id="speccancel">取消</button><button class="primary" id="specok">匯入</button></div>
 </dialog>
 <div id="report" hidden>
   <div id="rbar"><button id="rprint" hidden>列印 / 存 PDF</button><button class="primary" id="rsave" hidden>下載報告檔</button><button id="rclose">關閉</button><span class="sub" id="rmsg"></span></div>
@@ -225,9 +293,30 @@ function isIndex(p,j){
   return v.length > 2 && v.every((x,i) => Number.isInteger(x) && (i===0 || x === v[i-1]+1));
 }
 let colKey = '';
+// 可當分組欄：重複值多、種類不超過 50
+function refreshGroups(p){
+  const sel = $('grp');
+  const list = !isTable(p) ? [] : [...Array(p.width).keys()].filter(j => {
+    if (keyOf(p,j) === grpKey) return true;
+    const v = p.rows.map(r => r[j] ?? '').filter(x => x !== ''), n = new Set(v).size;
+    // 帶小數的欄位是量測值，不列為分組欄
+    return n >= 2 && n <= 50 && n < v.length && v.every(x => !NUM.test(x) || Number.isInteger(Number(x)));
+  });
+  const opts = JSON.stringify(list.map(j => [keyOf(p,j), p.header?.[j] || `第 ${j+1} 欄`]));
+  if (sel.dataset.opts !== opts){
+    sel.dataset.opts = opts;
+    sel.textContent = '';
+    sel.add(new Option('不分組',''));
+    JSON.parse(opts).forEach(([v,t]) => sel.add(new Option(t,v)));
+  }
+  sel.value = list.some(j => keyOf(p,j) === grpKey) ? grpKey : '';
+}
+const groupIndex = p => grpKey && isTable(p) ? [...Array(p.width).keys()].find(j => keyOf(p,j) === grpKey) ?? -1 : -1;
+const measureCols = p => { const gi = groupIndex(p); return numericCols(p).filter(j => j !== gi); };
 function refreshColumns(){
   const p = parse($('data').value), sel = $('col');
-  const cols = isTable(p) ? numericCols(p) : [];
+  refreshGroups(p);
+  const cols = isTable(p) ? measureCols(p) : [];
   const key = JSON.stringify([cols, p.header]);
   if (key === colKey) return;
   colKey = key;
@@ -269,7 +358,7 @@ function collect(mode, p){
 }
 const keyOf = (p,j) => p.header?.[j] || '#'+j;
 function dimCols(p){
-  const cols = numericCols(p), real = cols.filter(j => !isIndex(p,j));
+  const cols = measureCols(p), real = cols.filter(j => !isIndex(p,j));
   return real.length ? real : cols;
 }
 
@@ -494,6 +583,82 @@ function compute(mode, spec, p){
     ca: lsl !== null && usl !== null ? (m-(tgt ?? (usl+lsl)/2))/((usl-lsl)/2) : null
   };
 }
+// Bissell 近似：能力指數 k 的信賴區間（z=1.96 為雙邊 95%）
+const kCI = (k,n,z=1.96) => { const h = z*Math.sqrt(1/(9*n)+k*k/(2*(n-1))); return [k-h,k+h]; };
+// 卡方分位數（Wilson-Hilferty 近似），用於 Cp / Pp
+const chi2 = (q,v) => v*Math.max(0,1-2/(9*v)+inv(q)*Math.sqrt(2/(9*v)))**3;
+const cCI = (c,n) => c === null ? null : [c*Math.sqrt(chi2(0.025,n-1)/(n-1)), c*Math.sqrt(chi2(0.975,n-1)/(n-1))];
+const ciText = x => x ? `${f(x[0],2)} ～ ${f(x[1],2)}` : '—';
+
+function whatIf(R,goal){
+  if (R.bc) return '<div class="sub">已套用 Box-Cox 轉換，平均值與標準差的試算不適用。</div>';
+  if (!(goal > 0)) return '<div class="sub">請輸入大於 0 的目標 Cpk。</div>';
+  const {lsl,usl,m,sw,cw} = R, rows = [];
+  const ppm = (mu,sg) => capability(mu,sg,lsl,usl).ppm;
+  rows.push(['目前',`Cpk ${f(cw.k,2)}　預估 PPM ${f(cw.ppm,1)}`]);
+  if (lsl !== null && usl !== null){
+    const mid = (usl+lsl)/2;
+    rows.push(['只調中心（σ 不變）',`平均值 ${g(m)} → ${g(mid)}（${mid >= m ? '+' : ''}${g(mid-m)}），Cpk ${f(cw.c,2)}，PPM ${f(ppm(mid,sw),1)}`]);
+  }
+  const room = Math.min(...[usl === null ? null : usl-m, lsl === null ? null : m-lsl].filter(x => x !== null));
+  const need = room/(3*goal);
+  rows.push([`只降變異（平均不變）達 ${goal}`, room <= 0 ? '平均值已在規格外，只降變異無法達成，必須先調中心' :
+    need >= sw ? '目前已達成' : `σ 組內需由 ${g(sw)} 降到 ${g(need)}（減少 ${((1-need/sw)*100).toFixed(1)}%）`]);
+  if (lsl !== null && usl !== null){
+    const best = (usl-lsl)/(6*goal);
+    rows.push([`調中心並降變異達 ${goal}`, best >= sw ? '只要把中心調準即可，σ 不必降低' : `σ 組內需降到 ${g(best)}（減少 ${((1-best/sw)*100).toFixed(1)}%）`]);
+  }
+  const lo = lsl === null ? null : lsl+3*goal*sw, hi = usl === null ? null : usl-3*goal*sw;
+  rows.push([`σ 不變時，達 ${goal} 的平均值範圍`, lo !== null && hi !== null ? (lo <= hi ? `${g(lo)} ～ ${g(hi)}` : '無法只靠調中心達成') : lo !== null ? `≥ ${g(lo)}` : `≤ ${g(hi)}`]);
+  return table('試算',rows);
+}
+function batches(mode,spec,p){
+  const gi = groupIndex(p);
+  if (gi < 0) return [];
+  const map = new Map();
+  p.rows.forEach((r,i) => {
+    const k = r[gi] || '（空白）';
+    if (!map.has(k)) map.set(k,[]);
+    map.get(k).push(i);
+  });
+  return [...map].slice(0,50).map(([name,ix]) => {
+    const sub = {...p, rows: ix.map(i => p.rows[i]), src: ix.map(i => p.src[i])};
+    return {name, values: collect(mode,sub).values, R: compute(mode,spec,sub)};
+  }).filter(b => b.values.length);
+}
+const BHEAD = ['N','平均','σ 整體','Cp','Cpk','Cpk 95% 區間','Pp','Ppk','預估 PPM','等級'];
+function batchCells({R,values}){
+  if (R.error) return [values.length, g(mean(values)), '—','—','—','—','—','—','—',esc(R.error)];
+  const c = x => `<span class="${cls(x)}">${f(x,2)}</span>`;
+  return [R.v.length, g(R.m), g(R.s), f(R.cw.c,2), c(R.cw.k), ciText(kCI(R.cw.k,R.v.length)), f(R.co.c,2), c(R.co.k), f(R.co.ppm,0), `<b class="${cls(R.cw.k)}">${grade(R.cw.k)[0]}</b>`];
+}
+const batchRows = list => `<tr><th>${esc(grpKey.startsWith('#') ? `第 ${Number(grpKey.slice(1))+1} 欄` : grpKey)}</th>${BHEAD.map(h => `<th>${h}</th>`).join('')}</tr>`+
+  list.map(b => `<tr><td>${esc(b.name)}</td>${batchCells(b).map(x => `<td>${x}</td>`).join('')}</tr>`).join('');
+function batchNote(list){
+  const ok = list.filter(b => !b.R.error);
+  if (ok.length < 2) return '可比較的組不足 2 組。';
+  const by = [...ok].sort((a,b) => a.R.cw.k-b.R.cw.k), ms = ok.map(b => b.R.m);
+  const small = ok.filter(b => b.R.v.length < 30).length;
+  return `Cpk 最低：<b class="${cls(by[0].R.cw.k)}">${esc(by[0].name)}（${f(by[0].R.cw.k,2)}）</b>　最高：${esc(by.at(-1).name)}（${f(by.at(-1).R.cw.k,2)}）　各組平均最大相差 ${g(range(ms))}`+
+    (small ? `<div class="sub">有 ${small} 組不足 30 筆，差異可能只是抽樣波動，請看信賴區間是否重疊。</div>` : '');
+}
+function batchPlot(list,lsl,usl){
+  const all = list.flatMap(b => b.values), refs = [lsl,usl].filter(x => x !== null);
+  let lo = Math.min(...all,...refs), hi = Math.max(...all,...refs);
+  const pad = (hi-lo)*0.05 || 1; lo -= pad; hi += pad;
+  const W=900,L=120,R=20,T=22,B=24,row=34, H=T+B+row*list.length;
+  const X = x => L+(x-lo)/(hi-lo)*(W-L-R);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="批次比較圖">`;
+  ticks(lo,hi,8).forEach(t => o += text(X(t),H-6,short(t)));
+  list.forEach((b,i) => {
+    const y = T+row*i+row/2, name = b.name.length > 14 ? b.name.slice(0,13)+'…' : b.name;
+    o += line(L,y,W-R,y,'var(--line)')+text(L-8,y+4,esc(name),'end');
+    b.values.forEach((v,k) => o += `<circle cx="${X(v).toFixed(1)}" cy="${y+((k*7)%11)-5}" r="2.4" fill="var(--accent)" opacity=".55"/>`);
+    o += line(X(mean(b.values)),y-11,X(mean(b.values)),y+11,'var(--ink)','stroke-width="2.5"');
+  });
+  [[lsl,'LSL'],[usl,'USL']].forEach(([x,n]) => { if (x !== null) o += line(X(x),T-4,X(x),H-B,'var(--bad)','stroke-width="1.5"')+text(X(x),12,`${n} ${short(x)}`,'middle','fill:var(--bad)'); });
+  return o+'</svg>';
+}
 function charts(R){
   const out = {};
   const chart = (title,pts,cl,ucl,lcl,sigma,only1) => {
@@ -512,6 +677,12 @@ function charts(R){
       const r = checkRules(rs,rbar,1,true); // 只判斷上下限
       const hits = rs.map((x,i) => x > D4[R.n]*rbar || x < D3[R.n]*rbar ? i : -1).filter(i => i >= 0);
       out.b = {title:'R 管制圖', svg: controlChart(rs,rbar,D4[R.n]*rbar,D3[R.n]*rbar), text: hits.length ? `${RULES[0]}：第 ${hits.map(i => i+1).join('、')} 點` : ''};
+    } else {
+      const ss = R.w.full.map(x => sd(x)), sbar = mean(ss);
+      const c4 = Math.sqrt(2/(R.n-1))*Math.exp(lgamma(R.n/2)-lgamma((R.n-1)/2)), h = 3*Math.sqrt(1-c4*c4)/c4;
+      const ucl = sbar*(1+h), lcl = sbar*Math.max(0,1-h);
+      const hits = ss.map((x,i) => x > ucl || x < lcl ? i+1 : 0).filter(Boolean);
+      out.b = {title:'S 管制圖', svg: controlChart(ss,sbar,ucl,lcl), text: hits.length ? `${RULES[0]}：第 ${hits.join('、')} 點` : ''};
     }
   }
   return out;
@@ -550,22 +721,27 @@ function analyze(){
   $('msg').textContent = notes.join('\n');
   $('out').hidden = false;
 
-  const kpi = (name,x) => `<div class="kpi">${name}<b class="${cls(x)}">${f(x,2)}</b></div>`;
-  $('kpis').innerHTML = kpi('Cpk（短期）',cw.k)+kpi('Cp（短期）',cw.c)+kpi('Ppk（長期）',co.k)+kpi('Pp（長期）',co.c);
+  const kpi = (name,x,ci) => `<div class="kpi">${name}<b class="${cls(x)}">${f(x,2)}</b><small>95% 區間 ${ciText(ci)}</small></div>`;
+  $('kpis').innerHTML = kpi('Cpk（短期）',cw.k,kCI(cw.k,v.length))+kpi('Cp（短期）',cw.c,cCI(cw.c,v.length))+kpi('Ppk（長期）',co.k,kCI(co.k,v.length))+kpi('Pp（長期）',co.c,cCI(co.c,v.length));
+  const low = kCI(cw.k,v.length,1.645)[0], sure = low >= 1.33;
   const [lv,advice] = grade(cw.k);
   const normal = ad.p >= 0.05;
   const pv = x => x < 0.005 ? '&lt; 0.005' : '= '+x.toFixed(3);
   $('verdict').innerHTML = `製程等級 <b class="${cls(cw.k)}">${lv}</b>：${advice}。<br>常態性檢定：<b class="${normal?'good':'bad'}">${normal?'未拒絕常態分布':'不符合常態分布'}</b>（p ${pv(ad.p)}）`+
     (R.bc ? `　已套用 ${lambdaNote(R)}（轉換前 p ${pv(R.ad0.p)}）` : '')+
-    (normal ? '' : '　非常態時 Cpk 與 PPM 估計可能失準，請先檢查離群值、混批，或嘗試 Box-Cox 轉換。');
+    (normal ? '' : '　非常態時 Cpk 與 PPM 估計可能失準，請先檢查離群值、混批，或嘗試 Box-Cox 轉換。')+
+    `<br>考慮抽樣誤差，有 95% 把握 Cpk 至少 <b class="${cls(low)}">${f(low,2)}</b>${sure ? '，可認定高於 1.33。' : cw.k >= 1.33 ? '；點估計超過 1.33，但目前樣本數還無法確認。' : '。'}<span class="sub">（區間為近似值，組內 Cpk 的實際誤差會略大。）</span>`;
+  renderBatch(mode,p,R);
+  $('whatif').innerHTML = whatIf(R,Number($('goal').value));
 
   const sections = [
     ['基本統計',[['樣本數 N',v.length],['平均值 x̄',g(R.m)],['最大值',g(R.sorted.at(-1))],['最小值',g(R.sorted[0])],['全距 R',g(range(v))],['整體標準差 σ（整體）',g(R.s)],['組內標準差 σ（組內）',g(R.sw)],['組內估計方法',`${R.w.method}（n=${n}）`]]],
     ['能力指數',[['LSL / Target / USL',`${g(lsl)} / ${g(tgt)} / ${g(usl)}`],['Ca（偏移度）',R.ca === null ? '—' : (R.ca*100).toFixed(1)+'%'],['Cpu / Cpl',`${f(cw.u)} / ${f(cw.l)}`],['Cp / Cpk',`${f(cw.c)} / ${f(cw.k)}`],['Ppu / Ppl',`${f(co.u)} / ${f(co.l)}`],['Pp / Ppk',`${f(co.c)} / ${f(co.k)}`],['Cpm',f(R.cpm)],['Anderson-Darling A²',f(ad.a2)]]],
-    ['不良率 PPM',[['實測超下限 / 超上限',`${R.below} / ${R.above} 筆`],['實測 PPM',f((R.below+R.above)/v.length*1e6,1)],['預估 PPM（組內）',f(cw.ppm,1)],['預估 PPM（整體）',f(co.ppm,1)],['預估良率（整體）',(100-co.ppm/1e4).toFixed(4)+'%']]]
+    ['不良率 PPM',[['實測超下限 / 超上限',`${R.below} / ${R.above} 筆`],['實測 PPM',f((R.below+R.above)/v.length*1e6,1)],['預估 PPM（組內）',f(cw.ppm,1)],['預估 PPM（整體）',f(co.ppm,1)],['預估良率（整體）',(100-co.ppm/1e4).toFixed(4)+'%']]],
+    ['Z 值',[['Z.bench（組內）',zText(zOf(cw.ppm))],['Z.bench（整體）',zText(zOf(co.ppm))],['Z.USL / Z.LSL（整體）',`${co.u === null ? '—' : f(3*co.u,2)} / ${co.l === null ? '—' : f(3*co.l,2)}`],['Sigma 水準（整體 Z + 1.5）',zText(zOf(co.ppm)+1.5)]]]
   ];
   $('tables').innerHTML = sections.map(x => table(...x)).join('');
-  report = [['Cpk',f(cw.k)],['製程等級',lv],['常態性 p 值',f(ad.p,4)],...(R.bc ? [['轉換',lambdaNote(R)]] : []),...sections.flatMap(x => x[1])].map(r => r.join('\t')).join('\n');
+  report = [['Cpk',f(cw.k)],['製程等級',lv],['常態性 p 值',f(ad.p,4)],...(R.bc ? [['轉換',lambdaNote(R)]] : []),...sections.flatMap(x => x[1])].map(r => r.join('\t').replace(/&gt;/g,'>')).join('\n');
   $('copied').textContent = ''; $('copybox').hidden = true;
 
   renderOutliers(R);
@@ -574,6 +750,17 @@ function analyze(){
   $('t1').textContent = c.a.title; $('c1').innerHTML = c.a.svg; $('v1').textContent = c.a.text;
   $('t2').textContent = c.b?.title ?? ''; $('c2').innerHTML = c.b?.svg ?? ''; $('v2').textContent = c.b?.text ?? '';
   $('pp').innerHTML = probPlot(R.tsorted,R.tm,R.ts);
+  renderFit(R); renderDrift();
+}
+function renderBatch(mode,p,R){
+  const list = batches(mode,specNow(),p);
+  $('batch').hidden = !list.length;
+  if (!list.length) return;
+  $('batchtable').innerHTML = batchRows(list);
+  $('batchnote').innerHTML = batchNote(list);
+  $('batchplot').innerHTML = batchPlot(list,R.lsl,R.usl);
+  $('tests').innerHTML = testsHtml(list);
+  report += `\n\n批次比較\n`+[...$('batchtable').rows].map(tr => [...tr.cells].map(td => td.textContent).join('\t')).join('\n');
 }
 function renderOutliers(R){
   const flagged = suspects(R.d.items), list = [...R.d.removed, ...flagged].slice(0,40);
@@ -585,7 +772,7 @@ function renderOutliers(R){
 }
 
 /* ---------- 多尺寸總表 ---------- */
-let specs = {}, excluded = new Set(), specKey = '';
+let specs = {}, excluded = new Set(), specKey = '', grpKey = '';
 function currentKey(p){
   const mode = $('col').value || 'all';
   if (mode === 'rows') return 'rows';
@@ -654,8 +841,8 @@ function pageFor(R, dimName){
   <tr><th>量測人員</th><td>${val('r_op')}</td><th>量測儀器</th><td>${val('r_gauge')}</td><th>日期</th><td>${val('r_date')}</td></tr></table>
   <div class="cols">
   ${kv('規格與統計',[['LSL / T / USL',`${g(R.lsl)} / ${g(R.tgt)} / ${g(R.usl)}`],['樣本數 / 子組',`${R.v.length} / ${R.n}`],['平均值',g(R.m)],['最大 / 最小',`${g(R.sorted.at(-1))} / ${g(R.sorted[0])}`],['σ 組內 / 整體',`${g(R.sw)} / ${g(R.s)}`]])}
-  ${kv('能力指數',[['Cp / Cpk',`${f(R.cw.c,2)} / ${k(R.cw.k)}`],['Pp / Ppk',`${f(R.co.c,2)} / ${k(R.co.k)}`],['Ca',R.ca === null ? '—' : (R.ca*100).toFixed(1)+'%'],['Cpm',f(R.cpm,2)],['常態性 p 值',f(R.ad.p,3)+(R.bc ? `（${lambdaNote(R)}）` : '')]])}
-  ${kv('不良率',[['實測超規',`${R.below+R.above} 筆`],['預估 PPM（組內）',f(R.cw.ppm,1)],['預估 PPM（整體）',f(R.co.ppm,1)],['製程等級',`<b class="${cls(R.cw.k)}">${lv}</b>`],['判定',advice]])}
+  ${kv('能力指數',[['Cp / Cpk',`${f(R.cw.c,2)} / ${k(R.cw.k)}`],['Pp / Ppk',`${f(R.co.c,2)} / ${k(R.co.k)}`],['Ca',R.ca === null ? '—' : (R.ca*100).toFixed(1)+'%'],['Cpm',f(R.cpm,2)],['Cpk 95% 區間',ciText(kCI(R.cw.k,R.v.length))],['常態性 p 值',f(R.ad.p,3)+(R.bc ? `（${lambdaNote(R)}）` : '')]])}
+  ${kv('不良率',[['實測超規',`${R.below+R.above} 筆`],['預估 PPM（組內）',f(R.cw.ppm,1)],['預估 PPM（整體）',f(R.co.ppm,1)],['Z.bench 組內 / 整體',`${zText(zOf(R.cw.ppm))} / ${zText(zOf(R.co.ppm))}`],['製程等級',`<b class="${cls(R.cw.k)}">${lv}</b>`],['判定',advice]])}
   </div>
   <h3>直方圖與常態曲線</h3>${histFor(R)}
   <h3>${c.a.title}</h3>${c.a.svg}
@@ -664,6 +851,12 @@ function pageFor(R, dimName){
   ${R.d.removed.length ? `<div>已排除數據：${esc(R.d.removed.slice(0,15).map(x => `第 ${x.row} 列 ${x.v}`).join('、'))}${R.d.removed.length>15?' …':''}（共 ${R.d.removed.length} 筆）</div>` : ''}
   <div>${val('r_note')}</div></div></div>
   <div class="sign"><div>製表：</div><div>審核：</div><div>核准：</div></div></div>`;
+}
+function batchPage(dimName){
+  const p = parse($('data').value), list = batches($('col').value || 'all', specNow(), p);
+  if (!list.length || !result) return '';
+  return `<div class="sheet"><h1>批次比較</h1><div>尺寸 / 特性：${esc(dimName)}</div>
+  <table style="margin-top:8px">${batchRows(list)}</table><div style="margin-top:8px">${batchNote(list)}</div>${testsHtml(list)}${batchPlot(list,result.lsl,result.usl)}</div>`;
 }
 function summaryPage(rows){
   return `<div class="sheet"><h1>製程能力總表</h1>
@@ -687,7 +880,8 @@ function reportDoc(){
 $('preview').onclick = () => {
   if (!result) return;
   const p = parse($('data').value);
-  openReport(pageFor(result, $('r_dim').value.trim() || colName($('col').value || 'all',p)));
+  const name = $('r_dim').value.trim() || colName($('col').value || 'all',p);
+  openReport(pageFor(result,name) + batchPage(name));
 };
 $('sumreport').onclick = () => {
   const rows = summaryRows().filter(r => hasSpec(specs[r.key])), ok = rows.filter(r => !r.R.error);
@@ -753,7 +947,7 @@ $('rsave').onclick = () => saveFile(autoName('CPK報告'),'html','rname',reportD
 
 /* ---------- 儲存與開啟 ---------- */
 $('saveproj').onclick = () => {
-  if (!$('data').value) return $('fmsg').textContent = '目前沒有數據可儲存。';
+  if (!$('data').value && !trend.length && !['grr_data','pos_data','att_data'].some(i => $(i).value)) return $('fmsg').textContent = '目前沒有數據可儲存。';
   saveFile(autoName('CPK專案'),'json','fname', JSON.stringify({app:'cpk-analysis', version:1, ...state()}), 'application/json', 'fmsg');
 };
 // CSV 儲存格：加引號，並避免文字被 Excel 當成公式
@@ -770,9 +964,16 @@ function resultCsv(){
   if (!ok.length) return null;
   const num = x => x === null || !Number.isFinite(x) ? '' : Number(x.toPrecision(7));
   const out = [['料號',$('r_part').value],['品名',$('r_name').value],['量測人員',$('r_op').value],['量測儀器',$('r_gauge').value],['日期',$('r_date').value],['備註',$('r_note').value],[],
-    ['尺寸','LSL','Target','USL','N','子組','平均','最小','最大','σ組內','σ整體','Ca','Cp','Cpk','Pp','Ppk','Cpm','預估PPM(組內)','預估PPM(整體)','超規筆數','等級','常態性p值','轉換','排除筆數']];
+    ['尺寸','LSL','Target','USL','N','子組','平均','最小','最大','σ組內','σ整體','Ca','Cp','Cpk','Pp','Ppk','Cpm','預估PPM(組內)','預估PPM(整體)','超規筆數','等級','常態性p值','轉換','排除筆數','Cpk 95%下限','Cpk 95%上限','Ppk 95%下限','Ppk 95%上限','Z.bench(組內)','Z.bench(整體)']];
   ok.forEach(({name,R}) => out.push([name,num(R.lsl),num(R.tgt),num(R.usl),R.v.length,R.n,num(R.m),num(R.sorted[0]),num(R.sorted.at(-1)),num(R.sw),num(R.s),num(R.ca),
-    num(R.cw.c),num(R.cw.k),num(R.co.c),num(R.co.k),num(R.cpm),num(R.cw.ppm),num(R.co.ppm),R.below+R.above,grade(R.cw.k)[0],num(R.ad.p),lambdaNote(R),R.d.removed.length]));
+    num(R.cw.c),num(R.cw.k),num(R.co.c),num(R.co.k),num(R.cpm),num(R.cw.ppm),num(R.co.ppm),R.below+R.above,grade(R.cw.k)[0],num(R.ad.p),lambdaNote(R),R.d.removed.length,...kCI(R.cw.k,R.v.length).map(num),...kCI(R.co.k,R.v.length).map(num),num(zOf(R.cw.ppm)),num(zOf(R.co.ppm))]));
+  if (result){
+    const bl = batches(mode,inputsSpec(),p);
+    if (bl.length){
+      out.push([],['批次比較',colName(mode,p)],['組別',...BHEAD]);
+      bl.forEach(b => out.push([b.name,...batchCells(b).map(x => new DOMParser().parseFromString(String(x),'text/html').body.textContent)]));
+    }
+  }
   out.push([],['原始數據']);
   if (p.header) out.push(p.header);
   p.rows.forEach(r => out.push(r));
@@ -790,6 +991,8 @@ function applyState(x){
   if (!$('trans').value) $('trans').value = 'none';
   specs = Object.fromEntries(Object.entries(x.specs ?? {}).map(([k,v]) => [k,{lsl:str(v?.lsl), tgt:str(v?.tgt), usl:str(v?.usl)}]));
   excluded = new Set(Array.isArray(x.excluded) ? x.excluded.map(str) : []);
+  grpKey = str(x.grp);
+  trend = cleanTrend(x.trend); renderTrend(); runTools();
   fromText($('data').value);
   colKey = ''; $('col').textContent = ''; refreshColumns();
   if ([...$('col').options].some(o => o.value === x.col)) $('col').value = x.col;
@@ -800,7 +1003,7 @@ function openProject(text,name){
   try{ x = JSON.parse(text); }catch{ x = null; }
   if (x?.app !== 'cpk-analysis' || typeof x.data !== 'string') return fail('這不是本工具儲存的專案檔。');
   if ($('data').value) remember();
-  $('sheet').hidden = true; $('out').hidden = true; $('msg').textContent = '';
+  result = null; $('sheet').hidden = true; $('out').hidden = true; $('msg').textContent = '';
   applyState(x);
   if (x.shown) analyze();
   save();
@@ -897,6 +1100,85 @@ async function openFile(file){
   }catch(err){ fail('無法讀取檔案：'+err.message); }
 }
 
+/* ---------- 規格匯入 ---------- */
+const LABELS = [['usl',/^(usl|規格上限|上限|上限值)$/i],['lsl',/^(lsl|規格下限|下限|下限值)$/i],['tgt',/^(target|目標|目標值|標稱|標稱值|標準值|中心值|nominal)$/i]];
+const labelOf = c => LABELS.find(x => x[1].test(String(c ?? '').trim()))?.[0];
+// 數據上方若有 LSL / USL / Target 列：抽出規格，其餘當數據。rows 為二維陣列
+function pullSpecRows(rows){
+  const found = {}, keep = [];
+  rows.forEach((row,i) => {
+    const li = i < 15 ? row.findIndex(c => labelOf(c)) : -1;
+    if (li >= 0 && row.some((c,j) => j !== li && NUM.test(c ?? ''))){
+      const field = labelOf(row[li]);
+      row.forEach((c,j) => { if (j !== li && NUM.test(c ?? '')) (found[j] ??= {})[field] = c; });
+    } else keep.push(row);
+  });
+  return {rows: keep, found};
+}
+function applyFound(found, keyFor){
+  const names = [];
+  Object.entries(found).forEach(([j,x]) => {
+    if (x.lsl === undefined && x.usl === undefined) return;
+    const k = keyFor(Number(j));
+    specs[k] = {lsl:x.lsl ?? '', tgt:x.tgt ?? '', usl:x.usl ?? ''};
+    names.push(k.startsWith('#') ? `第 ${Number(k.slice(1))+1} 欄` : k);
+  });
+  $('specmsg').textContent = names.length ? `已從數據讀取規格：${names.join('、')}` : '';
+  return names.length;
+}
+// 規格表：回傳 [{name, lsl, tgt, usl}]
+function parseSpecTable(t){
+  const tab = t.includes('\t');
+  const rows = t.replace(/\r/g,'').split('\n').filter(l => l.trim()).map(l => (tab ? l.split('\t') : l.trim().split(/[,;，；\s]+/)).map(c => c.trim()));
+  if (!rows.length) return [];
+  const has = rows[0].some(c => /lsl|usl|下限|上限|公差|target|目標|標稱|標準值|nominal|tol/i.test(c)) && !rows[0].some(c => NUM.test(c));
+  let at;
+  if (has){
+    const head = rows.shift(), find = re => head.findIndex(c => re.test(c));
+    at = {
+      name: find(/尺寸|名稱|項目|特性|欄|dim|name|item/i),
+      up: find(/上公差|正公差|^\+公差|^\+$|upper ?tol/i), down: find(/下公差|負公差|^[-－]公差|^[-－]$|lower ?tol/i), tol: find(/^(公差|tol(erance)?|±|±公差|公差±)$/i),
+      lsl: find(/lsl|下限|^min/i), usl: find(/usl|上限|^max/i), tgt: find(/target|目標|標稱|標準值|中心|nominal|^t$/i)
+    };
+    if (at.name < 0) at.name = 0;
+  } else at = rows[0].length >= 4 ? {name:0,lsl:1,tgt:2,usl:3} : {name:0,lsl:1,usl:2};
+  const tidy = x => String(Number(x.toPrecision(12)));
+  return rows.map(r => {
+    const get = k => { const c = String(r[at[k]] ?? '').replace(/^±/,''); return NUM.test(c) ? c : ''; };
+    let lsl = get('lsl'), usl = get('usl');
+    const tgt = get('tgt');
+    if (tgt !== ''){
+      const nom = Number(tgt), sym = get('tol'), up = get('up') || sym, down = get('down') || sym;
+      if (usl === '' && up !== '') usl = tidy(nom+Number(up));
+      // 下公差沒寫正負號時視為往下減
+      if (lsl === '' && down !== '') lsl = tidy(/^[-+]/.test(down) ? nom+Number(down) : nom-Number(down));
+    }
+    return {name: r[at.name] ?? '', lsl, tgt, usl};
+  }).filter(x => x.name !== '' && (x.lsl !== '' || x.usl !== ''));
+}
+function importSpecs(t){
+  const list = parseSpecTable(t);
+  if (!list.length) return '讀不到規格。請確認每列有尺寸名稱和至少一邊規格。';
+  const p = parse($('data').value), norm = x => String(x).replace(/\s+/g,'').toLowerCase();
+  const cols = isTable(p) ? dimCols(p) : [];
+  const known = cols.length ? cols.map(j => ({key:keyOf(p,j), names:[p.header?.[j], `第${j+1}欄`, `第 ${j+1} 欄`]}))
+    : [{key: keyOf(p,0), names:[p.header?.[0], colName('all',p)]}];
+  const done = [], missed = [];
+  list.forEach(x => {
+    let hit = known.find(k => k.names.some(n => n && norm(n) === norm(x.name)))?.key;
+    if (!hit && !cols.length && list.length === 1) hit = known[0].key;
+    // 對不到的先照名稱存起來，之後載入同名欄位就會套用
+    specs[hit ?? x.name] = {lsl:x.lsl, tgt:x.tgt, usl:x.usl};
+    (hit ? done : missed).push(x.name);
+  });
+  specKey = '';
+  const k = currentKey(p);
+  if (hasSpec(specs[k])){ specKey = k; setInputs(specs[k]); } else syncSpec();
+  recalc(); renderSummary(); save();
+  $('specmsg').textContent = `已套用 ${done.length} 個尺寸`+(missed.length ? `；數據裡找不到：${missed.slice(0,8).join('、')}${missed.length>8?' …':''}` : '');
+  return '';
+}
+
 /* ---------- 數據格子 ---------- */
 const MINROWS = 12, SPARE = 5;
 let heads = [''], cells = [], cur = {r:0, c:0}, history = [], timer = 0;
@@ -961,6 +1243,11 @@ function block(t){
 }
 function paste(rows, r0, c0){
   remember();
+  let found = null;
+  if (r0 === 0){
+    const pulled = pullSpecRows(rows);
+    if (pulled.rows.length < rows.length){ rows = pulled.rows; found = pulled.found; }
+  }
   if (r0 === 0 && rows.length > 1 && rows[0].some(x => x !== '') && !rows[0].some(x => NUM.test(x)))
     rows.shift().forEach((h,j) => heads[c0+j] = h);
   const width = rows.reduce((m,r) => Math.max(m,r.length), 0);
@@ -971,7 +1258,10 @@ function paste(rows, r0, c0){
     row.forEach((v,j) => cells[r0+i][c0+j] = v.replace(/^"(.*)"$/,'$1'));
   });
   for (let i=0;i<cells.length;i++) cells[i] = heads.map((_,c) => cells[i]?.[c] ?? '');
-  render(); sync();
+  render();
+  if (found && applyFound(found, j => heads[c0+j] || '#'+(c0+j))) specKey = '';
+  sync();
+  if (found){ syncSpec(); renderSummary(); }
   focusCell(r0+rows.length, c0);
 }
 $('grid').addEventListener('focusin', e => {
@@ -987,6 +1277,7 @@ $('grid').addEventListener('input', e => {
     heads[c] = e.target.value.trim();
     const now = heads[c] || '#'+c;
     if (old !== now && specs[old]){ specs[now] = specs[old]; delete specs[old]; if (specKey === old) specKey = now; }
+    if (grpKey === old) grpKey = now;
   }
   else cells[d.r][d.c] = e.target.value.trim();
   grow(); sync();
@@ -1029,13 +1320,398 @@ $('undo').onclick = () => {
   fromText(history.pop()); $('undo').disabled = !history.length; sync();
 };
 
+/* ---------- 特殊函數 ---------- */
+function lgamma(x){
+  const c = [76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.001208650973866179,-0.000005395239384953];
+  let y = x, t = x+5.5, s = 1.000000000190015;
+  t -= (x+0.5)*Math.log(t);
+  c.forEach(k => s += k/++y);
+  return -t+Math.log(2.5066282746310005*s/x);
+}
+// 正規化不完全 Beta（連分數）
+function ibeta(x,a,b){
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  if (x > (a+1)/(a+b+2)) return 1-ibeta(1-x,b,a);
+  const front = Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x))/a;
+  const tiny = 1e-300, fix = v => Math.abs(v) < tiny ? tiny : v;
+  let c = 1, d = 1/fix(1-(a+b)*x/(a+1)), h = d;
+  for (let m=1;m<=500;m++){
+    let del = 1;
+    for (const k of [m*(b-m)*x/((a+2*m-1)*(a+2*m)), -(a+m)*(a+b+m)*x/((a+2*m)*(a+2*m+1))]){
+      d = 1/fix(1+k*d); c = fix(1+k/c); del = d*c; h *= del;
+    }
+    if (Math.abs(del-1) < 1e-13) break;
+  }
+  return front*h;
+}
+const fTest = (F,d1,d2) => !Number.isFinite(F) ? 0 : ibeta(d2/(d2+d1*F),d2/2,d1/2);
+const pText = p => !Number.isFinite(p) ? '—' : p < 0.001 ? '&lt; 0.001' : p.toFixed(3);
+
+/* ---------- 通用折線圖 ---------- */
+// series: {pts, color, dots:[顏色]}；guides: {y:數值或陣列, color, name}
+function seriesPlot(series,guides,label){
+  const W=900,H=250,L=62,R=100,T=12,B=24;
+  const all = [...series.flatMap(s => s.pts), ...guides.flatMap(x => x.y)];
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi-lo)*0.08 || 1; lo -= pad; hi += pad;
+  const n = series[0].pts.length;
+  const X = i => L+(n === 1 ? .5 : i/(n-1))*(W-L-R), Y = y => H-B-(y-lo)/(hi-lo)*(H-T-B);
+  let o = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">`;
+  ticks(lo,hi,5).forEach(t => o += text(L-6,Y(t)+4,short(t),'end'));
+  guides.forEach(x => {
+    const ys = Array.isArray(x.y) ? x.y : Array(n).fill(x.y);
+    o += `<polyline points="${ys.map((y,i) => `${X(i)},${Y(y)}`).join(' ')}" fill="none" stroke="${x.color}" stroke-dasharray="5 4"/>`;
+    o += text(W-R+6,Y(ys.at(-1))+4,`${x.name} ${short(ys.at(-1))}`,'start');
+  });
+  series.forEach(s => {
+    o += `<polyline points="${s.pts.map((y,i) => `${X(i)},${Y(y)}`).join(' ')}" fill="none" stroke="${s.color}"/>`;
+    s.pts.forEach((y,i) => o += `<circle cx="${X(i)}" cy="${Y(y)}" r="${n>200?1.5:2.8}" fill="${s.dots?.[i] ?? s.color}"><title>#${i+1}：${short(y)}</title></circle>`);
+  });
+  const step = Math.max(1,Math.ceil(n/15));
+  for (let i=0;i<n;i+=step) o += text(X(i),H-6,i+1);
+  return o+'</svg>';
+}
+
+/* ---------- 差異顯著性檢定 ---------- */
+function oneWay(groups){
+  const k = groups.length, N = sum(groups.map(x => x.length)), all = mean(groups.flat());
+  const ssb = sum(groups.map(x => x.length*(mean(x)-all)**2));
+  const ssw = sum(groups.map(x => { const m = mean(x); return sum(x.map(v => (v-m)**2)); }));
+  const F = (ssb/(k-1))/(ssw/(N-k));
+  return {F, p: fTest(F,k-1,N-k), df1:k-1, df2:N-k};
+}
+function welch(groups){
+  const k = groups.length, m = groups.map(mean), w = groups.map((x,i) => x.length/sd(x,m[i])**2), W = sum(w);
+  const grand = sum(w.map((v,i) => v*m[i]))/W;
+  const A = sum(w.map((v,i) => v*(m[i]-grand)**2))/(k-1);
+  const L = sum(w.map((v,i) => (1-v/W)**2/(groups[i].length-1)));
+  const F = A/(1+2*(k-2)*L/(k*k-1)), df2 = (k*k-1)/(3*L);
+  return {F, p: fTest(F,k-1,df2), df1:k-1, df2};
+}
+// Brown-Forsythe：以中位數為中心的 Levene 檢定
+function levene(groups){
+  return oneWay(groups.map(x => { const c = median(x); return x.map(v => Math.abs(v-c)); }));
+}
+function median(a){ const b = [...a].sort((x,y) => x-y), h = b.length >> 1; return b.length%2 ? b[h] : (b[h-1]+b[h])/2; }
+function testsHtml(list){
+  const groups = list.map(b => b.values).filter(v => v.length >= 2 && sd(v) > 0);
+  if (groups.length < 2) return '<div class="sub">至少要有 2 組、每組 2 筆以上且有變異，才能做差異檢定。</div>';
+  const w = welch(groups), a = oneWay(groups), l = levene(groups);
+  const say = (p,yes,no) => p < 0.05 ? `<b class="bad">${yes}</b>` : `<b class="good">${no}</b>`;
+  const row = (name,t,msg) => `<tr><td>${name}</td><td>${f(t.F,3)}</td><td>${f(t.df1,0)} / ${f(t.df2,1)}</td><td>${pText(t.p)}</td><td>${msg}</td></tr>`;
+  return `<table><tr><th>差異檢定</th><th>F</th><th>自由度</th><th>p 值</th><th>結論（5% 顯著水準）</th></tr>
+    ${row('平均值（Welch ANOVA）',w,say(w.p,'各組平均有顯著差異','看不出平均差異'))}
+    ${row('平均值（傳統 ANOVA）',a,say(a.p,'各組平均有顯著差異','看不出平均差異'))}
+    ${row('變異（Levene）',l,say(l.p,'各組變異程度不同','看不出變異差異'))}</table>
+    <div class="sub">變異不同時，平均值請以 Welch 的結果為準。「看不出差異」不代表完全相同，可能只是樣本不足。</div>`;
+}
+
+/* ---------- Z 值 ---------- */
+const zOf = ppm => ppm > 0 ? -inv(Math.min(ppm/1e6,1-1e-12)) : Infinity;
+const zText = z => z > 8 ? '&gt; 8' : f(z,2);
+
+/* ---------- 非常態分布擬合 ---------- */
+function bisect(fn,lo,hi){
+  const up = fn(hi) > 0;
+  for (let i=0;i<200;i++){ const mid = (lo+hi)/2; if ((fn(mid) > 0) === up) hi = mid; else lo = mid; }
+  return (lo+hi)/2;
+}
+function fitWeibull(x){
+  const max = Math.max(...x), y = x.map(v => v/max), ly = y.map(Math.log), mly = mean(ly);
+  const score = k => { const p = y.map(v => v**k); return sum(p.map((v,i) => v*ly[i]))/sum(p)-1/k-mly; };
+  const k = bisect(score,0.01,1e5), lam = max*mean(y.map(v => v**k))**(1/k);
+  return {name:'Weibull', param:`形狀 ${g(k)}、尺度 ${g(lam)}`,
+    cdf: v => v > 0 ? -Math.expm1(-((v/lam)**k)) : 0,
+    q: p => lam*(-Math.log1p(-p))**(1/k),
+    pdf: v => v > 0 ? k/lam*(v/lam)**(k-1)*Math.exp(-((v/lam)**k)) : 0};
+}
+function fitGumbel(x){
+  const m = mean(x), s = sd(x,m), min = Math.min(...x);
+  const score = b => { const w = x.map(v => Math.exp(-(v-min)/b)); return b-m+sum(w.map((e,i) => e*x[i]))/sum(w); };
+  const b = bisect(score,s*0.02,s*20);
+  const mu = min-b*Math.log(mean(x.map(v => Math.exp(-(v-min)/b))));
+  return {name:'最大極值（Gumbel）', param:`位置 ${g(mu)}、尺度 ${g(b)}`,
+    cdf: v => Math.exp(-Math.exp(-(v-mu)/b)),
+    q: p => mu-b*Math.log(-Math.log(p))};
+}
+function fitNormal(x){
+  const m = mean(x), s = sd(x,m);
+  return {name:'常態', param:`平均 ${g(m)}、σ ${g(s)}`, cdf: v => cdf((v-m)/s), q: p => m+s*inv(p)};
+}
+function fitLognormal(x){
+  const l = x.map(Math.log), m = mean(l), s = sd(l,m);
+  return {name:'對數常態', param:`μ ${g(m)}、σ ${g(s)}`, cdf: v => v > 0 ? cdf((Math.log(v)-m)/s) : 0, q: p => Math.exp(m+s*inv(p))};
+}
+function adStat(sorted,F){
+  const n = sorted.length; let acc = 0;
+  for (let i=0;i<n;i++){
+    const a = Math.min(1-1e-15,Math.max(1e-15,F(sorted[i]))), b = Math.min(1-1e-15,Math.max(1e-15,F(sorted[n-1-i])));
+    acc += (2*i+1)*(Math.log(a)+Math.log1p(-b));
+  }
+  return -n-acc/n;
+}
+// ISO 22514 百分位數法
+function distCapability(d,lsl,usl){
+  const lo = d.q(0.00135), mid = d.q(0.5), hi = d.q(0.99865);
+  const u = usl === null ? null : (usl-mid)/(hi-mid), l = lsl === null ? null : (mid-lsl)/(mid-lo);
+  return {p: u !== null && l !== null ? (usl-lsl)/(hi-lo) : null, pk: Math.min(...[u,l].filter(x => x !== null)),
+    ppm: ((usl === null ? 0 : 1-d.cdf(usl)) + (lsl === null ? 0 : d.cdf(lsl)))*1e6, lo, hi};
+}
+function fitAll(v,lsl,usl){
+  const fits = [fitNormal, ...(v.every(x => x > 0) ? [fitLognormal, fitWeibull] : []), fitGumbel];
+  const sorted = [...v].sort((a,b) => a-b);
+  return fits.map(fn => { const d = fn(v); return {d, a2: adStat(sorted,d.cdf), c: distCapability(d,lsl,usl)}; })
+    .filter(x => Number.isFinite(x.a2)).sort((a,b) => a.a2-b.a2);
+}
+function renderFit(R){
+  const list = fitAll(R.v,R.lsl,R.usl);
+  $('fit').innerHTML = `<div class="scroll"><table><tr><th>分布</th><th>A²（越小越貼合）</th><th>0.135% 點</th><th>99.865% 點</th><th>Pp</th><th>Ppk</th><th>預估 PPM</th></tr>
+    ${list.map((x,i) => `<tr><td title="${esc(x.d.param)}">${x.d.name}${i ? '' : '　<b class="good">最貼合</b>'}</td><td>${f(x.a2)}</td><td>${g(x.c.lo)}</td><td>${g(x.c.hi)}</td><td>${f(x.c.p,2)}</td><td><span class="${cls(x.c.pk)}">${f(x.c.pk,2)}</span></td><td>${f(x.c.ppm,1)}</td></tr>`).join('')}</table></div>
+    <div class="sub">百分位數法（ISO 22514），使用原始數據。數據不是常態時，參考最貼合分布的 Ppk；仍應先確認有無混批或離群值。</div>`;
+}
+
+/* ---------- EWMA / CUSUM ---------- */
+function renderDrift(){
+  const R = result;
+  if (!R || !$('driftfold').open) return;
+  const num = (id,d) => { const x = Number($(id).value); return x > 0 ? x : d; };
+  const lam = Math.min(1,num('ew_l',0.2)), L = num('ew_w',3), k = num('cu_k',0.5), h = num('cu_h',5);
+  const pts = R.n === 1 ? R.v : R.w.full.map(mean), sg = R.sw/Math.sqrt(R.n);
+  const c = R.tgt ?? mean(pts), cname = R.tgt === null ? '平均' : '目標';
+  let z = c, hi = 0, lo = 0;
+  const ew = [], up = [], dn = [], pos = [], neg = [];
+  pts.forEach((x,i) => {
+    z = lam*x+(1-lam)*z; ew.push(z);
+    const half = L*sg*Math.sqrt(lam/(2-lam)*(1-(1-lam)**(2*(i+1))));
+    up.push(c+half); dn.push(c-half);
+    hi = Math.max(0,hi+x-c-k*sg); lo = Math.min(0,lo+x-c+k*sg);
+    pos.push(hi); neg.push(lo);
+  });
+  const H = h*sg, bad = 'var(--bad)';
+  const first = test => { const i = pts.findIndex((_,j) => test(j)); return i < 0 ? '未發現偏移' : `第 ${i+1} 點開始超出界限`; };
+  $('drift').innerHTML = `<h3>EWMA（λ=${lam}，L=${L}，中心＝${cname} ${g(c)}）</h3>
+    ${seriesPlot([{pts:ew, color:'var(--accent)', dots:ew.map((y,i) => y > up[i] || y < dn[i] ? bad : 'var(--accent)')}],[{y:up,color:bad,name:'UCL'},{y:c,color:'var(--good)',name:'CL'},{y:dn,color:bad,name:'LCL'}],'EWMA')}
+    <div class="viol">${first(i => ew[i] > up[i] || ew[i] < dn[i])}</div>
+    <h3>CUSUM（k=${k}σ，h=${h}σ）</h3>
+    ${seriesPlot([{pts:pos, color:'var(--accent)', dots:pos.map(y => y > H ? bad : 'var(--accent)')},{pts:neg, color:'var(--within)', dots:neg.map(y => y < -H ? bad : 'var(--within)')}],[{y:H,color:bad,name:'+H'},{y:0,color:'var(--good)',name:'0'},{y:-H,color:bad,name:'−H'}],'CUSUM')}
+    <div class="viol">偏高：${first(i => pos[i] > H)}　偏低：${first(i => neg[i] < -H)}</div>`;
+}
+
+/* ---------- Cpk 趨勢 ---------- */
+let trend = [];
+function renderTrend(){
+  const dims = [...new Set(trend.map(x => x.dim))];
+  $('trendbox').innerHTML = !trend.length ? '<div class="sub">還沒有紀錄。分析完一批後按「記錄本次結果」。</div>' : dims.map(d => {
+    const rows = trend.map((x,i) => ({...x,i})).filter(x => x.dim === d);
+    return `<h3>${esc(d)}</h3>${seriesPlot([{pts:rows.map(x => x.cpk), color:'var(--accent)'},{pts:rows.map(x => x.ppk), color:'var(--within)'}],[{y:1.33,color:'var(--good)',name:'目標'}],'Cpk 趨勢')}
+      <div class="scroll"><table><tr><th>#</th><th>日期</th><th>批號</th><th>N</th><th>Cpk</th><th>Ppk</th><th></th></tr>
+      ${rows.map((x,k) => `<tr><td>${k+1}</td><td>${esc(x.date)}</td><td>${esc(x.lot)}</td><td>${x.n}</td><td>${f(x.cpk,2)}</td><td>${f(x.ppk,2)}</td><td><button data-del="${x.i}" aria-label="刪除這筆紀錄">刪除</button></td></tr>`).join('')}</table></div>`;
+  }).join('')+'<div class="sub">藍線 Cpk、橘線 Ppk。紀錄存在這個瀏覽器，也會一起存進專案檔。</div>';
+}
+function cleanTrend(a){
+  return (Array.isArray(a) ? a : []).filter(x => x && Number.isFinite(x.cpk) && Number.isFinite(x.ppk))
+    .map(x => ({date:String(x.date ?? ''), lot:String(x.lot ?? ''), dim:String(x.dim ?? ''), n:Number(x.n) || 0, cpk:x.cpk, ppk:x.ppk}));
+}
+
+/* ---------- 工具共用 ---------- */
+const lines = t => t.replace(/\r/g,'').split('\n').filter(l => l.trim()).map(l => (l.includes('\t') ? l.split('\t') : l.trim().split(/[,;，；、\s]+/)).map(c => c.trim()));
+const numOf = id => { const t = $(id).value.trim(); return t !== '' && NUM.test(t) ? Number(t) : null; };
+const warnBox = t => `<div class="viol">${t}</div>`;
+
+/* ---------- GR&R（交叉型，ANOVA 法） ---------- */
+function grr(rows){
+  const cells = new Map(), ops = [], parts = [];
+  rows.forEach((r,i) => {
+    const vals = r.slice(2).filter(c => c !== '');
+    if (i === 0 && !vals.some(c => NUM.test(c))) return;
+    if (r.length < 3 || !vals.length || !vals.every(c => NUM.test(c))) throw new Error(`第 ${i+1} 列格式不對，應為「人員、零件、量測值…」。`);
+    const [o,p] = r;
+    if (!ops.includes(o)) ops.push(o);
+    if (!parts.includes(p)) parts.push(p);
+    const key = JSON.stringify([o,p]);
+    cells.set(key,[...(cells.get(key) ?? []), ...vals.map(Number)]);
+  });
+  const a = parts.length, b = ops.length;
+  if (a < 2 || b < 2) throw new Error('至少需要 2 位人員、2 個零件。');
+  const table = ops.map(o => parts.map(p => cells.get(JSON.stringify([o,p])) ?? []));
+  const r = table[0][0].length;
+  if (r < 2 || table.some(row => row.some(c => c.length !== r))) throw new Error('每位人員量每個零件的次數必須相同，且至少 2 次。');
+  const grand = mean(table.flat(2)), cm = table.map(row => row.map(mean));
+  const om = cm.map(mean), pm = parts.map((_,j) => mean(cm.map(row => row[j])));
+  const ssp = b*r*sum(pm.map(m => (m-grand)**2)), sso = a*r*sum(om.map(m => (m-grand)**2));
+  const ssi = r*sum(cm.flatMap((row,i) => row.map((m,j) => (m-om[i]-pm[j]+grand)**2)));
+  const sse = sum(table.flatMap((row,i) => row.flatMap((c,j) => c.map(x => (x-cm[i][j])**2))));
+  const dfp = a-1, dfo = b-1, dfi = dfp*dfo, dfe = a*b*(r-1);
+  const msp = ssp/dfp, mso = sso/dfo, msi = ssi/dfi, mse = sse/dfe;
+  const pInt = mse > 0 ? fTest(msi/mse,dfi,dfe) : (msi > 0 ? 0 : 1);
+  const pooled = pInt > 0.25;
+  const err = pooled ? (ssi+sse)/(dfi+dfe) : mse, base = pooled ? err : msi;
+  const ev = err, int = pooled ? 0 : Math.max(0,(msi-mse)/r), op = Math.max(0,(mso-base)/(a*r)), pv = Math.max(0,(msp-base)/(b*r));
+  const av = op+int, gr = ev+av;
+  return {a,b,r,ev,av,int,op,gr,pv,tv:gr+pv,pInt,pooled,opMeans:ops.map((o,i) => [o,om[i]])};
+}
+function runGrr(){
+  const out = $('grrout'), rows = lines($('grr_data').value);
+  if (!rows.length) return out.innerHTML = '';
+  let R;
+  try{ R = grr(rows); }catch(e){ return out.innerHTML = warnBox(esc(e.message)); }
+  if (!(R.tv > 0)) return out.innerHTML = warnBox('所有數值相同，無法分析。');
+  const lsl = numOf('grr_lsl'), usl = numOf('grr_usl'), tol = lsl !== null && usl !== null && usl > lsl ? usl-lsl : null;
+  const pct = v => Math.sqrt(v/R.tv)*100;
+  const items = [['重複性 EV（設備）',R.ev],['再現性 AV（人員）',R.av],['　其中：人員×零件',R.int],['量測系統 GR&R',R.gr],['零件變異 PV',R.pv],['總變異 TV',R.tv]];
+  const judge = x => x < 10 ? ['good','可接受'] : x <= 30 ? ['warn','有條件接受'] : ['bad','不可接受'];
+  const key = judge(pct(R.gr)), ndc = R.gr > 0 ? Math.floor(1.41*Math.sqrt(R.pv/R.gr)) : Infinity;
+  const tp = tol === null ? null : 6*Math.sqrt(R.gr)/tol*100;
+  out.innerHTML = `<div class="verdict">%GR&amp;R = <b class="${key[0]}">${f(pct(R.gr),1)}%（${key[1]}）</b>${tp === null ? '' : `　%公差 = <b class="${judge(tp)[0]}">${f(tp,1)}%（${judge(tp)[1]}）</b>`}　ndc = <b class="${ndc >= 5 ? 'good' : 'bad'}">${ndc === Infinity ? '∞' : ndc}</b>${ndc >= 5 ? '' : '（應 ≥ 5）'}</div>
+    <div class="scroll"><table><tr><th>來源</th><th>標準差</th><th>%貢獻度</th><th>%研究變異</th><th>%公差</th></tr>
+    ${items.map(([n,v]) => `<tr><td>${n}</td><td>${g(Math.sqrt(v))}</td><td>${f(v/R.tv*100,2)}</td><td>${f(pct(v),2)}</td><td>${tol === null ? '—' : f(6*Math.sqrt(v)/tol*100,2)}</td></tr>`).join('')}</table></div>
+    <div class="sub">${R.a} 個零件 × ${R.b} 位人員 × ${R.r} 次。交互作用 p = ${pText(R.pInt)}${R.pooled ? '（大於 0.25，已併入重複性）' : ''}。各人平均：${R.opMeans.map(([n,m]) => `${esc(n)} ${g(m)}`).join('、')}。判定依 AIAG：低於 10% 可接受，10～30% 有條件接受，超過 30% 不可接受。</div>`;
+}
+
+/* ---------- 位置度 ---------- */
+function runPos(){
+  const out = $('posout');
+  let rows = lines($('pos_data').value);
+  if (rows.length && !rows[0].some(c => NUM.test(c))) rows = rows.slice(1);
+  if (!rows.length) return out.innerHTML = '';
+  const nx = numOf('pos_x'), ny = numOf('pos_y'), tol = numOf('pos_t'), mmc = numOf('pos_mmc'), hole = $('pos_kind').value === 'hole';
+  if (nx === null || ny === null || !(tol > 0)) return out.innerHTML = warnBox('請輸入理論 X、理論 Y 和大於 0 的位置度公差。');
+  const pts = [];
+  for (const [i,r] of rows.entries()){
+    if (!NUM.test(r[0] ?? '') || !NUM.test(r[1] ?? '') || ((r[2] ?? '') !== '' && !NUM.test(r[2]))) return out.innerHTML = warnBox(`第 ${i+1} 列格式不對，應為「X、Y、直徑（可省略）」。`);
+    const dx = Number(r[0])-nx, dy = Number(r[1])-ny, d = (r[2] ?? '') === '' ? null : Number(r[2]);
+    const bonus = mmc === null || d === null ? 0 : Math.max(0, hole ? d-mmc : mmc-d);
+    const pos = 2*Math.hypot(dx,dy);
+    pts.push({dx,dy,pos,bonus,allow:tol+bonus,ratio:pos/(tol+bonus)});
+  }
+  const fails = pts.map((p,i) => [p,i]).filter(([p]) => p.ratio > 1+1e-9);
+  const mx = mean(pts.map(p => p.dx)), my = mean(pts.map(p => p.dy));
+  // 有 MMC 補償時用「實際值 / 允許值」評估能力，上限為 1
+  const use = mmc === null ? pts.map(p => p.pos) : pts.map(p => p.ratio), lim = mmc === null ? tol : 1;
+  let cap = null;
+  if (use.length >= 5 && use.every(x => x > 0) && sd(use) > 0) cap = distCapability(fitWeibull(use),null,lim);
+  const R = Math.max(tol/2, ...pts.map(p => Math.max(Math.abs(p.dx),Math.abs(p.dy))))*1.15;
+  const S = 360, X = x => S/2+x/R*(S/2-20), Y = y => S/2-y/R*(S/2-20);
+  let svg = `<svg viewBox="0 0 ${S} ${S}" style="max-width:360px" role="img" aria-label="位置度散佈圖">`+line(0,S/2,S,S/2,'var(--line)')+line(S/2,0,S/2,S,'var(--line)')+
+    `<circle cx="${S/2}" cy="${S/2}" r="${X(tol/2)-S/2}" fill="none" stroke="var(--bad)" stroke-width="1.5"/>`;
+  pts.forEach((p,i) => svg += `<circle cx="${X(p.dx)}" cy="${Y(p.dy)}" r="3" fill="${p.ratio > 1 ? 'var(--bad)' : 'var(--accent)'}"><title>#${i+1}：位置度 ${short(p.pos)} / 允許 ${short(p.allow)}</title></circle>`);
+  svg += line(X(mx)-6,Y(my),X(mx)+6,Y(my),'var(--ink)','stroke-width="2"')+line(X(mx),Y(my)-6,X(mx),Y(my)+6,'var(--ink)','stroke-width="2"')+'</svg>';
+  out.innerHTML = table('位置度結果',[
+    ['筆數 / 超差',`${pts.length} / <b class="${fails.length ? 'bad' : 'good'}">${fails.length}</b>`],
+    ['位置度平均 / 最大',`${g(mean(pts.map(p => p.pos)))} / ${g(Math.max(...pts.map(p => p.pos)))}`],
+    ['中心偏移 ΔX / ΔY',`${g(mx)} / ${g(my)}`],
+    ['Ppk（Weibull 百分位數法）',cap ? `<b class="${cls(cap.pk)}">${f(cap.pk,2)}</b>` : '至少要 5 筆且有變異'],
+    ['預估 PPM',cap ? f(cap.ppm,1) : '—']])+
+    (fails.length ? warnBox(`超差：第 ${fails.slice(0,20).map(([,i]) => i+1).join('、')}${fails.length > 20 ? ' …' : ''} 筆`) : '')+svg+
+    '<div class="sub">位置度 = 2 × √(ΔX² + ΔY²)。紅圓是未含補償的公差圈，十字是平均中心。有 MMC 補償時，超差與否依每筆的「公差 + 補償」判定。</div>';
+}
+
+/* ---------- 計數值管制圖 ---------- */
+function attribute(type,rows){
+  let data = rows.map(r => r.filter(c => NUM.test(c)).map(Number)).filter(x => x.length);
+  const two = type !== 'c';
+  // 第一欄若是序號或日期等標籤，只取最後面的數值
+  data = data.map((x,i) => {
+    if (two && x.length < 2) throw new Error(`第 ${i+1} 筆需要「檢驗數、${type === 'u' ? '缺點數' : '不良數'}」兩個數值。`);
+    const [n,d] = two ? x.slice(-2) : [1, x.at(-1)];
+    if (!(n > 0) || !(d >= 0) || ((type === 'p' || type === 'np') && d > n)) throw new Error(`第 ${i+1} 筆數值不合理（不良數不可大於檢驗數，也不可為負）。`);
+    return {n,d};
+  });
+  if (data.length < 2) throw new Error('至少需要 2 筆資料。');
+  if (type === 'np' && data.some(x => x.n !== data[0].n)) throw new Error('np 圖要求每批檢驗數相同，數量不同請改用 p 圖。');
+  const rate = sum(data.map(x => x.d))/sum(data.map(x => x.n));
+  const pts = data.map(x => type === 'p' || type === 'u' ? x.d/x.n : x.d);
+  const cl = data.map(x => type === 'np' ? x.n*rate : rate);
+  const sg = data.map(x => type === 'p' ? Math.sqrt(rate*(1-rate)/x.n) : type === 'np' ? Math.sqrt(x.n*rate*(1-rate)) : type === 'u' ? Math.sqrt(rate/x.n) : Math.sqrt(rate));
+  const ucl = cl.map((c,i) => c+3*sg[i]), lcl = cl.map((c,i) => Math.max(0,c-3*sg[i]));
+  return {pts, cl, ucl, lcl, rate, total: sum(data.map(x => x.n)), defects: sum(data.map(x => x.d))};
+}
+function runAttr(){
+  const out = $('attrout'), type = $('att_type').value, rows = lines($('att_data').value);
+  if (!rows.length) return out.innerHTML = '';
+  let R;
+  try{ R = attribute(type,rows); }catch(e){ return out.innerHTML = warnBox(esc(e.message)); }
+  const outside = R.pts.map((y,i) => y > R.ucl[i]+1e-12 || y < R.lcl[i]-1e-12);
+  const hit = outside.map((x,i) => x ? i+1 : 0).filter(Boolean);
+  const summary = type === 'p' || type === 'np'
+    ? [['總檢驗數 / 不良數',`${R.total} / ${R.defects}`],['平均不良率',(R.rate*100).toFixed(3)+'%'],['PPM',f(R.rate*1e6,0)],['製程 Z',R.rate > 0 ? zText(-inv(Math.min(R.rate,1-1e-12))) : '—']]
+    : [['總缺點數',R.defects],[type === 'u' ? '平均每單位缺點數 ū' : '平均缺點數 c̄',g(R.rate)]];
+  out.innerHTML = table('結果',summary)+seriesPlot([{pts:R.pts, color:'var(--accent)', dots:outside.map(x => x ? 'var(--bad)' : 'var(--accent)')}],
+    [{y:R.ucl,color:'var(--bad)',name:'UCL'},{y:R.cl,color:'var(--good)',name:'CL'},{y:R.lcl,color:'var(--bad)',name:'LCL'}],`${type} 管制圖`)+
+    (hit.length ? warnBox(`超出管制界限：第 ${hit.join('、')} 批`) : '<div class="sub">沒有超出管制界限的批次。</div>');
+}
+
+/* ---------- 樣本數 ---------- */
+function sampleSize(k,low){
+  if (!(k > 0) || !(low >= 0) || low >= k) return null;
+  for (let n=2;n<=100000;n++) if (kCI(k,n,1.645)[0] >= low) return n;
+  return null;
+}
+function runSize(){
+  const k = numOf('ss_k'), low = numOf('ss_low'), n = sampleSize(k,low);
+  $('ssout').innerHTML = n ? `預期 Cpk ${g(k)} 時，至少要量 <b>${n}</b> 件，才能有 95% 把握 Cpk 不低於 ${g(low)}。`
+    : '希望的下限必須小於預期 Cpk；兩者太接近時，需要的件數會超過 10 萬。';
+}
+
+/* ---------- 工具事件 ---------- */
+const TOOLS = [['grr',runGrr],['pos',runPos],['att',runAttr],['ss',runSize]];
+const runTools = () => TOOLS.forEach(x => x[1]());
+TOOLS.forEach(([name,run]) => $('tool_'+name).addEventListener('input', run));
+TOOLS.forEach(([name,run]) => $('tool_'+name).addEventListener('change', run));
+const DEMOS = {
+  grr: () => {
+    const rows = ['人員\t零件\t第1次\t第2次\t第3次'];
+    ['甲','乙','丙'].forEach((o,i) => { for (let p=1;p<=10;p++) rows.push([o,p,...[0,1,2].map(t => (10+0.012*inv((p-.5)/10)+0.0008*(i-1)+0.0012*inv((((p*7+i*3+t*11)%17)+.5)/17)).toFixed(4))].join('\t')); });
+    $('grr_data').value = rows.join('\n'); $('grr_lsl').value = '9.95'; $('grr_usl').value = '10.05'; runGrr();
+  },
+  pos: () => {
+    $('pos_data').value = Array.from({length:25},(_,i) => [(20+0.02*inv((i*7%25+.5)/25)+0.008).toFixed(3),(30+0.02*inv((i*11%25+.5)/25)).toFixed(3),(8.02+0.01*inv((i*3%25+.5)/25)).toFixed(3)].join('\t')).join('\n');
+    $('pos_x').value = '20'; $('pos_y').value = '30'; $('pos_t').value = '0.1'; $('pos_mmc').value = '8.00'; $('pos_kind').value = 'hole'; runPos();
+  },
+  att: () => {
+    $('att_type').value = 'p';
+    $('att_data').value = Array.from({length:20},(_,i) => `${200+(i%3)*20}\t${i === 13 ? 19 : 3+(i*7%6)}`).join('\n'); runAttr();
+  }
+};
+document.querySelectorAll('[data-demo]').forEach(b => b.onclick = () => { DEMOS[b.dataset.demo](); save(); });
+document.querySelectorAll('[data-wipe]').forEach(b => b.onclick = () => { $(b.dataset.wipe+'_data').value = ''; TOOLS.find(x => x[0] === b.dataset.wipe)[1](); save(); });
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+  const t = [...$(b.dataset.copy).querySelectorAll('.verdict, tr')].map(e => e.tagName === 'TR' ? [...e.cells].map(c => c.textContent).join('\t') : e.textContent).join('\n');
+  if (!t) return b.textContent = '還沒有結果';
+  try{ await navigator.clipboard.writeText(t); b.textContent = '已複製'; }catch{ b.textContent = '無法複製'; }
+  setTimeout(() => b.textContent = '複製結果', 1500);
+});
+$('driftfold').addEventListener('toggle', renderDrift);
+['ew_l','ew_w','cu_k','cu_h'].forEach(id => $(id).addEventListener('input', renderDrift));
+$('record').onclick = () => {
+  if (!result) return $('recmsg').textContent = '請先完成一次分析。';
+  const p = parse($('data').value);
+  const dim = $('r_dim').value.trim() || colName($('col').value || 'all',p) || '尺寸';
+  trend.push({date:$('r_date').value, lot:$('t_lot').value.trim(), dim, n:result.v.length, cpk:result.cw.k, ppk:result.co.k});
+  renderTrend(); save(); $('recmsg').textContent = `已記錄（${dim}）`;
+};
+$('trendbox').onclick = e => {
+  const i = e.target.dataset.del;
+  if (i === undefined) return;
+  trend.splice(Number(i),1); renderTrend(); save();
+};
+
 /* ---------- 事件與保存 ---------- */
-const KEY = 'cpk-state', IDS = ['fname','data','lsl','tgt','usl','sub','trans','r_part','r_name','r_dim','r_op','r_gauge','r_date','r_note'];
-const state = () => ({...Object.fromEntries(IDS.map(i => [i,$(i).value])), col: $('col').value, specs, excluded: [...excluded], shown: !$('out').hidden});
+const KEY = 'cpk-state', IDS = ['fname','data','lsl','tgt','usl','sub','trans','r_part','r_name','r_dim','r_op','r_gauge','r_date','r_note','goal','t_lot','ew_l','ew_w','cu_k','cu_h','grr_data','grr_lsl','grr_usl','pos_data','pos_x','pos_y','pos_t','pos_mmc','pos_kind','att_type','att_data','ss_k','ss_low'];
+const state = () => ({...Object.fromEntries(IDS.map(i => [i,$(i).value])), col: $('col').value, grp: grpKey, trend, specs, excluded: [...excluded], shown: !$('out').hidden});
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(state())); }catch{} }
 function setData(t){
   if ($('data').value) remember();
-  excluded.clear(); specKey = '';
+  excluded.clear(); specKey = ''; $('specmsg').textContent = '';
+  const tab = t.includes('\t');
+  const raw = t.replace(/\r/g,'').split('\n').filter(l => l.trim()).map(l => (tab ? l.split('\t') : l.trim().split(/[,;，；、\s]+/)).map(c => c.trim()));
+  const pulled = pullSpecRows(raw);
+  if (pulled.rows.length < raw.length){
+    t = pulled.rows.map(r => r.join('\t')).join('\n');
+    const p = parse(t);
+    applyFound(pulled.found, j => keyOf(p,j));
+  }
   fromText(t); $('data').value = toText(); colKey = ''; $('col').textContent = ''; refreshColumns(); syncSpec(); renderSummary(); save();
 }
 const recalc = () => { if (!$('out').hidden) analyze(); else renderSummary(); save(); };
@@ -1045,6 +1721,15 @@ document.addEventListener('input', save);
 $('run').onclick = () => { analyze(); save(); };
 $('col').onchange = () => { syncSpec(); recalc(); };
 $('sub').onchange = $('trans').onchange = recalc;
+$('grp').onchange = () => { grpKey = $('grp').value; colKey = ''; refreshColumns(); specKey = ''; syncSpec(); recalc(); renderSummary(); save(); };
+$('goal').oninput = () => { if (result) $('whatif').innerHTML = whatIf(result,Number($('goal').value)); };
+$('specimport').onclick = () => { $('specmsg').textContent = ''; $('spectext').value = ''; $('spectitle').textContent = '從 Excel 複製規格表後貼在下方'; $('specbox').showModal(); $('spectext').focus(); };
+$('speccancel').onclick = () => $('specbox').close();
+$('specok').onclick = () => {
+  const err = importSpecs($('spectext').value);
+  if (err) $('spectitle').textContent = err;
+  else { $('spectitle').textContent = '從 Excel 複製規格表後貼在下方'; $('specbox').close(); }
+};
 $('outliers').onchange = e => {
   const id = e.target.dataset.id;
   if (e.target.checked) excluded.add(id); else excluded.delete(id);
@@ -1080,12 +1765,12 @@ $('drop').ondragleave = () => $('drop').classList.remove('drag');
 $('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('drag'); openFile(e.dataTransfer.files[0]); };
 $('demo').onclick = () => {
   let seed = 7; const rnd = () => (seed = seed*16807 % 2147483647)/2147483647;
-  specs = {}; setInputs({lsl:'9.95', tgt:'10.00', usl:'10.05'}); $('sub').value = 5; $('trans').value = 'none'; $('sheet').hidden = true;
+  specs = {}; grpKey = ''; $('specmsg').textContent = ''; setInputs({lsl:'9.95', tgt:'10.00', usl:'10.05'}); $('sub').value = 5; $('trans').value = 'none'; $('sheet').hidden = true;
   setData(Array.from({length:100},() => (10.01+0.018*inv(rnd())).toFixed(3)).join('\n'));
   analyze(); save();
 };
 $('clear').onclick = () => {
-  specs = {}; setInputs(null); $('fname').value = ''; $('sub').value = 1; $('trans').value = 'none';
+  specs = {}; grpKey = ''; setInputs(null); $('fname').value = ''; $('sub').value = 1; $('trans').value = 'none';
   setData(''); $('out').hidden = true; $('msg').textContent = ''; $('sheet').hidden = true; save();
 };
 
@@ -1095,6 +1780,8 @@ function start(saved){
   if (s) IDS.forEach(i => { if (s[i] !== undefined) $(i).value = s[i]; });
   if (s?.specs) specs = s.specs;
   if (s?.excluded) excluded = new Set(s.excluded);
+  if (s?.grp) grpKey = s.grp;
+  trend = cleanTrend(s?.trend); renderTrend(); runTools();
   if (!$('r_date').value){ const t = new Date(); $('r_date').value = new Date(t - t.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
   fromText($('data').value);
   refreshColumns();
