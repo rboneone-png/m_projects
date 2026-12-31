@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { APP, api, createUser, loginCookie } from "./helpers";
 
@@ -92,6 +93,36 @@ test("應力應變模擬：工具頁有入口；要登入；用 iframe 嵌入外
   await expect(page).toHaveURL(/\/tools\/mec-sim$/);
   await expect(page.locator('iframe[title="應力應變模擬"]')).toHaveAttribute("src", "https://rboneone-png.github.io/Mec_simulation/");
   await expect(page.getByRole("link", { name: /在新分頁開啟/ })).toHaveAttribute("href", "https://rboneone-png.github.io/Mec_simulation/");
+});
+
+test("3D 零件組裝：工具頁有入口；要登入；範例零件能讀進來、能匯出 STEP，沒有 CSP 錯誤", async ({ page, context }) => {
+  expect((await fetch(`${APP}/tools/assembly`, { redirect: "manual" })).headers.get("location")).toContain("/login");
+  expect((await fetch(`${APP}/assembly/index.html`, { redirect: "manual" })).status).toBeGreaterThanOrEqual(300);
+  const cookie = await loginCookie((await createUser({ name: "組裝人" })).email);
+  const asset = (p: string) => fetch(`${APP}${p}`, { headers: { cookie } });
+  expect((await asset("/assembly/vendor/occt/occt-import-js.wasm")).status).toBe(200);
+  expect((await asset("/assembly/vendor/three/three.module.js")).status).toBe(200);
+  expect((await asset("/assembly/samples/pin.step")).status).toBe(200);
+
+  await context.addCookies([{ name: "session", value: cookie.split("=")[1], url: APP }]);
+  const bad: string[] = [];
+  page.on("console", (m) => { if (/content security policy|refused to/i.test(m.text())) bad.push(m.text()); });
+  page.on("pageerror", (e) => bad.push(e.message));
+  await page.goto("/tools");
+  await page.getByRole("link", { name: /3D 零件組裝/ }).click();
+  await expect(page).toHaveURL(/\/tools\/assembly$/);
+  const f = page.frameLocator('iframe[title="3D 零件組裝"]');
+  // app.js 是 module，載完才綁按鈕事件：還沒讀進零件就再按一次（只在 0 個時才按，不會重複加入）
+  await expect(async () => {
+    if ((await f.locator("#count").textContent()) === "0") await f.locator("#bSample").click();
+    await expect(f.locator("#count")).not.toHaveText("0", { timeout: 4000 });
+  }).toPass({ timeout: 45_000 });
+  await expect(f.locator("#count")).toHaveText("3", { timeout: 60_000 });
+  const dl = page.waitForEvent("download", { timeout: 120_000 });
+  await f.locator("#bExport").click(); // 用 OpenCascade（與彈簧計算共用的檔案）匯出 STEP
+  const file = await (await dl).path(); // 無頭瀏覽器對中文檔名只會給 "download"，所以檢查內容
+  expect(readFileSync(file, "utf8")).toContain("ISO-10303-21");
+  expect(bad).toEqual([]);
 });
 
 test("CPK 常態分析：工具頁有入口；要登入；內建頁面能算出 Cpk", async ({ page, context }) => {

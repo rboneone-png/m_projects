@@ -1,0 +1,56 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; font: 14px/1.5 "Segoe UI", "Microsoft JhengHei", sans-serif; background: #1d2127; color: #e6e8eb; }
+header { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 10px; border-bottom: 1px solid #363c45; }
+.group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+button, input[type=text], input[type=number] { font: inherit; color: inherit; background: #2b313a; border: 1px solid #454d59; border-radius: 5px; padding: 3px 10px; }
+button { cursor: pointer; }
+button:hover { background: #353d48; }
+button:disabled { opacity: .4; cursor: default; }
+button.on, button.primary { background: #2f6fd0; border-color: #4a8ae8; }
+main { flex: 1; display: flex; min-height: 0; }
+aside { width: 230px; padding: 8px 10px; overflow: auto; border-right: 1px solid #363c45; }
+#right { width: 260px; border-right: 0; border-left: 1px solid #363c45; }
+h2 { font-size: 13px; color: #9aa4b2; margin: 8px 0; }
+#view { flex: 1; position: relative; min-width: 0; }
+#view canvas { display: block; }
+#empty, #busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #8b95a3; text-align: center; padding: 20px; }
+#busy { background: #1d2127b0; color: #fff; pointer-events: auto; }
+#list { list-style: none; margin: 0; padding: 0; }
+#list li { display: flex; align-items: center; gap: 4px; padding: 2px 4px; border-radius: 5px; cursor: pointer; }
+#list li.sel { background: #2f6fd055; }
+#list li.hidden-part .name { opacity: .4; }
+#list .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+#list .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list button { padding: 0 5px; font-size: 12px; }
+#mates, .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.line { display: flex; align-items: center; gap: 6px; margin: 5px 0; }
+#secRange { flex: 1; min-width: 0; }
+#results, #clashes { list-style: none; margin: 4px 0; padding: 0; }
+#clashes li { margin: 3px 0; padding: 2px 6px; border-left: 3px solid #ff5a4d; cursor: pointer; overflow-wrap: anywhere; }
+#clashes li:hover, #clashes li.on { background: #ff5a4d33; }
+#results li { display: flex; gap: 4px; align-items: start; margin: 3px 0; }
+#results li span { flex: 1; }
+#results button { padding: 0 6px; }
+#steps { list-style: none; margin: 4px 0; padding: 0; max-height: 220px; overflow: auto; }
+#steps li { margin: 4px 0; padding: 3px 4px; border: 1px solid #363c45; border-radius: 5px; }
+#steps li.on { border-color: #ffd54a; }
+#steps li > div { display: flex; gap: 3px; align-items: center; margin: 2px 0; }
+#steps span { flex: 1; overflow-wrap: anywhere; }
+#steps button { padding: 0 5px; }
+#steps input { flex: 1; min-width: 0; }
+select { font: inherit; color: inherit; background: #2b313a; border: 1px solid #454d59; border-radius: 5px; }
+#player { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2; display: flex; flex-direction: column; gap: 6px; align-items: center; width: max-content; max-width: 95%; padding: 8px 12px; border-radius: 8px; background: #101318e6; }
+#caption { text-align: center; }
+.tag { position: absolute; left: 0; top: 0; padding: 1px 6px; border-radius: 4px; background: #ffd54a; color: #1d2127; font-size: 12px; white-space: nowrap; pointer-events: none; }
+#view { overflow: hidden; }
+.note { color: #9aa4b2; font-size: 12px; }
+#mateOpts label, #props label { display: flex; align-items: center; gap: 6px; margin: 5px 0; }
+input[type=number] { width: 72px; padding: 2px 5px; }
+#pName { flex: 1; min-width: 0; }
+.row3 { display: grid; grid-template-columns: 36px 1fr 1fr 1fr; gap: 3px; align-items: center; margin: 4px 0; }
+.row3 input { width: 100%; }
+footer { padding: 4px 10px; border-top: 1px solid #363c45; color: #9aa4b2; min-height: 30px; }
+footer.error { color: #ff8b80; }
+@media (max-width: 800px) { main { flex-wrap: wrap; overflow: auto; } #view { order: -1; flex-basis: 100%; height: 55vh; } aside, #right { width: 50%; border: 0; } }
