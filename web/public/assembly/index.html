@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 零件組裝</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="group">
+    <button id="bAdd" class="primary">＋ 加入 STEP 零件</button>
+    <button id="bSample">加入範例零件</button>
+    <button id="bOpen">開啟專案</button>
+    <button id="bSave">儲存專案</button>
+    <button id="bExport">匯出 STEP</button>
+    <button id="bBom">匯出零件清單</button>
+    <button id="bRemove" title="Delete" disabled>刪除零件</button>
+  </div>
+  <div class="group">
+    <button data-tool="select" class="on" title="Esc">選取</button>
+    <button data-tool="translate" title="G">移動</button>
+    <button data-tool="rotate" title="R">旋轉</button>
+    <label><input type="checkbox" id="snap" checked> 吸附 1 mm／15°</label>
+  </div>
+  <div class="group">
+    <button id="bUndo" title="Ctrl+Z">復原</button>
+    <button id="bRedo" title="Ctrl+Y">重做</button>
+  </div>
+  <div class="group">
+    <label>爆炸 <input type="range" id="explode" min="0" max="100" value="0"></label>
+    <button data-view="iso">等角</button>
+    <button data-view="front">前</button>
+    <button data-view="right">右</button>
+    <button data-view="top">上</button>
+    <button id="bFit">全部顯示</button>
+  </div>
+  <input type="file" id="fStep" accept=".step,.stp" multiple hidden>
+  <input type="file" id="fProj" accept=".json" hidden>
+</header>
+
+<main>
+  <aside id="left">
+    <h2>零件清單 <span id="count">0</span></h2>
+    <ul id="list"></ul>
+  </aside>
+
+  <section id="view">
+    <div id="empty">把 STEP 檔拖到這裡，或按「加入範例零件」</div>
+    <div id="busy" hidden></div>
+    <div id="player" hidden>
+      <div id="caption"></div>
+      <div class="group">
+        <button id="pPrev">上一步</button>
+        <button id="pPlay">暫停</button>
+        <button id="pNext">下一步</button>
+        <select id="speed" title="速度"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+        <button id="pStop">結束</button>
+      </div>
+    </div>
+  </section>
+
+  <aside id="right">
+    <h2>組裝步驟</h2>
+    <div class="group">
+      <button id="bAutoStep">自動產生</button>
+      <button id="bAddStep">用選取零件新增</button>
+      <button id="bPlaySteps" class="primary">▶ 播放</button>
+    </div>
+    <ol id="steps"></ol>
+    <h2>貼合</h2>
+    <div id="mates"></div>
+    <p id="mateTip" class="note">選一種方式，先點「要移動」的零件，再點「固定」的零件。</p>
+    <div id="mateOpts">
+      <label data-opt="offset">偏移距離 mm <input type="number" id="oOffset" value="0" step="0.5"></label>
+      <label data-opt="angle">角度 ° <input type="number" id="oAngle" value="45" step="5"></label>
+      <label data-opt="center"><input type="checkbox" id="oCenter"> <span>同時對齊中心</span></label>
+      <label data-opt="flip"><input type="checkbox" id="oFlip"> 反向</label>
+    </div>
+    <h2>量測</h2>
+    <div id="measures" class="grid2"></div>
+    <p id="measureTip" class="note" hidden></p>
+    <ul id="results"></ul>
+    <button id="bClearM" hidden>清除量測</button>
+    <h2>干涉檢查</h2>
+    <div class="group">
+      <button id="bCheck">檢查干涉</button>
+      <button id="bClearC" hidden>清除結果</button>
+    </div>
+    <p id="clashInfo" class="note">檢查顯示中的零件；只有面接觸不算干涉。</p>
+    <ul id="clashes"></ul>
+    <h2>剖面</h2>
+    <label class="line"><input type="checkbox" id="secOn"> 啟用剖面</label>
+    <div id="secBox" hidden>
+      <div class="group">
+        <button data-axis="0">X</button><button data-axis="1">Y</button><button data-axis="2" class="on">Z</button>
+        <label><input type="checkbox" id="secFlip"> 反向</label>
+      </div>
+      <label class="line"><input type="range" id="secRange" min="0" max="1000" value="500"><input type="number" id="secPos" step="1">mm</label>
+    </div>
+    <h2>透明</h2>
+    <label class="line"><input type="checkbox" id="pickThrough" checked> 點選時穿過透明零件</label>
+    <div class="group">
+      <button id="bGhost">其他零件透明</button>
+      <button id="bSolid">全部不透明</button>
+    </div>
+    <h2>選取的零件</h2>
+    <div id="props" hidden>
+      <label>名稱 <input type="text" id="pName"></label>
+      <div class="row3"><span>位置</span><input type="number" id="px"><input type="number" id="py"><input type="number" id="pz"></div>
+      <div class="row3"><span>角度</span><input type="number" id="rx"><input type="number" id="ry"><input type="number" id="rz"></div>
+      <label>顏色 <input type="color" id="pColor"></label>
+      <label>不透明度 <input type="range" id="pOpacity" min="10" max="100" step="5"><span id="pOpacityText"></span></label>
+      <div class="group">
+        <button id="bDup" title="Ctrl+D">複製</button>
+        <button id="bDel" title="Delete">刪除此零件</button>
+      </div>
+    </div>
+    <p id="noSel" class="note">尚未選取</p>
+  </aside>
+</main>
+
+<footer id="status">就緒</footer>
+
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -19,6 +19,11 @@ const TOOLS = [
     desc: "壓縮／扭力／拉伸彈簧計算、強度與疲勞壽命、鬆弛估算、工程圖、3D 模型與 STEP 匯出",
   },
   {
+    href: "/tools/assembly",
+    name: "3D 零件組裝",
+    desc: "匯入 STEP 零件在瀏覽器內組裝：貼合、量測、剖面、干涉檢查、組裝步驟動畫、零件清單（CSV）與 STEP 匯出",
+  },
+  {
     href: "/tools/cpk",
     name: "CPK 常態分析",
     desc: "貼上量測數據或開啟 Excel／CSV，算 Cp、Cpk、Pp、Ppk、不良率 PPM；直方圖、常態性檢定、管制圖、一頁式報告",

@@ -6,7 +6,7 @@ import { CAD2D_ORIGIN } from "./src/lib/cad2d";
 // Next 與內建工具頁（O 型環、彈簧計算器）有行內 script／style，所以 script-src、style-src 需要 'unsafe-inline'；工具頁用 Google Fonts 字型。
 const buildCsp = (allowEval: boolean) => [
   "default-src 'self'",
-  // 'wasm-unsafe-eval'：允許編譯 WebAssembly；'unsafe-eval' 只開給 /spring（OpenCascade 3D 函式庫用 new Function），其餘頁面不開
+  // 'wasm-unsafe-eval'：允許編譯 WebAssembly；'unsafe-eval' 只開給 /spring 與 /assembly（OpenCascade 3D 函式庫用 new Function），其餘頁面不開
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" + (allowEval || process.env.NODE_ENV !== "production" ? " 'unsafe-eval'" : ""),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
@@ -36,7 +36,8 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: COMMON },
       // API 回應（含附件下載，自己帶更嚴格的 CSP）不加頁面 CSP
       { source: "/spring/:path*", headers: [{ key: "Content-Security-Policy", value: CSP_SPRING }] },
-      { source: "/((?!api/|spring/).*)", headers: [{ key: "Content-Security-Policy", value: CSP }] },
+      { source: "/assembly/:path*", headers: [{ key: "Content-Security-Policy", value: CSP_SPRING }] }, // 3D 零件組裝同樣用 OpenCascade
+      { source: "/((?!api/|spring/|assembly/).*)", headers: [{ key: "Content-Security-Policy", value: CSP }] },
     ];
   },
 };

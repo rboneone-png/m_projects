@@ -195,6 +195,13 @@ web/
 - 網址可用環境變數 `MEC_SIM_URL` 改（需 https）；CSP 的 `frame-src` 會自動放行該網址的來源。該工具更新並重新部署到 Pages 後，這裡立刻是最新版，不用重新部署本平台
 - 需要能連到網際網路；若要完全離線／內網使用，要改成把它的建置結果放進本平台（像彈簧計算那樣）
 
+## 工具：3D 零件組裝
+
+- 「工具」頁的「3D 零件組裝」是放在 `web/public/assembly/` 的網頁（iframe 嵌入，也可新分頁開啟）：匯入多個 STEP 零件，移動／旋轉、貼合（面／同軸／點重合等）、量測、剖面、透明、干涉檢查、組裝步驟動畫、匯出零件清單（CSV）與 STEP
+- 所有函式庫都放在本站（`vendor/three`、`vendor/occt`；干涉檢查與 STEP 匯出共用彈簧計算的 `/spring/vendor/opencascade`），不需要外部網路；STEP 檔只在瀏覽器內處理，不上傳
+- OpenCascade 需要 `unsafe-eval`，所以 `/assembly/*` 與 `/spring/*` 用同一份較寬的 CSP，其他頁面不開
+- 要更新：取代 `public/assembly/` 內的 `app.js`、`mate.js`、`steps.js`、`bom.js`、`style.css`、`index.html` 與 worker 檔（`index.html` 的 importmap、`step-worker.js`／`occ-worker.js` 的路徑已改成本站）
+
 ## 工具：CPK 常態分析
 
 - 「工具」頁的「CPK 常態分析」是放在 `web/public/cpk/index.html` 的單一網頁（用 iframe 嵌入，也可「在新分頁開啟」列印／存 PDF）：貼上或開啟 Excel／CSV／TXT 數據，輸入規格上下限，計算 Cp／Cpk／Pp／Ppk／Ca／Cpm、不良率 PPM、Anderson-Darling 常態性檢定（可選 Box-Cox 轉換）、直方圖、管制圖（含異常判讀）、常態機率圖、多尺寸總表與一頁式報告
